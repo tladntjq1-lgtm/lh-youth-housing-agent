@@ -43,8 +43,8 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 | 이름 | GitHub | 역할 | 맡는 영역 | 시나리오 |
 | --- | --- | --- | --- | --- |
-| 심우섭 | [@tladntjq1-lgtm](https://github.com/tladntjq1-lgtm) | PM, 발표, 데이터·판정 | 공고 수집·적재, 검색, 자격 판정, 자격 질문 | S01, S04, S05 |
-| 장충만 | [@candle1030](https://github.com/candle1030) | 흐름·서비스 | LangGraph, 승인 흐름, API, 화면, 배포 | S02, S03, S06, S07 |
+| 심우섭 | [@tladntjq1-lgtm](https://github.com/tladntjq1-lgtm) | PM, 발표, 데이터·판정 | 얇은 전체 흐름, 공고 수집·적재, 검색, 자격 판정, 자격 질문, 레이트·토큰 제한 | S01, S02, S04, S05 |
+| 장충만 | [@candle1030](https://github.com/candle1030) | 흐름·서비스 | LangGraph, 승인 흐름, API, 화면, 배포 | S03, S06, S07 |
 
 ## 팀 문서
 
