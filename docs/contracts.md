@@ -57,8 +57,8 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
   "total_assets": 30000000,
   "car_value": 0,
   "is_homeless": true,
-  "current_region": "경기도 부천시",
-  "wanted_regions": ["경기도 부천시", "인천광역시"],
+  "current_region": "서울특별시",
+  "wanted_regions": ["서울특별시", "경기도"],
   "max_monthly_rent": 300000,
   "max_deposit": 20000000,
   "applied_pan_ids": ["2015122300099999"]

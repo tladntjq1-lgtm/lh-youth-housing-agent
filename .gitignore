@@ -29,3 +29,6 @@ checkpoints/
 .idea/
 .DS_Store
 Thumbs.db
+
+# 예제 PDF 중 너무 큰 파일 (download_samples.py로 받는다)
+data/samples/seoul-samjeon-happy-2026/원본_*.pdf
