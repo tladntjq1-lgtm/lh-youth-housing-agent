@@ -1,0 +1,28 @@
+name: 버그
+description: 예상과 다르게 동작하는 것
+title: "[버그] "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 재현 방법
+      value: |
+        1. 
+        2. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 결과
+  - type: input
+    id: trace
+    attributes:
+      label: LangSmith Trace 또는 로그 링크

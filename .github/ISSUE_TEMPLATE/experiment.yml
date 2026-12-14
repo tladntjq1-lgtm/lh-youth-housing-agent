@@ -1,0 +1,38 @@
+name: 실험
+description: LangSmith 비교 실험 (한 번에 한 가지 조건만 바꾼다)
+title: "[실험] "
+labels: ["type:experiment", "area:eval"]
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: 가설
+      placeholder: hybrid 검색 + rerank를 쓰면 표와 조항 번호 검색이 좋아져 Hit@3가 오른다
+    validations:
+      required: true
+  - type: input
+    id: change
+    attributes:
+      label: 바꾸는 것 하나
+      placeholder: vector-only → hybrid(BM25 + vector) + rerank
+    validations:
+      required: true
+  - type: input
+    id: baseline
+    attributes:
+      label: 비교 대상
+      placeholder: 기준선 (vector-only), LangSmith 실험 링크
+  - type: textarea
+    id: result
+    attributes:
+      label: 결과
+      value: |
+        | | Hit@3 | 행동 일치율 | 응답시간 중앙값 | 토큰(평균) | 링크 |
+        | --- | --- | --- | --- | --- | --- |
+        | 기준선 | | | | | |
+        | 이번 실험 | | | | | |
+  - type: textarea
+    id: analysis
+    attributes:
+      label: 틀린 사례와 원인
+      description: 검색 실패 / 표 추출 실패 / 판정 실패 / 상태 실패 중 어디인지

@@ -1,0 +1,38 @@
+name: 작업
+description: 기능, 문서, 설정 등 하루 안에 끝낼 작업
+title: "[작업] "
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목적
+      description: 이 작업이 왜 필요한지 한두 문장
+    validations:
+      required: true
+  - type: textarea
+    id: todo
+    attributes:
+      label: 할 일
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 기준
+      description: 끝났는지 누가 봐도 확인할 수 있는 결과 (화면, Trace, 수치, 파일)
+    validations:
+      required: true
+  - type: input
+    id: scenario
+    attributes:
+      label: 관련 시나리오
+      placeholder: S01 / S03 / 없음
+  - type: input
+    id: due
+    attributes:
+      label: 마감
+      placeholder: "12/16"

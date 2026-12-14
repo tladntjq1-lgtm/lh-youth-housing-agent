@@ -1,0 +1,31 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vercel/
+
+# 데이터와 실행 산출물
+data/raw/
+outbox/
+*.sqlite
+*.db
+checkpoints/
+
+# 편집기, OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

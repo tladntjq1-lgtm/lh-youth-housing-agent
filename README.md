@@ -1,0 +1,64 @@
+# LH 청년 임대 공고 알림 비서
+
+> 사회초년생에게 LH 청년 임대 공고가 새로 뜨거나 정정되면, 공고문 원문과 이전 버전, 내 조건(소득, 자산, 무주택, 거주지)과 신청 이력을 확인해 근거 조항을 인용한 자격 판정, 준비 서류 체크리스트, 접수 일정을 준비한다. 단, 자격이 안 되거나, 이미 신청했거나, 정정 내용이 내 조건과 무관하면 멈춘다.
+
+- 과정: 팀스파르타 프로젝트(4) Advanced RAG 기반 Personal AI Agent 서비스
+- 공모전: 2026 LangChain Personal Agent Hackathon (AIFactory)
+- 기간: 2026-12-14 ~ 2026-12-24 (공모전 제출 12/21 20:00, 발표 12/24 15:00)
+- 라이브 데모: _배포 후 주소 추가_
+
+## 무엇을 하나
+
+| 방식 | 사용자 행동 | 서비스 동작 |
+| --- | --- | --- |
+| 알림 (필수) | 프로필만 저장해 둔다 | 새 공고나 정정이 오면 자동 판정, ACTION / SILENT / HOLD |
+| 조건 검색 (추가) | "월세 30만원 이하, 부천·인천, 내 조건에 맞는 공고" | 열린 공고 전체를 판정해 해당 / 미해당 / 확인 필요로 나눔 |
+| 자격 질문 (추가) | "이 공고 나 해당돼? 왜 안 돼?" | 판정과 근거 조항(공고문 쪽수)을 인용해 답함 |
+
+판정 결과는 세 가지다.
+
+- **ACTION**: 자격이 되고 새로 할 일이 있다. 자격 판정, 서류 체크리스트, 접수 일정 캘린더(.ics) 초안을 만들고 승인을 기다린다.
+- **SILENT**: 이미 처리했거나 내 조건과 무관하다. 아무것도 보내지 않는다.
+- **HOLD**: 근거가 부족하다. 추측하지 않고 부족한 정보를 적어 보류한다.
+
+## 기술 스택
+
+- LangChain (검색, 인용), LangGraph (상태, 분기, 체크포인트, 승인 후 재개), Deep Agents (계획, 위임, 중간 파일)
+- LangSmith (추적, 데이터셋, 비교 실험)
+- Python 3.12, FastAPI + SSE, PostgreSQL + pgvector
+- React (Vite)
+- 데이터: LH 분양임대공고문 조회 API, LH 청약플러스 공고문 PDF
+
+## 폴더 구조
+
+```
+backend/        FastAPI, 적재·검색·그래프·에이전트 코드
+frontend/       React 화면
+data/samples/   예제 공고문 PDF와 예제 이벤트 (공개 체험용)
+eval/           평가 사례(S01~S07)와 LangSmith 실험 스크립트
+docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지)
+```
+
+## 팀
+
+| 역할 | 이름 | 맡는 영역 | 시나리오 |
+| --- | --- | --- | --- |
+| 팀원 A (데이터·판정) | _이름_ | 공고 수집·적재, 검색, 자격 판정, 자격 질문 | S01, S04, S05 |
+| 팀원 B (흐름·서비스) | _이름_ | LangGraph, 승인 흐름, API, 화면, 배포 | S02, S03, S06, S07 |
+
+## 팀 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 협업 규칙: 브랜치, 커밋, PR, 리뷰, 이슈, 회의 |
+| [docs/roles.md](docs/roles.md) | 역할 분담과 시나리오별 구현 범위 |
+| [docs/schedule.md](docs/schedule.md) | 일별 계획 |
+| [docs/deliverables.md](docs/deliverables.md) | 산출물 트래커와 완료 기준 |
+| [docs/contracts.md](docs/contracts.md) | 공통 약속: 데이터 구조와 판정 출력 형식 |
+| [docs/improvement-plan.md](docs/improvement-plan.md) | 개선 계획: 평가 데이터셋과 비교 실험 |
+| [docs/decisions.md](docs/decisions.md) | 결정 기록 |
+| [docs/daily/](docs/daily/) | 하루 작업 일지 |
+
+## 실행 방법
+
+_12/16 첫 실행 가능 버전에서 채운다._
