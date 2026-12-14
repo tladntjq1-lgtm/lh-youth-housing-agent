@@ -25,8 +25,8 @@ jobs:
             if (!new RegExp(`^(${types})/\\d+-[a-z0-9-]+$`).test(pr.head.ref)) {
               problems.push(`브랜치 이름은 "<종류>/<이슈번호>-<짧은-설명>" 형식이어야 합니다. 예: feat/12-pdf-ingest. 지금 브랜치: "${pr.head.ref}"`);
             }
-            if (!/(closes|fixes|resolves)\s+#\d+/i.test(pr.body || '')) {
-              problems.push('PR 본문에 "Closes #이슈번호"가 있어야 합니다. 이슈 없이 PR을 올리지 않습니다.');
+            if (!/(closes|fixes|resolves|refs)\s+#\d+/i.test(pr.body || '')) {
+              problems.push('PR 본문에 "Closes #이슈번호" 또는 "Refs #이슈번호"가 있어야 합니다. 이슈 없이 PR을 올리지 않습니다.');
             }
 
             if (problems.length) {
