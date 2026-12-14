@@ -1,0 +1,36 @@
+name: PR 규칙
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  check:
+    name: PR 규칙 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const problems = [];
+            const types = 'feat|fix|exp|docs|refactor|test|chore';
+
+            if (!new RegExp(`^(${types}): \\S`).test(pr.title)) {
+              problems.push(`PR 제목은 "<종류>: <무엇을 했는지>" 형식이어야 합니다. 종류: ${types.replaceAll('|', ', ')}. 지금 제목: "${pr.title}"`);
+            }
+            if (!new RegExp(`^(${types})/\\d+-[a-z0-9-]+$`).test(pr.head.ref)) {
+              problems.push(`브랜치 이름은 "<종류>/<이슈번호>-<짧은-설명>" 형식이어야 합니다. 예: feat/12-pdf-ingest. 지금 브랜치: "${pr.head.ref}"`);
+            }
+            if (!/(closes|fixes|resolves|refs)\s+#\d+/i.test(pr.body || '')) {
+              problems.push('PR 본문에 "Closes #이슈번호" 또는 "Refs #이슈번호"가 있어야 합니다. 이슈 없이 PR을 올리지 않습니다.');
+            }
+
+            if (problems.length) {
+              core.setFailed('PR 규칙을 지켜 주세요.\n- ' + problems.join('\n- ') + '\n자세한 규칙은 CONTRIBUTING.md 5절에 있습니다.');
+            } else {
+              core.info('PR 규칙 통과');
+            }

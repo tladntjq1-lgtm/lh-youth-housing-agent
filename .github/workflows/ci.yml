@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: 비밀값 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks 설치
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks version
+      - name: 커밋 기록 전체에서 키 찾기
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
+  backend:
+    name: 백엔드 (lint, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: 백엔드 코드가 있는지 확인
+        id: detect
+        run: |
+          if [ -f pyproject.toml ] || [ -f requirements.txt ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "backend 코드가 아직 없어 건너뜁니다."; fi
+      - uses: actions/setup-python@v5
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 의존성 설치
+        if: steps.detect.outputs.exists == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then pip install -e ".[dev]" || pip install -e .; fi
+          pip install ruff pytest
+      - name: ruff (문법·스타일)
+        if: steps.detect.outputs.exists == 'true'
+        run: ruff check .
+      - name: pytest
+        if: steps.detect.outputs.exists == 'true'
+        env:
+          LANGSMITH_TRACING: "false"
+        run: |
+          set +e
+          pytest -q
+          code=$?
+          if [ $code -eq 5 ]; then echo "테스트가 아직 없습니다."; exit 0; fi
+          exit $code
+
+  frontend:
+    name: 프론트엔드 (lint, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: 프론트엔드 코드가 있는지 확인
+        id: detect
+        run: |
+          if [ -f package.json ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "frontend 코드가 아직 없어 건너뜁니다."; fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          node-version: "22"
+      - name: 의존성 설치
+        if: steps.detect.outputs.exists == 'true'
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: lint
+        if: steps.detect.outputs.exists == 'true'
+        run: npm run lint --if-present
+      - name: build
+        if: steps.detect.outputs.exists == 'true'
+        run: npm run build --if-present
+      - name: test
+        if: steps.detect.outputs.exists == 'true'
+        run: npm test --if-present
