@@ -50,7 +50,7 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 | 문서 | 내용 |
 | --- | --- |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 협업 규칙: 브랜치, 커밋, PR, 리뷰, 이슈, 회의 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 협업 규칙: 브랜치, 커밋, PR 규칙, CI, 리뷰, 이슈, 회의 |
 | [docs/roles.md](docs/roles.md) | 역할 분담과 시나리오별 구현 범위 |
 | [docs/pm.md](docs/pm.md) | PM 운영: 하루 루틴, 결정 방법, 체크포인트, 리스크 |
 | [docs/presentation.md](docs/presentation.md) | 발표 계획: 구성, 데모 순서, 예상 질문 |
