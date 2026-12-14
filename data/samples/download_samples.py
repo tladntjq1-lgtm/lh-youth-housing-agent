@@ -46,7 +46,7 @@ def download(folder: str, name: str, file_id: str) -> None:
     with urllib.request.urlopen(req, timeout=120) as resp:
         data = resp.read()
     head = data[:4]
-    if not (head.startswith(b"%PDF") or head.startswith(b"PK")):
+    if not head.startswith((b"%PDF", b"PK")):
         raise RuntimeError(f"{name}: PDF나 엑셀이 아닌 응답입니다. 파일 ID {file_id}를 확인하세요.")
     dest.write_bytes(data)
     print(f"받음    {folder}/{name} ({len(data) / 1_000_000:.1f} MB)")
