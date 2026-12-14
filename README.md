@@ -41,10 +41,10 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 ## 팀
 
-| 역할 | 이름 | 맡는 영역 | 시나리오 |
-| --- | --- | --- | --- |
-| 팀원 A (데이터·판정) | _이름_ | 공고 수집·적재, 검색, 자격 판정, 자격 질문 | S01, S04, S05 |
-| 팀원 B (흐름·서비스) | _이름_ | LangGraph, 승인 흐름, API, 화면, 배포 | S02, S03, S06, S07 |
+| 이름 | GitHub | 역할 | 맡는 영역 | 시나리오 |
+| --- | --- | --- | --- | --- |
+| 심우섭 | [@tladntjq1-lgtm](https://github.com/tladntjq1-lgtm) | PM, 발표, 데이터·판정 | 공고 수집·적재, 검색, 자격 판정, 자격 질문 | S01, S04, S05 |
+| 장충만 | [@candle1030](https://github.com/candle1030) | 흐름·서비스 | LangGraph, 승인 흐름, API, 화면, 배포 | S02, S03, S06, S07 |
 
 ## 팀 문서
 
@@ -52,6 +52,8 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 협업 규칙: 브랜치, 커밋, PR, 리뷰, 이슈, 회의 |
 | [docs/roles.md](docs/roles.md) | 역할 분담과 시나리오별 구현 범위 |
+| [docs/pm.md](docs/pm.md) | PM 운영: 하루 루틴, 결정 방법, 체크포인트, 리스크 |
+| [docs/presentation.md](docs/presentation.md) | 발표 계획: 구성, 데모 순서, 예상 질문 |
 | [docs/schedule.md](docs/schedule.md) | 일별 계획 |
 | [docs/deliverables.md](docs/deliverables.md) | 산출물 트래커와 완료 기준 |
 | [docs/contracts.md](docs/contracts.md) | 공통 약속: 데이터 구조와 판정 출력 형식 |
