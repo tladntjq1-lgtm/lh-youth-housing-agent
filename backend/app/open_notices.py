@@ -1,0 +1,172 @@
+"""프로필 하나로 열린 공고 전체를 판정한다 (#20). 조건 검색 화면(#19)이 쓴다.
+
+- 공고: 적재(#10)가 남긴 이벤트(var/events)와 예제 이벤트 중 공고마다 최신 버전, 신청 마감이 오늘 이후인 것
+- 판정 규칙: 공고 조사 서브에이전트(#14)가 남긴 rules.json, 없으면 사람이 정리한 data/manual 규칙
+  규칙이 아예 없으면 HOLD ("공고 조사 전"). prepare=True면 그때 공고 조사 서브에이전트를 돌린다.
+- 판정은 코드만 한다 (모델 호출 없음). 그래서 공고가 많아도 빠르다.
+- 월세·보증금: 공급주택목록 엑셀에서 판정 순위의 임대조건으로 프로필 상한 이하인 주택을 센다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+
+from pydantic import BaseModel, Field
+
+from . import houses as hs
+from .agents import tools as agent_tools
+from .config import MANUAL_DIR, VAR_DIR
+from .contracts import Action, Decision, NoticeEvent, UserProfile
+
+KST = dt.timezone(dt.timedelta(hours=9))
+ORDER = {"ACTION": 0, "HOLD": 1, "SILENT": 2}
+
+
+class HouseOut(BaseModel):
+    address: str
+    unit: str
+    house_type: str
+    gender: str
+    area: float | None
+    deposit: int
+    monthly_rent: int
+
+
+class RentSummary(BaseModel):
+    known: bool = Field(description="공급주택목록이 있어 임대조건을 알 수 있나")
+    total: int = 0
+    affordable: int = 0
+    cheapest: list[HouseOut] = Field(default_factory=list)
+
+
+class NoticeResult(BaseModel):
+    pan_id: str
+    version: int
+    title: str
+    region: str
+    supply_type: str
+    apply_end: str | None
+    rules_source: str = Field(description="agent / manual / none")
+    action: Action
+    shown: bool = Field(description="필터를 통과해 화면에 보여 줄 공고인가")
+    filtered_reason: str | None = None
+    decision: Decision
+    rent: RentSummary
+
+
+def latest_events() -> list[NoticeEvent]:
+    """공고마다 최신 버전 이벤트 하나. 적재 이벤트가 예제 이벤트보다 우선한다."""
+    found: dict[str, NoticeEvent] = {}
+    for folder in (MANUAL_DIR / "events", VAR_DIR / "events"):
+        for path in sorted(folder.glob("evt-*.json")):
+            e = NoticeEvent(**json.loads(path.read_text(encoding="utf-8")))
+            if e.pan_id not in found or e.version >= found[e.pan_id].version:
+                found[e.pan_id] = e
+    return list(found.values())
+
+
+def is_open(event: NoticeEvent, today: dt.date) -> bool:
+    return event.apply_end is None or event.apply_end[:10] >= today.isoformat()
+
+
+def rules_for(event: NoticeEvent, prepare: bool = False) -> tuple[dict | None, str]:
+    rp = agent_tools.rules_path(event.pan_id, event.version)
+    if agent_tools.fs_path(rp).exists():
+        return agent_tools.read_json(rp), "agent"
+    manual = MANUAL_DIR / "notices" / f"{event.pan_id}.json"
+    if manual.exists() and event.version == 1:
+        from .notices import load_notice, notice_chunks
+
+        notice = {
+            **load_notice(event.pan_id),
+            "evidence_chunks": notice_chunks(event.pan_id, 1),
+        }
+        return notice, "manual"
+    if prepare:
+        from .agents import subagents
+
+        subagents.research(event.pan_id, event.version)
+        if agent_tools.fs_path(rp).exists():
+            return agent_tools.read_json(rp), "agent"
+    return None, "none"
+
+
+def judge_open_notices(
+    profile: dict | UserProfile,
+    today: dt.date | None = None,
+    max_monthly_rent: int | None = None,
+    max_deposit: int | None = None,
+    prepare: bool = False,
+    include_hidden: bool = False,
+) -> list[NoticeResult]:
+    """프로필 하나로 열린 공고를 모두 판정한다.
+
+    월세·보증금 상한은 인자로 주면 그 값을, 없으면 프로필의 max_monthly_rent, max_deposit을 쓴다.
+    화면에 보이는 것(shown): SILENT가 아니고, 임대조건을 알면 상한 이하 주택이 1개 이상인 공고.
+    include_hidden=True면 숨긴 공고도 이유와 함께 돌려준다 (기준선 평가, 디버깅용).
+    """
+    p = profile if isinstance(profile, UserProfile) else UserProfile(**profile)
+    today = today or dt.datetime.now(KST).date()
+    rent_cap = max_monthly_rent if max_monthly_rent is not None else p.max_monthly_rent
+    deposit_cap = max_deposit if max_deposit is not None else p.max_deposit
+
+    results = []
+    for event in latest_events():
+        if not is_open(event, today):
+            continue
+        notice, source = rules_for(event, prepare=prepare)
+        decision = agent_tools.decide(event, p, notice)
+        if source == "none":
+            decision.reason = "아직 공고 조사(판정 기준 정리)를 하지 않은 공고예요."
+
+        rent = RentSummary(known=False)
+        house_list = hs.houses_for(event)
+        if house_list is not None:
+            ok = hs.affordable(
+                house_list, decision.eligible_rank, deposit_cap, rent_cap
+            )
+            ok.sort(key=lambda h: h.rent_for(decision.eligible_rank)[1])
+            rent = RentSummary(
+                known=True,
+                total=len(house_list),
+                affordable=len(ok),
+                cheapest=[
+                    HouseOut(
+                        address=h.address,
+                        unit=h.unit,
+                        house_type=h.house_type,
+                        gender=h.gender,
+                        area=h.area,
+                        deposit=h.rent_for(decision.eligible_rank)[0],
+                        monthly_rent=h.rent_for(decision.eligible_rank)[1],
+                    )
+                    for h in ok[:3]
+                ],
+            )
+
+        reason = None
+        if decision.action == "SILENT":
+            reason = "자격 기준에 맞지 않음"
+        elif rent.known and rent.affordable == 0:
+            reason = "월세·보증금 상한 이하인 주택이 없음"
+        if reason and not include_hidden:
+            continue
+        results.append(
+            NoticeResult(
+                pan_id=event.pan_id,
+                version=event.version,
+                title=event.title,
+                region=event.region,
+                supply_type=event.supply_type,
+                apply_end=event.apply_end,
+                rules_source=source,
+                action=decision.action,
+                shown=reason is None,
+                filtered_reason=reason,
+                decision=decision,
+                rent=rent,
+            )
+        )
+    results.sort(key=lambda r: (not r.shown, ORDER[r.action], r.apply_end or "9999"))
+    return results

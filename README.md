@@ -100,6 +100,18 @@ Deep Agents 서브에이전트(#14)로 공고 조사 → 자격 판정을 돌리
 | `notices/{pan_id}-v{version}/rejected.json` | 공고 조사 | 대조에 실패해 버린 항목과 이유 |
 | `decisions/{user_id}/{pan_id}-v{version}.json` | 자격 판정 | `Decision` (숫자 비교는 코드가 한다) |
 
+열린 공고 전체를 프로필 하나로 판정하려면 (#20, 모델 호출 없음):
+
+```powershell
+..\.venv\Scripts\python -m app.cli open --profile guest-a                 # 보일 공고만
+..\.venv\Scripts\python -m app.cli open --profile guest-a --max-rent 200000 --all   # 숨긴 공고와 이유까지
+..\.venv\Scripts\python -m app.cli eval baseline                          # 평가 수치 4종 (실제 DB·luna)
+```
+
+- 판정 규칙은 공고 조사 서브에이전트가 만든 `rules.json`을 먼저 쓰고, 없으면 `data/manual` 규칙을 써요. 둘 다 없으면 HOLD("공고 조사 전")예요. `--prepare`를 붙이면 그때 공고 조사를 돌려요.
+- 월세·보증금은 공급주택목록 엑셀(첨부 `house_list`)에서 판정 순위의 기본 임대조건으로 세요. 적재할 때 함께 받아 둬요.
+- API: `GET /api/open-notices?profile_id=guest-a&max_monthly_rent=200000&include_hidden=true`
+
 화면으로 보려면 터미널 두 개에서:
 
 ```powershell
