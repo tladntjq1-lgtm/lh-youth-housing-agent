@@ -84,7 +84,7 @@ def test_missing_parent_info_is_hold():
 def test_evaluation_metrics_without_model(monkeypatch):
     monkeypatch.setattr(g, "get_llm", lambda *a, **k: None)
     cases = evaluation.load_cases()
-    items = evaluation.retrieval_items(cases)
+    items = evaluation.retrieval_items()
     assert len({(i["pan_id"], i["page"], i["quote"]) for i in items}) == len(items)
     hit, rows = evaluation.hit_at_3(items[:3], evaluation.baseline_search)
     assert 0 <= hit <= 1 and len(rows) == 3
