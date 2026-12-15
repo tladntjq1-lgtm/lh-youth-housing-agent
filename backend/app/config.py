@@ -14,3 +14,4 @@ MANUAL_DIR = REPO_ROOT / "data" / "manual"
 VAR_DIR = Path(os.getenv("VAR_DIR", REPO_ROOT / "var"))
 OUTBOX_DIR = Path(os.getenv("OUTBOX_DIR", VAR_DIR / "outbox"))
 CHECKPOINT_DB = Path(os.getenv("CHECKPOINT_DB", VAR_DIR / "checkpoints.sqlite"))
+FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", REPO_ROOT / "frontend" / "dist"))

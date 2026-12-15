@@ -1,0 +1,19 @@
+# 이미지에 넣지 않는 것: 비밀값, 실행 산출물, 큰 샘플 PDF, 로컬 설치물
+.env
+.env.*
+.git
+.github
+.venv
+var
+eval
+notion
+scripts
+docs
+data/samples
+data/raw
+frontend/node_modules
+frontend/dist
+backend/tests
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

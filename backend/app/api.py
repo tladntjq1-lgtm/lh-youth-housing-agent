@@ -21,8 +21,8 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from .config import MANUAL_DIR, OUTBOX_DIR
-from .graph import build_graph, config_for, resume, sqlite_checkpointer, start
+from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
+from .graph import build_graph, config_for, default_checkpointer, resume, start
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ STEP_MESSAGES = {
 }
 
 app = FastAPI(title="LH 청년 임대 공고 알림 비서")
-_saver = sqlite_checkpointer()
+_saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
 
 
@@ -222,3 +222,11 @@ def outbox_file(out_id: str) -> FileResponse:
     if path.parent != OUTBOX_DIR.resolve() or not path.exists():
         raise HTTPException(404, "발송함 항목 없음")
     return FileResponse(path, media_type="text/calendar", filename=f"{out_id}.ics")
+
+
+# 배포 (#13): 빌드한 화면(frontend/dist)이 있으면 같은 주소에서 함께 내보낸다.
+# /api 경로를 모두 등록한 뒤에 붙여야 API가 가려지지 않는다. 개발 중에는 Vite(5173)가 화면을 맡는다.
+if (FRONTEND_DIST / "index.html").exists():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="web")

@@ -1,0 +1,52 @@
+# main에 합쳐지면 Hugging Face Space로 올린다 (#13).
+# 준비(한 번만, docs/deploy.md): 저장소 Settings → Secrets and variables → Actions에
+#   Secret HF_TOKEN (HF 쓰기 토큰), Variable HF_SPACE (예: 아이디/lh-youth-housing-agent)
+# HF_SPACE가 없으면 이 작업은 건너뛴다.
+name: HF Space 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hf
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Space로 올리기
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Space용 폴더 만들기 (실행에 필요한 파일만)
+        run: |
+          set -eu
+          S=/tmp/space
+          mkdir -p "$S/backend" "$S/frontend" "$S/data"
+          cp Dockerfile .dockerignore "$S/"
+          cp backend/requirements.txt "$S/backend/"
+          cp -r backend/app "$S/backend/"
+          cp -r data/manual "$S/data/"
+          cp frontend/package.json frontend/package-lock.json frontend/index.html \
+             frontend/vite.config.ts frontend/tsconfig*.json "$S/frontend/"
+          cp -r frontend/src frontend/public "$S/frontend/"
+          cp deploy/hf-space-README.md "$S/README.md"
+          find "$S" -name __pycache__ -prune -exec rm -rf {} +
+          du -sh "$S"
+
+      - name: Space로 push
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          set -eu
+          cd /tmp/space
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "deploy ${GITHUB_SHA::7}"
+          git push --force "https://hf:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

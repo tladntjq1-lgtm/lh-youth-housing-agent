@@ -234,3 +234,29 @@ def test_s06_pending_approval_survives_restart(tmp_path):
     s = state(after, profile("guest-a"))
     assert s["approval"] == "approved"
     assert len(s["outbox"]) == 1
+
+
+def test_postgres_checkpointer_keeps_pending_approval():
+    """배포용 Postgres 체크포인트도 재시작 뒤 승인 대기를 이어 간다 (#13). DB가 있을 때만."""
+    import os
+
+    url = os.getenv("TEST_CHECKPOINT_URL") or os.getenv("DATABASE_URL")
+    if not url:
+        pytest.skip("DATABASE_URL 없음")
+    try:
+        saver = g.postgres_checkpointer(url)
+    except Exception:  # noqa: BLE001
+        pytest.skip("DB에 연결할 수 없음 (docker compose up -d db)")
+    prof = {**profile("guest-a"), "user_id": "pytest-pg~guest-a"}
+    tid = g.thread_id_for(prof["user_id"], EVENT["pan_id"])
+    saver.delete_thread(tid)
+    run(g.build_graph(checkpointer=saver), EVENT, prof)
+    saver.conn.close()  # 서버 종료 (연결 풀 닫기)
+
+    again = g.postgres_checkpointer(url)  # 서버 재시작
+    after = g.build_graph(checkpointer=again)
+    assert after.get_state(g.config_for(tid)).next == ("approval",)
+    list(g.resume(after, tid, "approved"))
+    assert len(state(after, prof)["outbox"]) == 1
+    again.delete_thread(tid)
+    again.conn.close()

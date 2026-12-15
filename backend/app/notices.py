@@ -109,18 +109,21 @@ class _Pg:
     def ready(cls, pan_id: str) -> bool:
         if not os.getenv("DATABASE_URL"):
             return False
-        try:
-            if cls.conn is None or cls.conn.closed:
-                from .ingest import store
+        from .ingest import store
 
-                cls.conn = store.connect()
-            from .ingest import store
-
-            return store.has_notice(cls.conn, pan_id)
-        except Exception as exc:  # noqa: BLE001
-            log.warning("pgvector에 연결하지 못해 memory 검색을 씁니다: %s", exc)
-            cls.conn = None
-            return False
+        # Neon 같은 관리형 DB는 쉬는 동안 연결을 끊는다. 끊긴 연결이면 한 번 새로 맺어 다시 묻는다.
+        for attempt in range(2):
+            try:
+                if cls.conn is None or cls.conn.closed:
+                    cls.conn = store.connect()
+                return store.has_notice(cls.conn, pan_id)
+            except Exception as exc:  # noqa: BLE001
+                cls.conn = None
+                if attempt:
+                    log.warning(
+                        "pgvector에 연결하지 못해 memory 검색을 씁니다: %s", exc
+                    )
+        return False
 
     @classmethod
     def search(cls, pan_id, query, section, k, version) -> list[dict]:

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 from datetime import datetime
 from typing import Any, TypedDict
@@ -316,6 +317,32 @@ def sqlite_checkpointer(path=CHECKPOINT_DB):
 
     path.parent.mkdir(parents=True, exist_ok=True)
     return SqliteSaver(sqlite3.connect(str(path), check_same_thread=False))
+
+
+def postgres_checkpointer(url: str):
+    """배포용 (#13). 서버 디스크가 재시작 때 지워져도 승인 대기가 DB에 남는다.
+    Neon은 쉬는 동안 연결을 끊으므로 연결 풀이 끊긴 연결을 확인하고 새로 맺는다."""
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
+    pool = ConnectionPool(
+        url,
+        min_size=1,
+        max_size=4,
+        kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+        check=ConnectionPool.check_connection,
+        open=True,
+    )
+    saver = PostgresSaver(pool)
+    saver.setup()
+    return saver
+
+
+def default_checkpointer():
+    """CHECKPOINT_URL이 있으면 Postgres, 없으면 로컬 SQLite(var/checkpoints.sqlite)."""
+    url = os.getenv("CHECKPOINT_URL", "").strip()
+    return postgres_checkpointer(url) if url else sqlite_checkpointer()
 
 
 def _trace_id() -> str | None:
