@@ -57,7 +57,9 @@ def check_chat(client: OpenAI, role: str, model: str) -> None:
     ms = (time.perf_counter() - start) * 1000
     usage = resp.usage
     tokens = f"{usage.prompt_tokens}+{usage.completion_tokens}" if usage else "?"
-    print(f"  {role:6} {model:16} 성공 ({ms:.0f}ms, 토큰 {tokens}, 응답 모델 {resp.model})")
+    print(
+        f"  {role:6} {model:16} 성공 ({ms:.0f}ms, 토큰 {tokens}, 응답 모델 {resp.model})"
+    )
 
 
 def check_embedding(client: OpenAI, model: str, dim: int) -> None:
@@ -75,7 +77,8 @@ def short_error(exc: Exception) -> str:
     status = getattr(exc, "status_code", None)
     code = getattr(exc, "code", None)
     msg = str(getattr(exc, "message", exc)).splitlines()[0]
-    msg = re.sub(r"proj_[A-Za-z0-9]+", "proj_***", msg)[:160]  # 프로젝트 ID는 출력하지 않는다
+    # 프로젝트 ID는 출력하지 않는다
+    msg = re.sub(r"proj_[A-Za-z0-9]+", "proj_***", msg)[:160]
     return f"{type(exc).__name__} status={status} code={code} {msg}"
 
 
