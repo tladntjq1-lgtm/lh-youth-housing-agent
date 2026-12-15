@@ -64,4 +64,20 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 ## 실행 방법
 
-_12/16 첫 실행 가능 버전에서 채운다._
+지금은 **얇은 전체 흐름**(#32)만 있다. 사람이 정리한 서울 청년 매입임대 공고 1건(`data/manual/`)으로 이벤트 → 검색 → 판정 → 승인 → 모의 발송함까지 돈다.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r backend\requirements.txt
+copy .env.example .env   # 학원 OpenAI 키와 LangSmith 키를 넣는다
+cd backend
+..\.venv\Scripts\python -m pytest -q                                   # 시나리오 시험 (키 없이 돈다)
+..\.venv\Scripts\python -m app.cli run --profile guest-a                # ACTION, 승인 대기에서 멈춤
+..\.venv\Scripts\python -m app.cli resume --thread guest-a:2015122300021160 --approval approved
+..\.venv\Scripts\python -m app.cli run --profile guest-b                # SILENT (소득 초과)
+..\.venv\Scripts\python -m app.cli run --profile guest-c                # HOLD (부모 정보 없음)
+..\.venv\Scripts\python -m app.cli reset --thread guest-a:2015122300021160
+```
+
+- 예제 프로필은 모두 가짜 데이터다 (`data/manual/profiles/`).
+- 체크포인트와 모의 발송함은 `var/`에 쌓인다 (Git 제외).

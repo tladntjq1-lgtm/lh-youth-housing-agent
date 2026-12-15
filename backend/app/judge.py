@@ -1,0 +1,361 @@
+"""자격 판정 첫 버전 (#32).
+
+숫자 비교는 코드가 하고, 근거는 반드시 검색된 청크에서 인용한다. 모델은 설명 문장만 쓴다.
+- 근거 청크가 검색 결과에 없으면 그 항목은 unknown이다 (추측 금지, S04).
+- 하나라도 fail이면 SILENT, fail 없이 unknown이 있으면 HOLD, 모두 pass면 ACTION.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+from .contracts import (
+    Citation,
+    Criterion,
+    DocumentItem,
+    NoticeEvent,
+    ScheduleItem,
+    UserProfile,
+)
+from .notices import cite, load_notice
+
+RANK = {1: "1순위", 2: "2순위", 3: "3순위"}
+ORDER = {"pass": 0, "unknown": 1, "fail": 2}
+
+
+def won(n: int | None) -> str:
+    return "모름" if n is None else f"{n:,}원"
+
+
+@dataclass
+class Judgement:
+    criteria: list[Criterion]
+    eligible_rank: int | None
+    missing_info: list[str]
+    action: str
+    reason: str
+    documents: list[DocumentItem] = field(default_factory=list)
+    schedule: list[ScheduleItem] = field(default_factory=list)
+
+
+def _cmp(value: int | None, limit: int | None) -> str:
+    if value is None or limit is None:
+        return "unknown"
+    return "pass" if value <= limit else "fail"
+
+
+def judge(
+    event: NoticeEvent, profile: UserProfile, retrieved_ids: set[str]
+) -> Judgement:
+    notice = load_notice(event.pan_id)
+    rules = notice["rules"]
+    missing: list[str] = []
+
+    def evidence(chunk_id: str, quote: str) -> Citation | None:
+        if chunk_id not in retrieved_ids:
+            return None
+        return cite(event.pan_id, chunk_id, quote)
+
+    def criterion(
+        name, result, user_value, rule, chunk_id=None, quote=None
+    ) -> Criterion:
+        citation = evidence(chunk_id, quote) if chunk_id else None
+        if chunk_id and citation is None:
+            # 근거를 못 찾았으면 결론을 내지 않는다
+            missing.append(f"{name} 기준의 공고문 근거 ({chunk_id})")
+            result = "unknown"
+        return Criterion(
+            criterion=name,
+            result=result,
+            user_value=user_value,
+            rule=rule,
+            citation=citation,
+        )
+
+    criteria: list[Criterion] = []
+
+    # 0. 사전 확인: 희망 지역, 신청 이력 (통과하면 목록에 넣지 않는다)
+    if profile.wanted_regions and event.region not in profile.wanted_regions:
+        criteria.append(
+            Criterion(
+                criterion="지역",
+                result="fail",
+                user_value=", ".join(profile.wanted_regions),
+                rule=f"공고 지역 {event.region}",
+            )
+        )
+    if event.pan_id in profile.applied_pan_ids:
+        criteria.append(
+            Criterion(
+                criterion="신청이력",
+                result="fail",
+                user_value="이미 신청함",
+                rule="같은 공고는 다시 알리지 않음",
+            )
+        )
+
+    # 1. 나이 (공고일 기준), 대학생·취업준비생은 나이 조건 대신
+    r = rules["birth_date_range"]
+    if profile.birth_date is None:
+        age_result, age_value = "unknown", "생년월일 모름"
+        missing.append("생년월일")
+    else:
+        in_range = r["from"] <= profile.birth_date <= r["to"]
+        age_value = f"{profile.birth_date} 출생 (공고일 기준 만 {_age(profile.birth_date, rules['reference_date'])}세)"
+        age_result = "pass" if in_range or profile.student_status != "none" else "fail"
+    criteria.append(
+        criterion(
+            "나이",
+            age_result,
+            age_value,
+            "19~39세, 아니면 대학생·취업준비생",
+            r["chunk_id"],
+            r["quote"],
+        )
+    )
+
+    # 2. 혼인, 3. 무주택
+    for name, value, yes_ok, key in (
+        ("혼인", profile.is_married, False, "unmarried"),
+        ("무주택", profile.is_homeless, True, "homeless"),
+    ):
+        if value is None:
+            res, shown = "unknown", "모름"
+            missing.append("혼인 여부" if name == "혼인" else "무주택 여부")
+        else:
+            res = "pass" if value == yes_ok else "fail"
+            shown = {
+                "혼인": {True: "기혼", False: "미혼"},
+                "무주택": {True: "무주택", False: "주택 소유"},
+            }[name][value]
+        rule = "미혼" if name == "혼인" else "무주택자"
+        criteria.append(
+            criterion(
+                name, res, shown, rule, rules[key]["chunk_id"], rules[key]["quote"]
+            )
+        )
+
+    # 4. 순위별 소득·자산·자동차
+    rank, rank_criteria = _rank(profile, rules, criterion, missing)
+    criteria.extend(rank_criteria)
+
+    # 행동 결정
+    results = [c.result for c in criteria]
+    if "fail" in results:
+        action = "SILENT"
+    elif "unknown" in results:
+        action = "HOLD"
+    else:
+        action = "ACTION"
+    if action != "HOLD":
+        missing = []
+
+    documents, schedule = [], []
+    if action == "ACTION":
+        documents = _documents(event.pan_id, notice, profile, rank, retrieved_ids)
+        schedule = _schedule(event.pan_id, notice, retrieved_ids)
+
+    return Judgement(
+        criteria=criteria,
+        eligible_rank=rank if action == "ACTION" else None,
+        missing_info=sorted(set(missing)),
+        action=action,
+        reason=template_reason(action, criteria, rank),
+        documents=documents,
+        schedule=schedule,
+    )
+
+
+def _age(birth: str, ref: str) -> int:
+    b, r = date.fromisoformat(birth), date.fromisoformat(ref)
+    return r.year - b.year - ((r.month, r.day) < (b.month, b.day))
+
+
+def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
+    """가장 높은 순위를 찾는다. 돌려주는 값: (순위 또는 None, 소득·자산·자동차 항목)."""
+    # 1순위: 수급자 등
+    r1 = rules["rank1"]
+    if profile.welfare_status in r1["welfare_status"]:
+        return 1, [
+            criterion(
+                "소득",
+                "pass",
+                f"{profile.welfare_status} (증명서 필요)",
+                "1순위: 수급자 등 자격 확인",
+                r1["chunk_id"],
+                r1["quote"],
+            )
+        ]
+
+    candidates = []  # (순위, {항목: (결과, 사용자 값, 규칙, 인용)})
+
+    # 2순위: 본인 + 부모 합산
+    r2 = rules["rank2"]
+    p = profile.parents
+    if not p.included or p.household_size is None:
+        res2 = {
+            "소득": (
+                "unknown",
+                "부모 정보 없음",
+                "2순위: 본인과 부모 소득 합산",
+                r2["income_quote"],
+            ),
+        }
+        missing_rank2 = ["부모 가구원 수·월소득·자산 (2순위 판정)"]
+    else:
+        size = profile.household_size + p.household_size
+        limit = r2["income_by_household"].get(str(size))
+        income = (
+            None
+            if None in (profile.monthly_income, p.monthly_income)
+            else profile.monthly_income + p.monthly_income
+        )
+        assets = (
+            None
+            if None in (profile.total_assets, p.total_assets)
+            else profile.total_assets + p.total_assets
+        )
+        car = (
+            None
+            if None in (profile.car_value, p.car_value)
+            else max(profile.car_value, p.car_value)
+        )
+        res2 = {
+            "소득": (
+                _cmp(income, limit),
+                f"본인+부모 {won(income)}, {size}인",
+                f"2순위: {size}인 가구 {won(limit)} 이하"
+                if limit
+                else f"2순위: 공고문에 {size}인 기준 없음",
+                r2["income_quote"],
+            ),
+            "자산": (
+                _cmp(assets, r2["total_assets_max"]),
+                f"본인+부모 {won(assets)}",
+                f"2순위: 총자산 {won(r2['total_assets_max'])} 이하",
+                r2["asset_quote"],
+            ),
+            "자동차": (
+                _cmp(car, r2["car_value_max"]),
+                won(car),
+                f"2순위: 자동차 {won(r2['car_value_max'])} 이하",
+                r2["asset_quote"],
+            ),
+        }
+        missing_rank2 = [] if limit else [f"{size}인 가구 소득 기준 (공고문 표에 없음)"]
+    candidates.append((2, res2, r2["chunk_id"], missing_rank2))
+
+    # 3순위: 본인만
+    r3 = rules["rank3"]
+    res3 = {
+        "소득": (
+            _cmp(profile.monthly_income, r3["income_max"]),
+            f"본인 {won(profile.monthly_income)}",
+            f"3순위: 본인 {won(r3['income_max'])} 이하",
+            r3["income_quote"],
+        ),
+        "자산": (
+            _cmp(profile.total_assets, r3["total_assets_max"]),
+            won(profile.total_assets),
+            f"3순위: 총자산 {won(r3['total_assets_max'])} 이하",
+            r3["asset_quote"],
+        ),
+        "자동차": (
+            _cmp(profile.car_value, r3["car_value_max"]),
+            won(profile.car_value),
+            f"3순위: 자동차 {won(r3['car_value_max'])} 이하",
+            r3["asset_quote"],
+        ),
+    }
+    candidates.append((3, res3, r3["chunk_id"], []))
+
+    def to_criteria(res: dict, chunk_id: str) -> list[Criterion]:
+        return [criterion(name, *v[:3], chunk_id, v[3]) for name, v in res.items()]
+
+    for rank, res, chunk_id, _ in candidates:
+        if res and all(v[0] == "pass" for v in res.values()):
+            return rank, to_criteria(res, chunk_id)
+
+    # 어느 순위도 확정되지 않음: 2순위를 모르면 HOLD 후보, 아니면 3순위 기준으로 탈락 사유 표시
+    rank2_unknown = any(v[0] == "unknown" for v in res2.values()) and all(
+        v[0] != "fail" for v in res2.values()
+    )
+    if rank2_unknown:
+        missing.extend(candidates[0][3])
+        merged = dict(res3)
+        merged["소득"] = (
+            "unknown",
+            f"본인 {won(profile.monthly_income)} (3순위 초과), {res2['소득'][1]}",
+            "3순위 초과라 2순위(부모 합산) 확인 필요",
+            r2["income_quote"],
+        )
+        return None, to_criteria(merged, r2["chunk_id"])
+    worst = {
+        name: min(
+            (c[1].get(name) for c in candidates if name in c[1]),
+            key=lambda v: -ORDER[v[0]],
+        )
+        for name in res3
+    }
+    return None, [
+        criterion(name, *v[:3], r3["chunk_id"], v[3]) for name, v in worst.items()
+    ]
+
+
+def _documents(pan_id, notice, profile, rank, retrieved_ids) -> list[DocumentItem]:
+    age_ok = (
+        profile.birth_date is not None
+        and notice["rules"]["birth_date_range"]["from"]
+        <= profile.birth_date
+        <= notice["rules"]["birth_date_range"]["to"]
+    )
+    wanted = {
+        "always": True,
+        "student_university": not age_ok and profile.student_status == "university",
+        "student_job_seeker": not age_ok and profile.student_status == "job_seeker",
+        "rank1": rank == 1,
+        "rank2": rank == 2,
+        "has_subscription": profile.subscription_count > 0,
+    }
+    return [
+        DocumentItem(
+            name=d["name"],
+            citation=cite(pan_id, d["chunk_id"], d["quote"])
+            if d["chunk_id"] in retrieved_ids
+            else None,
+        )
+        for d in notice["documents"]
+        if wanted.get(d["when"], False)
+    ]
+
+
+def _schedule(pan_id, notice, retrieved_ids) -> list[ScheduleItem]:
+    return [
+        ScheduleItem(
+            name=s["name"],
+            start=s["start"],
+            end=s["end"],
+            citation=cite(pan_id, s["chunk_id"], s["quote"])
+            if s["chunk_id"] in retrieved_ids
+            else None,
+        )
+        for s in notice["schedule"]
+    ]
+
+
+def template_reason(action: str, criteria: list[Criterion], rank: int | None) -> str:
+    """모델 없이 만드는 기본 설명. 모델을 못 쓰면 이 문장을 그대로 쓴다."""
+    fails = [c for c in criteria if c.result == "fail"]
+    unknowns = [c for c in criteria if c.result == "unknown"]
+    if action == "ACTION":
+        return f"{RANK[rank]} 자격 충족: " + ", ".join(
+            f"{c.criterion} {c.user_value}" for c in criteria
+        )
+    if action == "SILENT":
+        return "자격 미충족: " + "; ".join(
+            f"{c.criterion} {c.user_value} ({c.rule})" for c in fails
+        )
+    return "판단 보류: " + "; ".join(
+        f"{c.criterion} {c.user_value} ({c.rule})" for c in unknowns
+    )
