@@ -35,7 +35,7 @@ def load_notice(pan_id: str) -> dict[str, Any]:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text)
+    return re.sub(r"[\s|]+", "", text)
 
 
 def find_quote(pan_id: str, chunks: list[dict], quote: str) -> Citation | None:
@@ -157,3 +157,21 @@ def search_notice(
     impl = _Pg if backend == "pgvector" else _Memory
     rows = impl.search(pan_id, query, section, k, version)
     return [RetrievedChunk(**{**r, "score": round(float(r["score"]), 3)}) for r in rows]
+
+
+def notice_chunks(pan_id: str, version: int | None = None) -> list[dict]:
+    """공고 한 버전의 청크 전부. 서브에이전트가 뽑은 인용문이 원문에 있는지 확인할 때 쓴다."""
+    if backend_for(pan_id) == "pgvector":
+        from .ingest import store
+
+        return store.all_chunks(_Pg.conn, pan_id, version)
+    notice, chunks, _, _ = _Memory.index(pan_id, version or notice_version(pan_id))
+    return [
+        {
+            **c.__dict__,
+            "region": notice.get("region"),
+            "supply_type": notice.get("supply_type"),
+            "target_group": notice.get("target_group"),
+        }
+        for c in chunks
+    ]

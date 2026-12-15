@@ -84,6 +84,22 @@ cd backend
 
 검색 백엔드는 `.env`의 `SEARCH_BACKEND`로 고른다. `auto`(기본)는 DB에 그 공고가 적재돼 있으면 pgvector, 아니면 PDF를 바로 청크로 나눠 메모리에서 찾는다. 시험과 CI는 `memory`로 돈다.
 
+Deep Agents 서브에이전트(#14)로 공고 조사 → 자격 판정을 돌리려면:
+
+```powershell
+..\.venv\Scripts\python -m app.cli agent --profile guest-a                       # 서울 공고
+..\.venv\Scripts\python -m app.cli agent --profile guest-a --pan-id 2015122300021154  # 경기북부 (수기 규칙 없음)
+```
+
+조정자가 `notice-research`에게 공고 조사를, `eligibility-judge`에게 자격 판정을 `task`로 맡긴다. 중간 파일은 `var/agent_files/`에 남는다.
+
+| 파일 | 만드는 쪽 | 내용 |
+| --- | --- | --- |
+| `profiles/{user_id}.json` | 조정자 실행 전 | 판정할 프로필 |
+| `notices/{pan_id}-v{version}/rules.json` | 공고 조사 | 원문 인용이 붙은 판정 규칙 (코드가 원문·숫자 대조를 통과한 것만) |
+| `notices/{pan_id}-v{version}/rejected.json` | 공고 조사 | 대조에 실패해 버린 항목과 이유 |
+| `decisions/{user_id}/{pan_id}-v{version}.json` | 자격 판정 | `Decision` (숫자 비교는 코드가 한다) |
+
 화면으로 보려면 터미널 두 개에서:
 
 ```powershell
