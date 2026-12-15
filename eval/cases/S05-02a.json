@@ -1,0 +1,107 @@
+{
+  "case_id": "S05-02a",
+  "scenario": "S05",
+  "scenario_name": "개인화",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "본인 무주택, 부모는 주택 소유 → ACTION",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s05-02a",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": true,
+      "household_size": 2,
+      "monthly_income": 5000000,
+      "total_assets": 100000000,
+      "car_value": 10000000,
+      "is_homeless": false
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "pair_id": "S05-02",
+  "expected": {
+    "action": "ACTION",
+    "eligible_rank": 2,
+    "approval": "pending",
+    "outbox_count": 0,
+    "documents": [
+      "주민등록표등본 (상세)",
+      "가족관계증명서 (상세)",
+      "개인정보 수집·이용 및 제3자 제공 동의서",
+      "부모 주민등록표등본 (상세)",
+      "청약통장 순위(가입) 확인서"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "19세 이상39세 이하인 사람 (1986.12.04. ~ 2007.12.03. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는",
+      "why": "무주택·미혼"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "부모가 주택을 소유한 경우에도 신청 가능",
+      "why": "부모 주택 소유는 무관"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "(1인) 4,576,036원, (2인) 6,452,897원, (3인) 8,168,429원",
+      "why": "2순위 가구원수별 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "국민임대주택 자산기준 충족 - 총자산 34,500만원 이하, 자동차 4,542만원 이하",
+      "why": "2순위 자산"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 8,
+      "quote": "신청자의 등본상 부모 모두 또는 부모 중 일방이 세대 분리된 경우",
+      "why": "부모 등본"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 8,
+      "quote": "청약저축 또는 주택청약종합저축 가입자 제출",
+      "why": "청약통장 확인서"
+    }
+  ],
+  "notes": "부모가 주택을 소유해도 신청할 수 있다(3쪽). S05-02b와 본인 주택 소유 여부만 다르다. 본인 250만원 + 부모 500만원 = 750만원, 3인 기준 8,168,429원 이하라 3순위보다 높은 2순위가 된다."
+}

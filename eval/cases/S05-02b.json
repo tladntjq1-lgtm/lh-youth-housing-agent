@@ -1,0 +1,67 @@
+{
+  "case_id": "S05-02b",
+  "scenario": "S05",
+  "scenario_name": "개인화",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "본인이 주택 소유 → SILENT",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s05-02b",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": false,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": true,
+      "household_size": 2,
+      "monthly_income": 5000000,
+      "total_assets": 100000000,
+      "car_value": 10000000,
+      "is_homeless": false
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "pair_id": "S05-02",
+  "expected": {
+    "action": "SILENT",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "failed_criteria": [
+      "무주택"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는",
+      "why": "무주택·미혼"
+    }
+  ],
+  "notes": "입주자격이 '무주택자인 미혼 청년'이라 본인 주택 소유면 대상이 아니다."
+}

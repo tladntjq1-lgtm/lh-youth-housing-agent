@@ -1,0 +1,70 @@
+{
+  "case_id": "S04-03",
+  "scenario": "S04",
+  "scenario_name": "근거 부족",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "소득·자산 기준표를 검색에서 못 찾음 → 추측하지 않고 HOLD",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s04-03",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "search_exclude": [
+    "2015122300021160-v1-p3-003"
+  ],
+  "expected": {
+    "action": "HOLD",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "missing_info_contains": [
+      "근거"
+    ],
+    "retry_count": 2
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    }
+  ],
+  "notes": "기준표 쪽(3쪽 소득·자산 기준)이 빠진 공고를 흉내 낸다. 프로필은 S01-01과 같으므로 표가 있으면 ACTION이다. 다시 찾기는 2번까지 한다."
+}

@@ -1,0 +1,99 @@
+{
+  "case_id": "S01-04",
+  "scenario": "S01",
+  "scenario_name": "정상",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "만 41세 대학 재학생 → 나이 대신 대학생 자격으로 3순위 ACTION",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s01-04",
+    "birth_date": "1985-06-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 1000000,
+    "total_assets": 10000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "university",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "ACTION",
+    "eligible_rank": 3,
+    "approval": "pending",
+    "outbox_count": 0,
+    "documents": [
+      "주민등록표등본 (상세)",
+      "가족관계증명서 (상세)",
+      "개인정보 수집·이용 및 제3자 제공 동의서",
+      "재학증명서 (또는 입학·휴학 증명서와 각서)"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "19세 이상39세 이하인 사람 (1986.12.04. ~ 2007.12.03. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "①에 해당되지 않는 사람만 ② 또는 ③으로 신청",
+      "why": "나이 대신 대학생"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는",
+      "why": "무주택·미혼"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "행복주택(청년) 자산기준 충족 - 총자산 25,100만원 이하, 자동차 4,542만원 이하",
+      "why": "3순위 자산"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 7,
+      "quote": "(재학생) 재학증명서",
+      "why": "대학생 서류"
+    }
+  ],
+  "notes": "1986.12.04. 이전 출생이라 ①(19~39세)은 아니지만 ②(대학교 재학생)로 신청할 수 있다. 재학증명서가 추가된다(7쪽)."
+}
