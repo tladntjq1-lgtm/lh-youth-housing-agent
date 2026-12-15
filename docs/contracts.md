@@ -1,6 +1,10 @@
-# 공통 약속 (초안)
+# 공통 약속 (확정 2026-12-15)
 
-두 사람 코드가 모두 기대는 데이터 구조다. **12/15 회의에서 확정**하고, 이후에 바꾸려면 [CONTRIBUTING.md](../CONTRIBUTING.md) 6절을 따른다.
+두 사람 코드가 모두 기대는 데이터 구조다. 12/15 확정했고(#8), 바꾸려면 [CONTRIBUTING.md](../CONTRIBUTING.md) 6절을 따른다.
+
+- 필드 이름은 영어 `snake_case`, 날짜는 `YYYY-MM-DD`, 시각은 ISO 8601(`2026-12-15T10:00:00+09:00`), 금액은 원 단위 정수다.
+- 예제 값은 서울 청년 매입임대 26년 4차 공고(12/16 첫 흐름)를 쓴다. 쪽수는 공고문 PDF 기준이다.
+- 파이썬 코드는 이 문서의 구조를 Pydantic 모델로 한 곳(`backend/app/contracts.py`)에 두고, 두 사람 모두 그것을 가져다 쓴다.
 
 ## 1. 공고 이벤트 `NoticeEvent`
 
@@ -8,26 +12,56 @@
 
 ```json
 {
-  "event_id": "evt-20261207-bucheon-v2",
-  "event_type": "new | correction | duplicate",
-  "pan_id": "2015122300012345",
-  "title": "[정정공고]20261207_부천시 행복주택 예비입주자 모집공고",
+  "event_id": "evt-2015122300021160-v1",
+  "event_type": "new",
+  "pan_id": "2015122300021160",
+  "title": "[서울지역본부] 26년 4차 청년 매입임대주택 예비입주자 모집공고",
   "agency": "LH",
-  "region": "경기도 부천시",
-  "supply_type": "행복주택",
-  "published_at": "2026-12-07",
-  "apply_start": "2026-12-21",
-  "apply_end": "2026-12-23",
-  "version": 2,
+  "region_code": "11",
+  "region": "서울특별시",
+  "upp_type_code": "13",
+  "type_code": "26",
+  "supply_type": "매입임대",
+  "target_group": "청년",
+  "status": "접수중",
+  "published_at": "2026-12-03",
+  "apply_start": null,
+  "apply_end": "2026-12-16",
+  "version": 1,
+  "previous_version": null,
   "content_hash": "sha256:...",
-  "previous_version": 1,
-  "pdf_url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=...",
-  "detail_url": "https://apply.lh.or.kr/..."
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021160&...",
+  "attachments": [
+    {"file_id": "...", "name": "26년_4차_청년매입임대_모집공고문_서울.pdf", "kind": "notice_pdf", "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=..."},
+    {"file_id": "...", "name": "26년_4차_청년매입임대_공급주택목록_서울.xlsx", "kind": "house_list", "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=..."}
+  ],
+  "received_at": "2026-12-15T10:00:00+09:00"
 }
 ```
 
-- 같은 `pan_id`와 같은 `content_hash`가 다시 오면 중복이다(S02).
-- 같은 `pan_id`에 `version`이 올라가면 정정이다(S03).
+| 필드 | 값 | LH 공고 목록 API에서 |
+| --- | --- | --- |
+| `event_type` | `new` / `correction` / `duplicate` | 우리가 판별 |
+| `pan_id` | 공고 번호 | `PAN_ID` |
+| `title` | 공고명 | `PAN_NM` |
+| `region_code`, `region` | 서울 `11`, 경기 `41` | `CNP_CD`(요청값), `CNP_CD_NM` |
+| `upp_type_code` | 임대주택 `06`, 주거복지 `13`(매입임대) | `UPP_AIS_TP_CD` |
+| `type_code`, `supply_type` | `26` 매입임대, 행복주택 등 | `AIS_TP_CD`, `AIS_TP_CD_NM` |
+| `target_group` | `청년` / `대학생` / `신혼부부` / `기타` | 공고명에서 추출 |
+| `status` | 공고중 / 접수중 / 접수마감 등 | `PAN_SS` |
+| `published_at` | 공고일 | `PAN_NT_ST_DT` |
+| `apply_start` | 접수 시작일. 목록 API에 없어 상세정보 API·공고문에서 채움. 모르면 `null` | (상세정보 API) |
+| `apply_end` | 접수 마감일 | `CLSG_DT` |
+| `detail_url` | 공고 상세 화면 | `DTL_URL` |
+| `attachments` | 첨부파일. `kind`는 `notice_pdf` / `correction_pdf` / `house_list` / `other` | 상세정보 API(15057999) |
+| `version`, `previous_version`, `content_hash` | 우리가 매김. 해시는 첨부파일 내용 기준 | 우리가 계산 |
+
+판별 규칙
+
+- 처음 보는 `pan_id`면 `new`, `version` 1.
+- 같은 `pan_id`에 `content_hash`가 같으면 `duplicate`(S02). 그래프는 검색과 모델 호출 없이 SILENT로 끝낸다.
+- 같은 `pan_id`에 `content_hash`가 바뀌거나 정정 PDF가 새로 붙으면 `correction`, `version` +1(S03).
+- 정정 공고가 다른 `pan_id`로 올라오는 경우가 있는지는 적재(#10) 때 확인하고, 있으면 공고명으로 원 공고를 찾아 같은 `pan_id`로 묶는다.
 
 ## 2. 공고문 청크 메타데이터
 
@@ -35,37 +69,65 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 
 | 필드 | 예시 | 쓰임 |
 | --- | --- | --- |
-| `pan_id` | 2015122300012345 | 공고 단위 필터 |
-| `version` | 2 | 정정 전후 비교 |
-| `page` | 20 | 인용 쪽수 |
-| `section` | 신청자격 / 소득·자산 기준 / 제출서류 / 일정 / 임대조건 | 섹션 필터 |
-| `region` | 경기도 부천시 | 지역 필터 |
-| `supply_type` | 행복주택 | 유형 필터 |
-| `target_group` | 청년 / 대학생 / 신혼부부 | 계층 필터 |
+| `chunk_id` | `2015122300021160-v1-p3-002` | 인용과 평가(Hit@3)의 정답 키 |
+| `pan_id` | 2015122300021160 | 공고 단위 필터 |
+| `version` | 1 | 정정 전후 비교 |
+| `page` | 3 | 인용 쪽수 (PDF 쪽 번호, 1부터) |
+| `section` | `eligibility` / `income_asset` / `documents` / `schedule` / `rent` / `etc` | 섹션 필터 |
+| `region` | 서울특별시 | 지역 필터 |
+| `supply_type` | 매입임대 | 유형 필터 |
+| `target_group` | 청년 | 계층 필터 |
 | `is_table` | true | 표 청크 구분 |
+| `source` | `notice_pdf` / `correction_pdf` / `house_list` / `manual` | 어디서 왔나. `manual`은 사람이 정리한 정답 데이터 |
+
+섹션 이름 대응: 신청자격 `eligibility`, 소득·자산 기준 `income_asset`, 제출서류 `documents`, 일정 `schedule`, 임대조건 `rent`.
 
 ## 3. 사용자 프로필 `UserProfile`
 
-예제 프로필은 가짜 데이터만 쓴다.
+예제 프로필은 가짜 데이터만 쓴다. 실제 소득, 주소, 주민번호를 넣지 않는다.
 
 ```json
 {
   "user_id": "guest-7f3a",
-  "age": 27,
+  "birth_date": "1999-05-01",
+  "is_married": false,
+  "is_homeless": true,
   "household_size": 1,
   "monthly_income": 2500000,
   "total_assets": 30000000,
   "car_value": 0,
-  "is_homeless": true,
+  "welfare_status": "none",
+  "student_status": "none",
+  "parents": {
+    "included": false,
+    "household_size": null,
+    "monthly_income": null,
+    "total_assets": null,
+    "car_value": null,
+    "is_homeless": null
+  },
   "current_region": "서울특별시",
   "wanted_regions": ["서울특별시", "경기도"],
   "max_monthly_rent": 300000,
   "max_deposit": 20000000,
-  "applied_pan_ids": ["2015122300099999"]
+  "subscription_count": 12,
+  "applied_pan_ids": []
 }
 ```
 
-- 소득은 소득분위가 아니라 **월소득과 가구원 수**로 받는다. LH 기준은 "도시근로자 가구원수별 월평균소득의 몇 %"다.
+| 필드 | 왜 필요한가 (서울 청년 매입임대 공고 기준) |
+| --- | --- |
+| `birth_date` | 나이는 공고일 기준으로 계산한다. 19~39세 (p3) |
+| `is_married` | 미혼 청년만 신청 (p3) |
+| `is_homeless` | 무주택자 (p3) |
+| `household_size`, `monthly_income` | 소득 기준. 소득분위가 아니라 **월소득과 가구원 수**로 받는다 (p3) |
+| `total_assets`, `car_value` | 자산 기준. 자동차는 따로도 충족해야 한다 (p3~4) |
+| `welfare_status` | `none` / `basic_livelihood`(수급자) / `near_poverty`(차상위) / `single_parent`(한부모). 1순위 (p3) |
+| `student_status` | `none` / `university`(재학·입학·복학 예정) / `job_seeker`(졸업·중퇴 2년 이내 미취업). 19~39세가 아닐 때만 쓴다 (p3) |
+| `parents` | 2순위는 본인과 부모 소득·자산을 합산한다. `included: false`면 2순위 판정은 `unknown` (p3) |
+| `subscription_count` | 청약통장 납입 횟수. 동순위 배점용, 판정에는 안 쓴다 (p4) |
+| `max_monthly_rent`, `max_deposit` | 조건 검색 필터 |
+| `applied_pan_ids` | 이미 신청한 공고는 SILENT |
 
 ## 4. 판정 출력 `Decision`
 
@@ -73,45 +135,113 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 
 ```json
 {
-  "event_id": "evt-20261207-bucheon-v2",
-  "action": "ACTION | SILENT | HOLD",
-  "reason": "청년 계층 소득 기준(월평균소득 100% 이하) 충족, 무주택",
+  "decision_id": "dec-2015122300021160-v1-guest-7f3a",
+  "event_id": "evt-2015122300021160-v1",
+  "pan_id": "2015122300021160",
+  "version": 1,
+  "user_id": "guest-7f3a",
+  "action": "ACTION",
+  "reason": "3순위(본인 소득 1인 가구 100% 이하, 행복주택 청년 자산기준) 충족, 무주택 미혼 27세",
+  "eligible_rank": 3,
   "eligibility": [
     {
       "criterion": "소득",
-      "result": "pass | fail | unknown",
-      "user_value": "월 250만원, 1인 가구",
-      "rule": "월평균소득 100% 이하",
-      "citation": {"pan_id": "2015122300012345", "version": 2, "page": 12, "quote": "..."}
+      "result": "pass",
+      "user_value": "월 2,500,000원, 1인 가구",
+      "rule": "3순위: 본인 월평균소득 1인 가구 100% 이하 (4,576,036원)",
+      "citation": {"pan_id": "2015122300021160", "version": 1, "page": 3, "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하", "chunk_id": "2015122300021160-v1-p3-002"}
     }
   ],
-  "documents": ["주민등록표등본", "소득증빙서류"],
-  "schedule": [{"name": "청약 접수", "start": "2026-12-21", "end": "2026-12-23"}],
+  "documents": [
+    {"name": "주민등록표등본", "citation": {"pan_id": "2015122300021160", "version": 1, "page": 7, "quote": "..."}}
+  ],
+  "schedule": [
+    {"name": "청약 접수 마감", "start": null, "end": "2026-12-16", "citation": {"pan_id": "2015122300021160", "version": 1, "page": 1, "quote": "..."}}
+  ],
   "missing_info": [],
-  "proposed_action": {"type": "calendar_ics", "status": "pending_approval"}
+  "proposed_action": {"type": "calendar_ics", "status": "pending_approval"},
+  "decided_at": "2026-12-15T10:00:00+09:00",
+  "model": "gpt-6.2-sol",
+  "trace_id": "..."
 }
 ```
 
-- `action`이 `HOLD`이면 `missing_info`를 반드시 채운다.
+- `action`: `ACTION` / `SILENT` / `HOLD`.
+- `eligibility[].result`: `pass` / `fail` / `unknown`.
+- `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` 중 하나.
+- `eligible_rank`: 해당하는 가장 높은 순위(1~3). 자격이 없거나 모르면 `null`.
+- `action`이 `HOLD`이면 `missing_info`를 반드시 채운다. 예: `["부모 월소득 (2순위 판정)", "공고문 소득 기준표 쪽"]`.
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
+- `SILENT`이면 `proposed_action`은 `null`이다. `ACTION`이면 `{"type": "calendar_ics", "status": "pending_approval"}`로 시작한다.
+- `model`, `trace_id`는 실험 비교(#36)와 LangSmith 추적에 쓴다.
 
-## 5. 그래프 상태 `AgentState` (B가 12/15 초안 작성)
+## 5. 그래프 상태 `AgentState`
 
-| 필드 | 설명 |
-| --- | --- |
-| `event` | `NoticeEvent` |
-| `profile` | `UserProfile` |
-| `history` | 이전 판정, 승인 기록 |
-| `retrieved` | 검색 결과와 인용 |
-| `retry_count` | 재검색 횟수 (상한 2) |
-| `decision` | `Decision` |
-| `approval` | `pending / approved / rejected / invalidated` |
-| `outbox` | 모의 발송함에 들어간 항목 |
+LangGraph 상태다. 이벤트 1건 × 사용자 1명이 그래프 실행 1번이고, 체크포인트 `thread_id`는 `"{user_id}:{pan_id}"`로 한다. 같은 공고의 정정이 오면 같은 스레드에서 이어진다.
+
+| 필드 | 형식 | 누가 쓰나 | 설명 |
+| --- | --- | --- | --- |
+| `event` | `NoticeEvent` | 입력 | 지금 처리하는 이벤트 |
+| `profile` | `UserProfile` | 입력 | 사용자 조건 |
+| `history` | `list[HistoryItem]` | 그래프 | 이 스레드의 이전 판정·승인 기록 (아래) |
+| `route` | `new` / `duplicate` / `correction` | 입구 노드 | 분기 결과 |
+| `retrieved` | `list[RetrievedChunk]` | 검색 | 청크 메타데이터 + `text`, `score` |
+| `retry_count` | int | 판정 | 재검색 횟수, 상한 2 |
+| `decision` | `Decision` | 판정 | 최종 판정 |
+| `approval` | `none` / `pending` / `approved` / `rejected` / `invalidated` | 승인 노드 | 승인 상태 |
+| `outbox` | `list[OutboxItem]` | 발송 노드 | 이번 실행에서 발송함에 넣은 항목 |
+| `steps` | `list[str]` | 모든 노드 | 화면 진행 표시용 노드 이름 기록 |
+
+`HistoryItem`: `{"version": 1, "decision_id": "...", "action": "ACTION", "approval": "approved", "outbox_ids": ["out-001"], "at": "..."}`
+
+흐름과 규칙
+
+```
+입구(중복·정정 판별) ─duplicate→ SILENT 종료 (검색·모델 호출 0번)
+   │new / correction(이전 pending 승인은 invalidated)
+검색 → 판정 ─unknown & retry_count<2→ 재검색
+   │
+   ├ SILENT 종료
+   ├ HOLD 종료 (missing_info)
+   └ ACTION → 일정·서류 정리 → 승인 대기(interrupt)
+                                 ├ approved → 발송함 1건 → 종료
+                                 └ rejected → 발송함 0건 → 종료
+```
+
+- 승인 대기는 `interrupt`로 멈추고, 화면의 승인·거절은 `Command(resume={"approval": "approved" | "rejected"})`로 재개한다. 서버가 재시작해도 체크포인트로 대기가 유지된다(S07).
+- 정정이 오면 이전 버전의 `pending` 승인은 `invalidated`가 되고, 그 승인으로는 발송하지 않는다(S03). 이미 `approved`로 발송된 항목은 지우지 않고, 새 판정이 ACTION이면 새 승인을 받아 새 항목을 만든다.
+- 그래프 밖에서 상태를 고치지 않는다. 바꾸려면 노드를 추가한다.
 
 ## 6. 모의 발송함 `OutboxItem`
 
+실제로 보내지 않고 파일로 쌓는다.
+
 ```json
-{"id": "out-001", "event_id": "...", "type": "calendar_ics", "created_at": "...", "payload_path": "outbox/out-001.ics"}
+{
+  "id": "out-001",
+  "event_id": "evt-2015122300021160-v1",
+  "decision_id": "dec-2015122300021160-v1-guest-7f3a",
+  "user_id": "guest-7f3a",
+  "type": "calendar_ics",
+  "created_at": "2026-12-15T10:05:00+09:00",
+  "payload_path": "outbox/out-001.ics"
+}
 ```
 
-S06은 승인 후 정확히 1건, S07은 0건이어야 한다.
+- `type`: `calendar_ics`(접수 일정) / `checklist_md`(서류 체크리스트).
+- S06은 승인 후 정확히 1건, S07은 0건, S02 중복은 0건이어야 한다. 한 번 승인에 `calendar_ics` 1건만 만든다. 체크리스트는 판정 카드에 보여 주고 발송함에는 넣지 않는다.
+
+## 7. 화면으로 보내는 진행 이벤트 (SSE)
+
+FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 읽는다.
+
+```json
+{"type": "step", "node": "retrieve", "message": "공고문에서 소득 기준을 찾는 중"}
+{"type": "decision", "decision": {"...": "Decision"}}
+{"type": "approval_required", "thread_id": "guest-7f3a:2015122300021160", "proposed_action": {"type": "calendar_ics"}}
+{"type": "done", "action": "ACTION", "approval": "approved", "outbox": [{"...": "OutboxItem"}]}
+{"type": "error", "message": "..."}
+```
+
+- `type`: `step` / `decision` / `approval_required` / `done` / `error`.
+- 승인·거절은 `POST /threads/{thread_id}/approval` 본문 `{"approval": "approved" | "rejected"}`로 보낸다.
