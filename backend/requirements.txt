@@ -3,6 +3,7 @@ pydantic>=2.10
 python-dotenv>=1.0
 langchain>=1.0
 langchain-openai>=1.0
+deepagents>=0.7
 langgraph>=1.0
 langgraph-checkpoint-sqlite>=3.0
 langsmith>=0.4
