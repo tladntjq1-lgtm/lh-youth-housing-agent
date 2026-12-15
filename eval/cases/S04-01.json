@@ -1,0 +1,72 @@
+{
+  "case_id": "S04-01",
+  "scenario": "S04",
+  "scenario_name": "근거 부족",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "본인 소득 3순위 초과, 부모 정보 없음 → 2순위 판정 불가 HOLD",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s04-01",
+    "birth_date": "1997-09-15",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 4800000,
+    "total_assets": 50000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 30,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "HOLD",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "missing_info_contains": [
+      "부모"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "(1인) 4,576,036원, (2인) 6,452,897원, (3인) 8,168,429원",
+      "why": "2순위 가구원수별 소득"
+    }
+  ],
+  "notes": "guest-c와 같은 상황. 부모 가구원 수·소득·자산을 받아야 2순위를 볼 수 있다."
+}

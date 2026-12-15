@@ -1,0 +1,87 @@
+{
+  "case_id": "S01-03",
+  "scenario": "S01",
+  "scenario_name": "정상",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "생계급여 수급자 가구 청년 → 1순위 ACTION",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s01-03",
+    "birth_date": "2001-07-20",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 1200000,
+    "total_assets": 5000000,
+    "car_value": 0,
+    "welfare_status": "basic_livelihood",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "ACTION",
+    "eligible_rank": 1,
+    "approval": "pending",
+    "outbox_count": 0,
+    "documents": [
+      "주민등록표등본 (상세)",
+      "가족관계증명서 (상세)",
+      "개인정보 수집·이용 및 제3자 제공 동의서",
+      "수급자·한부모·차상위 증명서"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "19세 이상39세 이하인 사람 (1986.12.04. ~ 2007.12.03. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는",
+      "why": "무주택·미혼"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "생계·의료·주거급여 중 어느 하나에 해당하는 급여를 받는 수급자 가구",
+      "why": "1순위"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 7,
+      "quote": "본인 또는 부모의 생계ㆍ의료ㆍ주거ㆍ교육급여 수급자 증명서",
+      "why": "1순위 서류"
+    }
+  ],
+  "notes": "1순위는 소득·자산 표 대신 수급자 자격으로 확인한다(3쪽 소득·자산 기준 표 1순위 행)."
+}

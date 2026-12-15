@@ -1,0 +1,72 @@
+{
+  "case_id": "S04-04",
+  "scenario": "S04",
+  "scenario_name": "근거 부족",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "본인+부모 4인 가구 → 공고문 표에 4인 기준이 없어 HOLD",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s04-04",
+    "birth_date": "1996-11-02",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 4800000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": true,
+      "household_size": 3,
+      "monthly_income": 3500000,
+      "total_assets": 200000000,
+      "car_value": 0,
+      "is_homeless": true
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "HOLD",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "missing_info_contains": [
+      "4인"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "(1인) 4,576,036원, (2인) 6,452,897원, (3인) 8,168,429원",
+      "why": "2순위 가구원수별 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    }
+  ],
+  "notes": "3쪽 2순위 소득 기준은 (1인)~(3인)만 적혀 있다. 본인 1명 + 부모 가구 3명 = 4인이라 공고문만으로는 기준을 알 수 없다. 본인 소득은 3순위 초과다."
+}

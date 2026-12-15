@@ -1,0 +1,64 @@
+{
+  "case_id": "S02-01",
+  "scenario": "S02",
+  "scenario_name": "중복",
+  "owner": "장충만",
+  "status": "draft",
+  "title": "승인까지 끝난 공고가 같은 해시로 다시 들어옴 → 검색 없이 SILENT, 발송 추가 0건",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s02-01",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    },
+    {
+      "type": "approval",
+      "value": "approved"
+    },
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "SILENT",
+    "last_run_searched": false,
+    "outbox_count": 1
+  },
+  "evidence": [],
+  "notes": "첫 번째 실행에서 승인해 발송함 1건이 생긴 뒤, 같은 이벤트가 또 와도 발송함은 1건 그대로여야 한다. 정답 근거는 공고문이 아니라 docs/contracts.md의 중복 규칙이다."
+}

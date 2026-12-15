@@ -1,0 +1,73 @@
+{
+  "case_id": "S05-01b",
+  "scenario": "S05",
+  "scenario_name": "개인화",
+  "owner": "심우섭",
+  "status": "draft",
+  "title": "본인 소득 458만원 (3순위 기준 바로 위) → SILENT",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s05-01b",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 4580000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": true,
+      "household_size": 2,
+      "monthly_income": 5000000,
+      "total_assets": 100000000,
+      "car_value": 10000000,
+      "is_homeless": true
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    }
+  ],
+  "pair_id": "S05-01",
+  "expected": {
+    "action": "SILENT",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "failed_criteria": [
+      "소득"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "(1인) 4,576,036원, (2인) 6,452,897원, (3인) 8,168,429원",
+      "why": "2순위 가구원수별 소득"
+    }
+  ],
+  "notes": "4,580,000원 > 4,576,036원. 부모 합산 958만원도 3인 기준 8,168,429원 초과라 어느 순위도 안 된다."
+}

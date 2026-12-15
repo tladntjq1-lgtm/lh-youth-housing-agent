@@ -1,0 +1,95 @@
+{
+  "case_id": "S03-01",
+  "scenario": "S03",
+  "scenario_name": "정정",
+  "owner": "장충만",
+  "status": "draft",
+  "title": "승인 대기 중 정정 공고(v2) 도착 → v1 승인 무효, 다시 판정해 새 승인 대기",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s03-01",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    },
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {
+        "event_id": "evt-2015122300021160-v2",
+        "event_type": "correction",
+        "version": 2,
+        "previous_version": 1,
+        "content_hash": "sha256:eval-s03-01-changed"
+      }
+    }
+  ],
+  "expected": {
+    "action": "ACTION",
+    "approval": "pending",
+    "outbox_count": 0,
+    "invalidated_versions": [
+      1
+    ],
+    "decision_version": 2
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "19세 이상39세 이하인 사람 (1986.12.04. ~ 2007.12.03. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "무주택자인 미혼 청년으로서 소득 및 자산 기준을 충족하는",
+      "why": "무주택·미혼"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    },
+    {
+      "pan_id": "2015122300021160",
+      "page": 3,
+      "quote": "행복주택(청년) 자산기준 충족 - 총자산 25,100만원 이하, 자동차 4,542만원 이하",
+      "why": "3순위 자산"
+    }
+  ],
+  "notes": "실제 정정 공고(서울 삼전·천호·수서, 경기 부천)는 적재(#10) 후 사례로 바꾼다. 지금은 서울 공고를 해시만 바꿔 정정처럼 보낸다."
+}
