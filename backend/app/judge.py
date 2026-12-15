@@ -18,7 +18,7 @@ from .contracts import (
     ScheduleItem,
     UserProfile,
 )
-from .notices import cite, load_notice
+from .notices import find_quote, load_notice
 
 RANK = {1: "1순위", 2: "2순위", 3: "3순위"}
 ORDER = {"pass": 0, "unknown": 1, "fail": 2}
@@ -45,25 +45,19 @@ def _cmp(value: int | None, limit: int | None) -> str:
     return "pass" if value <= limit else "fail"
 
 
-def judge(
-    event: NoticeEvent, profile: UserProfile, retrieved_ids: set[str]
-) -> Judgement:
+def judge(event: NoticeEvent, profile: UserProfile, retrieved: list[dict]) -> Judgement:
     notice = load_notice(event.pan_id)
     rules = notice["rules"]
     missing: list[str] = []
 
-    def evidence(chunk_id: str, quote: str) -> Citation | None:
-        if chunk_id not in retrieved_ids:
-            return None
-        return cite(event.pan_id, chunk_id, quote)
+    def evidence(quote: str) -> Citation | None:
+        return find_quote(event.pan_id, retrieved, quote)
 
-    def criterion(
-        name, result, user_value, rule, chunk_id=None, quote=None
-    ) -> Criterion:
-        citation = evidence(chunk_id, quote) if chunk_id else None
-        if chunk_id and citation is None:
+    def criterion(name, result, user_value, rule, page=None, quote=None) -> Criterion:
+        citation = evidence(quote) if quote else None
+        if quote and citation is None:
             # 근거를 못 찾았으면 결론을 내지 않는다
-            missing.append(f"{name} 기준의 공고문 근거 ({chunk_id})")
+            missing.append(f"{name} 기준의 공고문 근거 (공고문 {page}쪽)")
             result = "unknown"
         return Criterion(
             criterion=name,
@@ -110,7 +104,7 @@ def judge(
             age_result,
             age_value,
             "19~39세, 아니면 대학생·취업준비생",
-            r["chunk_id"],
+            r["page"],
             r["quote"],
         )
     )
@@ -131,9 +125,7 @@ def judge(
             }[name][value]
         rule = "미혼" if name == "혼인" else "무주택자"
         criteria.append(
-            criterion(
-                name, res, shown, rule, rules[key]["chunk_id"], rules[key]["quote"]
-            )
+            criterion(name, res, shown, rule, rules[key]["page"], rules[key]["quote"])
         )
 
     # 4. 순위별 소득·자산·자동차
@@ -153,8 +145,8 @@ def judge(
 
     documents, schedule = [], []
     if action == "ACTION":
-        documents = _documents(event.pan_id, notice, profile, rank, retrieved_ids)
-        schedule = _schedule(event.pan_id, notice, retrieved_ids)
+        documents = _documents(event.pan_id, notice, profile, rank, retrieved)
+        schedule = _schedule(event.pan_id, notice, retrieved)
 
     return Judgement(
         criteria=criteria,
@@ -183,7 +175,7 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
                 "pass",
                 f"{profile.welfare_status} (증명서 필요)",
                 "1순위: 수급자 등 자격 확인",
-                r1["chunk_id"],
+                r1["page"],
                 r1["quote"],
             )
         ]
@@ -244,7 +236,7 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
             ),
         }
         missing_rank2 = [] if limit else [f"{size}인 가구 소득 기준 (공고문 표에 없음)"]
-    candidates.append((2, res2, r2["chunk_id"], missing_rank2))
+    candidates.append((2, res2, r2["page"], missing_rank2))
 
     # 3순위: 본인만
     r3 = rules["rank3"]
@@ -268,14 +260,14 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
             r3["asset_quote"],
         ),
     }
-    candidates.append((3, res3, r3["chunk_id"], []))
+    candidates.append((3, res3, r3["page"], []))
 
-    def to_criteria(res: dict, chunk_id: str) -> list[Criterion]:
-        return [criterion(name, *v[:3], chunk_id, v[3]) for name, v in res.items()]
+    def to_criteria(res: dict, page: int) -> list[Criterion]:
+        return [criterion(name, *v[:3], page, v[3]) for name, v in res.items()]
 
-    for rank, res, chunk_id, _ in candidates:
+    for rank, res, page, _ in candidates:
         if res and all(v[0] == "pass" for v in res.values()):
-            return rank, to_criteria(res, chunk_id)
+            return rank, to_criteria(res, page)
 
     # 어느 순위도 확정되지 않음: 2순위를 모르면 HOLD 후보, 아니면 3순위 기준으로 탈락 사유 표시
     rank2_unknown = any(v[0] == "unknown" for v in res2.values()) and all(
@@ -290,7 +282,7 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
             "3순위 초과라 2순위(부모 합산) 확인 필요",
             r2["income_quote"],
         )
-        return None, to_criteria(merged, r2["chunk_id"])
+        return None, to_criteria(merged, r2["page"])
     worst = {
         name: min(
             (c[1].get(name) for c in candidates if name in c[1]),
@@ -299,11 +291,11 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
         for name in res3
     }
     return None, [
-        criterion(name, *v[:3], r3["chunk_id"], v[3]) for name, v in worst.items()
+        criterion(name, *v[:3], r3["page"], v[3]) for name, v in worst.items()
     ]
 
 
-def _documents(pan_id, notice, profile, rank, retrieved_ids) -> list[DocumentItem]:
+def _documents(pan_id, notice, profile, rank, retrieved) -> list[DocumentItem]:
     age_ok = (
         profile.birth_date is not None
         and notice["rules"]["birth_date_range"]["from"]
@@ -321,24 +313,20 @@ def _documents(pan_id, notice, profile, rank, retrieved_ids) -> list[DocumentIte
     return [
         DocumentItem(
             name=d["name"],
-            citation=cite(pan_id, d["chunk_id"], d["quote"])
-            if d["chunk_id"] in retrieved_ids
-            else None,
+            citation=find_quote(pan_id, retrieved, d["quote"]),
         )
         for d in notice["documents"]
         if wanted.get(d["when"], False)
     ]
 
 
-def _schedule(pan_id, notice, retrieved_ids) -> list[ScheduleItem]:
+def _schedule(pan_id, notice, retrieved) -> list[ScheduleItem]:
     return [
         ScheduleItem(
             name=s["name"],
             start=s["start"],
             end=s["end"],
-            citation=cite(pan_id, s["chunk_id"], s["quote"])
-            if s["chunk_id"] in retrieved_ids
-            else None,
+            citation=find_quote(pan_id, retrieved, s["quote"]),
         )
         for s in notice["schedule"]
     ]

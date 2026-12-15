@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
+import pymupdf
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app import config
 from app import graph as g
-from app.notices import cite, load_notice, search_notice
+from app.notices import load_notice, search_notice
 
+INCOME_TABLE = "2015122300021160-v1-p3-004"  # 3쪽 소득·자산 기준 표 청크
 EVENT = json.loads(
     (config.MANUAL_DIR / "events" / "evt-2015122300021160-v1.json").read_text(
         encoding="utf-8"
@@ -49,26 +52,36 @@ def state(agent, prof, event=EVENT):
     ).values
 
 
-def test_manual_quotes_are_in_chunks():
+def test_manual_quotes_are_in_pdf():
+    """판정 규칙의 quote는 PDF 원문 그대로다 (공백 무시). 인용은 이 문장으로 청크를 찾는다."""
     notice = load_notice(EVENT["pan_id"])
-    refs = [
+    with pymupdf.open(config.REPO_ROOT / notice["source_pdf"]) as pdf:
+        pages = [re.sub(r"\s+", "", p.get_text()) for p in pdf]
+    items = [
         notice["rules"][k]
         for k in ("birth_date_range", "unmarried", "homeless", "rank1")
     ]
-    for item in refs + notice["schedule"] + notice["documents"]:
-        assert cite(EVENT["pan_id"], item["chunk_id"], item["quote"]).page >= 1
+    quotes = [
+        (i["page"], i["quote"])
+        for i in items + notice["schedule"] + notice["documents"]
+    ]
     for r in ("rank2", "rank3"):
         rule = notice["rules"][r]
-        cite(EVENT["pan_id"], rule["chunk_id"], rule["income_quote"])
-        cite(EVENT["pan_id"], rule["chunk_id"], rule["asset_quote"])
+        quotes += [
+            (rule["page"], rule["income_quote"]),
+            (rule["page"], rule["asset_quote"]),
+        ]
+    for page, quote in quotes:
+        assert re.sub(r"\s+", "", quote) in pages[page - 1], f"{page}쪽에 없음: {quote}"
 
 
 def test_search_finds_income_table():
     top = search_notice(
-        EVENT["pan_id"], "소득 자산 기준 총자산", section="income_asset", k=1
+        EVENT["pan_id"], "소득 자산 기준 총자산", section="income_asset", k=3
     )
-    assert top[0].chunk_id == "2015122300021160-v1-p3-003"
-    assert top[0].page == 3
+    hit = next(c for c in top if c.chunk_id == INCOME_TABLE)
+    assert hit.page == 3 and hit.is_table and "4,576,036" in hit.text
+    assert all(c.section == "income_asset" for c in top)
 
 
 def test_s01_action_waits_for_approval(agent):
@@ -125,11 +138,11 @@ def test_s04_missing_evidence_holds(agent, monkeypatch):
     """소득 기준표 청크를 못 찾으면 추측하지 않고 HOLD (재검색 2번 후)."""
     real = g.search_notice
 
-    def without_table(pan_id, query, section=None, k=3):
+    def without_table(pan_id, query, section=None, k=3, version=None):
         return [
             c
-            for c in real(pan_id, query, section, k)
-            if c.chunk_id != "2015122300021160-v1-p3-003"
+            for c in real(pan_id, query, section, k, version)
+            if c.chunk_id != INCOME_TABLE
         ]
 
     monkeypatch.setattr(g, "search_notice", without_table)

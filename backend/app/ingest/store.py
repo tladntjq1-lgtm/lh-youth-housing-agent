@@ -141,24 +141,56 @@ def save(conn, event: dict, meta: dict, chunks: list[Chunk], vectors: list) -> N
             )
 
 
+COLUMNS = (
+    "chunk_id",
+    "pan_id",
+    "version",
+    "page",
+    "section",
+    "region",
+    "supply_type",
+    "target_group",
+    "is_table",
+    "source",
+    "text",
+)
+
+
+def has_notice(conn, pan_id: str) -> bool:
+    row = conn.execute("SELECT 1 FROM notices WHERE pan_id = %s LIMIT 1", (pan_id,))
+    return row.fetchone() is not None
+
+
 def search(
-    conn, query_vec, pan_id: str | None = None, section: str | None = None, k: int = 3
-):
-    """코사인 거리로 가까운 청크 k개. 검색 도구(#11)가 이 위에 올라간다."""
+    conn,
+    query_vec,
+    pan_id: str | None = None,
+    section: str | None = None,
+    k: int = 3,
+    version: int | None = None,
+) -> list[dict]:
+    """코사인 거리로 가까운 청크 k개 (#11 검색 도구의 바탕).
+
+    pan_id를 주면 그 공고의 한 버전만 본다: version 이하에서 가장 최근 버전, 없으면 최신.
+    """
     where, params = [], []
     if pan_id:
         where.append("pan_id = %s")
         params.append(pan_id)
+        cap = "AND n.version <= %s" if version else ""
         where.append(
-            "version = (SELECT max(version) FROM notices n WHERE n.pan_id = notice_chunks.pan_id)"
+            "version = (SELECT max(n.version) FROM notices n "
+            f"WHERE n.pan_id = notice_chunks.pan_id {cap})"
         )
+        if version:
+            params.append(version)
     if section:
         where.append("section = %s")
         params.append(section)
     sql = (
-        "SELECT chunk_id, page, section, is_table, text, 1 - (embedding <=> %s) AS score "
-        "FROM notice_chunks"
+        f"SELECT {', '.join(COLUMNS)}, 1 - (embedding <=> %s) AS score FROM notice_chunks"
         + (" WHERE " + " AND ".join(where) if where else "")
         + " ORDER BY embedding <=> %s LIMIT %s"
     )
-    return conn.execute(sql, [query_vec, *params, query_vec, k]).fetchall()
+    rows = conn.execute(sql, [query_vec, *params, query_vec, k]).fetchall()
+    return [dict(zip((*COLUMNS, "score"), r, strict=True)) for r in rows]
