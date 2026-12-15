@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import api
 from app import graph as g
+from app.limits import LimitExceeded, RateLimiter, client_ip
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +19,7 @@ def no_llm(monkeypatch):
 
 @pytest.fixture
 def client():
+    api.limiter.reset()
     c = TestClient(api.app)
     c.delete("/api/threads/guest-a:2015122300021160")
     return c
@@ -125,3 +127,67 @@ def test_bad_guest_id_is_400(client):
         "/api/runs", json={"profile_id": "guest-a"}, headers={"X-Guest-Id": "../x"}
     )
     assert r.status_code == 400
+
+
+def test_run_limit_per_guest_is_429_with_message(client, monkeypatch):
+    """#22: 한 게스트가 한도를 넘으면 429와 안내 문장, 모델·검색은 부르지 않는다."""
+    monkeypatch.setattr(
+        api, "limiter", RateLimiter(per_guest=2, per_ip=0, window_sec=600, daily=0)
+    )
+    h = {"X-Guest-Id": "limitguest1"}
+    for _ in range(2):
+        client.delete("/api/threads/limitguest1~guest-a:2015122300021160", headers=h)
+        assert (
+            client.post(
+                "/api/runs", json={"profile_id": "guest-a"}, headers=h
+            ).status_code
+            == 200
+        )
+    r = client.post("/api/runs", json={"profile_id": "guest-a"}, headers=h)
+    assert r.status_code == 429
+    assert "요청이 너무 많아요" in r.json()["detail"]
+    assert int(r.headers["Retry-After"]) > 0
+    # 다른 게스트는 따로 센다
+    other = client.post(
+        "/api/runs",
+        json={"profile_id": "guest-a"},
+        headers={"X-Guest-Id": "limitguest2"},
+    )
+    assert other.status_code == 200
+
+
+def test_bad_request_is_not_counted(client, monkeypatch):
+    """없는 프로필(404)은 실행 전에 막히므로 횟수에 들어가지 않는다."""
+    monkeypatch.setattr(
+        api, "limiter", RateLimiter(per_guest=1, per_ip=0, window_sec=600, daily=0)
+    )
+    h = {"X-Guest-Id": "limitguest3"}
+    assert (
+        client.post("/api/runs", json={"profile_id": "nobody"}, headers=h).status_code
+        == 404
+    )
+    assert (
+        client.post("/api/runs", json={"profile_id": "guest-a"}, headers=h).status_code
+        == 200
+    )
+
+
+def test_limiter_window_ip_and_daily():
+    now = [1_000_000.0]
+    lim = RateLimiter(
+        per_guest=0, per_ip=2, window_sec=60, daily=3, clock=lambda: now[0]
+    )
+    lim.hit("a", "1.1.1.1")
+    lim.hit("b", "1.1.1.1")
+    with pytest.raises(LimitExceeded):
+        lim.hit("c", "1.1.1.1")  # 게스트를 바꿔도 같은 IP면 막힘
+    now[0] += 61
+    lim.hit("c", "1.1.1.1")  # 창이 지나면 다시 됨
+    with pytest.raises(LimitExceeded) as e:
+        lim.hit("d", "2.2.2.2")  # 서버 전체 하루 3번
+    assert "오늘" in e.value.message
+
+
+def test_client_ip_uses_forwarded_for():
+    assert client_ip("203.0.113.5, 10.0.0.1", "10.0.0.1") == "203.0.113.5"
+    assert client_ip(None, "10.0.0.1") == "10.0.0.1"

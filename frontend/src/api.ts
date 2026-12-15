@@ -53,7 +53,15 @@ async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => v
   })
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => '')
-    throw new Error(`요청 실패 (${res.status}) ${text}`)
+    let detail = text
+    try {
+      const body = JSON.parse(text) as { detail?: unknown }
+      if (typeof body.detail === 'string') detail = body.detail
+    } catch {
+      // JSON이 아니면 본문 그대로
+    }
+    // 횟수 제한(429)은 안내 문장만 보여 준다 (#22)
+    throw new Error(res.status === 429 ? detail : `요청 실패 (${res.status}) ${detail}`)
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()

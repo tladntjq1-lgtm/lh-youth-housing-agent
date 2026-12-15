@@ -47,4 +47,11 @@ def get_llm(tier: Tier = "fast", **kwargs):
     from langchain_openai import ChatOpenAI
 
     model, key = picked
+    # 실행당 토큰 상한 (#22): 한 번 실행에 모델 호출은 설명 1번이고 입력은 판정 항목 몇 줄이라 작다.
+    # 출력을 LLM_MAX_OUTPUT_TOKENS로 막아 한 번 호출의 최대 비용을 고정한다. 0이면 끈다.
+    # luna는 추론 모델이라 생각하는 토큰도 출력에 들어간다. 12/16 실측: 상한 없이 412(추론 333),
+    # 400으로 막으면 추론에 다 써서 빈 답이 나왔다. 그래서 넉넉히 1500.
+    cap = int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "1500") or 0)
+    if cap > 0:
+        kwargs.setdefault("max_tokens", cap)
     return ChatOpenAI(model=model, api_key=key, timeout=60, max_retries=1, **kwargs)

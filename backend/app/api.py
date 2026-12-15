@@ -17,12 +17,13 @@ import re
 from collections.abc import Iterator
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .graph import build_graph, config_for, default_checkpointer, resume, start
+from .limits import LimitExceeded, RateLimiter, client_ip
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,22 @@ STEP_MESSAGES = {
 app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
+limiter = RateLimiter()
+
+
+@app.exception_handler(LimitExceeded)
+def _too_many(_: Request, exc: LimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        {"detail": exc.message},
+        status_code=429,
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+def _count(request: Request, guest: str | None) -> None:
+    """판정 실행과 승인은 임베딩·모델을 부르므로 횟수를 센다 (#22)."""
+    peer = request.client.host if request.client else None
+    limiter.hit(guest, client_ip(request.headers.get("x-forwarded-for"), peer))
 
 
 def _load(kind: str, name: str) -> dict:
@@ -172,11 +189,12 @@ def open_notices(
 
 @app.post("/api/runs")
 def run(
-    req: RunRequest, x_guest_id: str | None = Header(default=None)
+    req: RunRequest, request: Request, x_guest_id: str | None = Header(default=None)
 ) -> StreamingResponse:
     guest = _guest(x_guest_id)
     event = _load("events", req.event_id)
     profile = _load("profiles", req.profile_id)
+    _count(request, guest)
     if guest:
         profile["user_id"] = f"{guest}{GUEST_SEP}{profile['user_id']}"
     thread_id = f"{profile['user_id']}:{event['pan_id']}"
@@ -185,12 +203,17 @@ def run(
 
 @app.post("/api/threads/{thread_id}/approval")
 def approve(
-    thread_id: str, req: ApprovalRequest, x_guest_id: str | None = Header(default=None)
+    thread_id: str,
+    req: ApprovalRequest,
+    request: Request,
+    x_guest_id: str | None = Header(default=None),
 ) -> StreamingResponse:
-    _check_owner(thread_id, _guest(x_guest_id))
+    guest = _guest(x_guest_id)
+    _check_owner(thread_id, guest)
     snap = graph.get_state(config_for(thread_id))
     if "approval" not in (snap.next or ()):
         raise HTTPException(409, "승인을 기다리는 판정이 없습니다")
+    _count(request, guest)
     return _stream_response(_events(resume(graph, thread_id, req.approval), thread_id))
 
 
