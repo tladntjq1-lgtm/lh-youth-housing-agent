@@ -1,0 +1,57 @@
+# Lightsail 이미지 올리기 (#13)
+# 내 PC 업로드가 느려서 GitHub 서버에서 이미지를 빌드해 Lightsail로 올린다.
+# 배포(비밀값 넣기)는 하지 않는다. 배포는 내 PC에서: .\deploy\lightsail\deploy.ps1 -Image latest
+# 필요한 저장소 Secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (IAM 사용자 lh-deployer, lightsail:* 만 허용)
+name: Lightsail 이미지 올리기
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lightsail-push
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  SERVICE: lh-agent
+  CONTAINER: app
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AWS 로그인 정보
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: lightsailctl 설치
+        run: |
+          sudo curl -fsSL "https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl" -o /usr/local/bin/lightsailctl
+          sudo chmod +x /usr/local/bin/lightsailctl
+          lightsailctl --version
+
+      - name: 이미지 빌드
+        run: docker build -t "$SERVICE:latest" .
+
+      - name: Lightsail로 올리기
+        run: |
+          for try in 1 2 3; do
+            if aws lightsail push-container-image --region "$AWS_REGION" --service-name "$SERVICE" \
+                 --label "$CONTAINER" --image "$SERVICE:latest" 2>&1 | tee push.log; then
+              grep -q 'Refer to this image as' push.log && break
+            fi
+            echo "끊겼습니다. 10초 뒤 다시 ($try/3)"; sleep 10
+          done
+          image=$(grep -oE 'Refer to this image as "[^"]+"' push.log | sed -E 's/.*"([^"]+)"/\1/')
+          test -n "$image"
+          echo "### 올린 이미지: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "배포: \`.\\deploy\\lightsail\\deploy.ps1 -Image latest\` (첫 배포면 \`-NewSecrets\` 추가)" >> "$GITHUB_STEP_SUMMARY"
