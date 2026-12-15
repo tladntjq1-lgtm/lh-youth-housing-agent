@@ -37,9 +37,12 @@ def main(argv: list[str] | None = None) -> int:
         rows = store.search(
             conn, embedder.embed_query(args.search), pan, args.section, k=5
         )
-        for chunk_id, page, section, is_table, text, score in rows:
-            kind = "표" if is_table else "글"
-            print(f"{score:.3f} {chunk_id} p{page} {section} {kind} | {text[:80]!r}")
+        for r in rows:
+            kind = "표" if r["is_table"] else "글"
+            print(
+                f"{r['score']:.3f} {r['chunk_id']} p{r['page']} {r['section']} {kind}"
+                f" | {r['text'][:80]!r}"
+            )
         return 0
 
     key = os.getenv("DATA_GO_KR_SERVICE_KEY", "").strip()

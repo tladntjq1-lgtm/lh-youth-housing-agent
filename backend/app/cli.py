@@ -80,7 +80,21 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--approval", choices=["approved", "rejected"], required=True)
     x = sub.add_parser("reset")
     x.add_argument("--thread", required=True)
+    q = sub.add_parser("ask", help="공고문 질문에 원문 인용으로 답한다 (#11)")
+    q.add_argument("question")
+    q.add_argument("--pan-id", default="2015122300021160")
     args = ap.parse_args(argv)
+
+    if args.cmd == "ask":
+        from .answer import answer_question
+
+        a = answer_question(args.pan_id, args.question)
+        print(f"질문: {a.question}\n\n{a.text}\n")
+        for i, c in enumerate(a.citations, start=1):
+            print(f"  인용 {i}: 공고 {c.pan_id} v{c.version} {c.page}쪽 ({c.chunk_id})")
+        print(f"\n  검색: {', '.join(a.retrieved)}")
+        print(f"  모델: {a.model}  trace: {a.trace_id}")
+        return
 
     saver = sqlite_checkpointer()
     graph = build_graph(checkpointer=saver)

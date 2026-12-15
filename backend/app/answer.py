@@ -1,0 +1,111 @@
+"""공고문 질문에 원문 인용으로 답한다 (#11 첫 답변, 이후 자격 질문 #26의 바탕).
+
+검색 → 근거 청크에 [1] [2] 번호를 붙여 모델에 준다 → 모델은 그 번호로만 근거를 단다 →
+답에 쓰인 번호를 (pan_id, version, page) 인용으로 바꾼다. 근거에 없는 내용은 모른다고 답하게 한다.
+모델 키가 없으면 가장 가까운 청크를 그대로 보여 준다.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+
+from langsmith import traceable
+from pydantic import BaseModel, Field
+
+from .contracts import Citation, RetrievedChunk
+from .llm import get_llm, resolve
+from .notices import search_notice
+
+log = logging.getLogger(__name__)
+
+PROMPT = """너는 LH 청년 임대 공고문 안내 비서다. 아래 [근거]만 보고 질문에 한국어로 답해라.
+- 문장마다 근거 번호를 [1]처럼 붙여라. 근거에 없는 내용은 지어내지 말고 "공고문에서 찾지 못했다"고 말해라.
+- 숫자(금액, 날짜, 나이)는 근거에 적힌 그대로 옮겨라.
+- 세 문장 이내로 답해라.
+
+[질문]
+{question}
+
+[근거]
+{context}
+"""
+
+
+class Answer(BaseModel):
+    question: str
+    pan_id: str
+    text: str
+    citations: list[Citation] = Field(default_factory=list)
+    retrieved: list[str] = Field(default_factory=list)
+    model: str | None = None
+    trace_id: str | None = None
+
+
+def _context(chunks: list[RetrievedChunk]) -> str:
+    return "\n\n".join(
+        f"[{i}] (공고문 {c.page}쪽{', 표' if c.is_table else ''})\n{c.text}"
+        for i, c in enumerate(chunks, start=1)
+    )
+
+
+def _cite(c: RetrievedChunk) -> Citation:
+    first = next((line for line in c.text.splitlines() if line.strip()), c.text)
+    return Citation(
+        pan_id=c.pan_id,
+        version=c.version,
+        page=c.page,
+        quote=first.strip()[:120],
+        chunk_id=c.chunk_id,
+    )
+
+
+@traceable(run_type="chain", name="answer_question")
+def answer_question(
+    pan_id: str, question: str, k: int = 5, section: str | None = None
+) -> Answer:
+    chunks = search_notice(pan_id, question, section=section, k=k)
+    retrieved = [c.chunk_id for c in chunks]
+    if not chunks:
+        return Answer(
+            question=question,
+            pan_id=pan_id,
+            text="이 공고에서 관련 내용을 찾지 못했어요.",
+            retrieved=retrieved,
+        )
+
+    llm = get_llm("fast")
+    if llm is None:
+        top = chunks[0]
+        return Answer(
+            question=question,
+            pan_id=pan_id,
+            text=f"가장 가까운 공고문 내용이에요 [1]: {top.text[:300]}",
+            citations=[_cite(top)],
+            retrieved=retrieved,
+            trace_id=_trace_id(),
+        )
+
+    msg = llm.invoke(PROMPT.format(question=question, context=_context(chunks)))
+    text = str(msg.content).strip()
+    used = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text)})
+    citations = [_cite(chunks[n - 1]) for n in used if 1 <= n <= len(chunks)]
+    return Answer(
+        question=question,
+        pan_id=pan_id,
+        text=text,
+        citations=citations,
+        retrieved=retrieved,
+        model=resolve("fast")[0],
+        trace_id=_trace_id(),
+    )
+
+
+def _trace_id() -> str | None:
+    try:
+        from langsmith.run_helpers import get_current_run_tree
+
+        run = get_current_run_tree()
+        return str(run.trace_id) if run else None
+    except Exception:  # noqa: BLE001
+        return None

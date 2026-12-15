@@ -65,7 +65,7 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 ## 실행 방법
 
-지금은 **얇은 전체 흐름**(#32)만 있다. 사람이 정리한 서울 청년 매입임대 공고 1건(`data/manual/`)으로 이벤트 → 검색 → 판정 → 승인 → 모의 발송함까지 돈다.
+**얇은 전체 흐름**(#32): 서울 청년 매입임대 공고 1건으로 이벤트 → 검색 → 판정 → 승인 → 모의 발송함까지 돈다. 검색은 공고문 PDF에서 자동으로 만든 청크를 찾고(#11), 판정 규칙은 아직 사람이 정리한 `data/manual/`을 쓴다. 인용은 검색된 청크 안에서 규칙의 원문 문장을 찾아 그 쪽수를 단다.
 
 ```powershell
 python -m venv .venv
@@ -78,7 +78,11 @@ cd backend
 ..\.venv\Scripts\python -m app.cli run --profile guest-b                # SILENT (소득 초과)
 ..\.venv\Scripts\python -m app.cli run --profile guest-c                # HOLD (부모 정보 없음)
 ..\.venv\Scripts\python -m app.cli reset --thread guest-a:2015122300021160
+..\.venv\Scripts\python -m app.cli ask "3순위 소득 기준과 자산 기준이 얼마야?"   # 원문 인용 답변 (#11)
+..\.venv\Scripts\python -m app.cli ask --pan-id 2015122300021154 "청약 신청 기간이 언제야?"
 ```
+
+검색 백엔드는 `.env`의 `SEARCH_BACKEND`로 고른다. `auto`(기본)는 DB에 그 공고가 적재돼 있으면 pgvector, 아니면 PDF를 바로 청크로 나눠 메모리에서 찾는다. 시험과 CI는 `memory`로 돈다.
 
 화면으로 보려면 터미널 두 개에서:
 

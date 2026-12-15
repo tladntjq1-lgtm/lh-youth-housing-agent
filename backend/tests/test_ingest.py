@@ -179,6 +179,6 @@ def test_store_save_and_search_roundtrip(seoul_chunks):
             "income_asset",
             1,
         )
-        assert top[0][1] == 3 and top[0][3] is True
+        assert top[0]["page"] == 3 and top[0]["is_table"] is True
     finally:
         conn.execute("DROP SCHEMA test_ingest CASCADE")

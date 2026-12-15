@@ -26,10 +26,12 @@ MAX_RETRY = 2
 
 QUERIES = [
     ("eligibility", "입주자격 나이 미혼 무주택"),
-    ("eligibility", "입주순위 1순위 2순위 3순위"),
+    ("eligibility", "입주순위 1순위 2순위 3순위 수급자"),
     ("income_asset", "소득 자산 기준 월평균소득 총자산 자동차"),
     ("schedule", "청약 신청 일정 서류제출 기간"),
-    ("documents", "제출서류 주민등록표등본 증명서"),
+    ("documents", "공통 제출서류 주민등록표등본 가족관계증명서"),
+    ("documents", "입주자격 확인서류 재학증명서 수급자 증명서"),
+    ("documents", "기타 제출서류 부모 주민등록표등본 청약통장 순위 확인서"),
 ]
 
 
@@ -116,7 +118,9 @@ def retrieve(state: AgentState) -> dict:
     k = 3 + 3 * state.get("retry_count", 0)
     found: dict[str, dict] = {c["chunk_id"]: c for c in state.get("retrieved") or []}
     for section, query in QUERIES:
-        for chunk in search_notice(event.pan_id, query, section=section, k=k):
+        for chunk in search_notice(
+            event.pan_id, query, section=section, k=k, version=event.version
+        ):
             found.setdefault(chunk.chunk_id, chunk.model_dump())
     return {"retrieved": list(found.values()), "steps": state["steps"] + ["retrieve"]}
 
@@ -124,8 +128,7 @@ def retrieve(state: AgentState) -> dict:
 def judge_node(state: AgentState) -> dict:
     event = NoticeEvent(**state["event"])
     profile = UserProfile(**state["profile"])
-    retrieved_ids = {c["chunk_id"] for c in state.get("retrieved") or []}
-    j = judge(event, profile, retrieved_ids)
+    j = judge(event, profile, state.get("retrieved") or [])
     decision = Decision(
         decision_id=f"dec-{event.pan_id}-v{event.version}-{profile.user_id}",
         event_id=event.event_id,

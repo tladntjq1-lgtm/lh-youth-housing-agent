@@ -84,9 +84,11 @@ def test_case_runs_as_expected(path, outbox_dir, monkeypatch):
     if exclude:
         real = g.search_notice
 
-        def search(pan_id, query, section=None, k=3):
+        def search(pan_id, query, section=None, k=3, version=None):
             return [
-                c for c in real(pan_id, query, section, k) if c.chunk_id not in exclude
+                c
+                for c in real(pan_id, query, section, k, version)
+                if c.chunk_id not in exclude
             ]
 
         monkeypatch.setattr(g, "search_notice", search)
