@@ -77,6 +77,33 @@ def build_agent(model=None):
     )
 
 
+@traceable(run_type="chain", name="notice_research_run")
+def research(pan_id: str, version: int, model=None) -> str:
+    """공고 조사 서브에이전트만 돌려 rules.json을 만든다 (열린 공고 전체 판정의 준비 단계)."""
+    model = model or get_llm("fast")
+    if model is None:
+        raise RuntimeError("OPENAI_API_KEY가 없어 공고 조사를 할 수 없습니다.")
+    agent = create_deep_agent(
+        model=model,
+        system_prompt=RESEARCH_PROMPT,
+        tools=[search_notice_text, record_rules],
+        backend=FilesystemBackend(root_dir=FILES_ROOT, virtual_mode=True),
+        name="notice-research",
+    )
+    out = agent.invoke(
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": f"pan_id={pan_id}, version={version} 공고를 조사해 줘.",
+                }
+            ]
+        },
+        {"recursion_limit": 60, "configurable": {"thread_id": str(uuid.uuid4())}},
+    )
+    return text_of(out["messages"][-1].content)
+
+
 @traceable(run_type="chain", name="deep_agent_run")
 def run(pan_id: str, version: int, profile: dict, agent=None) -> dict:
     """프로필을 중간 파일로 두고 조정자에게 맡긴다. 판정 파일 내용을 돌려준다."""

@@ -100,11 +100,17 @@ def record_rules(pan_id: str, version: int, rules: NoticeRules) -> str:
 
 
 def evaluate(pan_id: str, version: int, user_id: str) -> Decision:
-    """rules.json과 프로필로 판정한다. 숫자 비교는 judge() 코드가 한다."""
+    """rules.json과 프로필 파일로 판정한다. 숫자 비교는 judge() 코드가 한다."""
     event = load_event(pan_id, version)
     profile = UserProfile(**read_json(profile_path(user_id)))
     rp = rules_path(pan_id, version)
     notice = read_json(rp) if fs_path(rp).exists() else None
+    return decide(event, profile, notice)
+
+
+def decide(event: NoticeEvent, profile: UserProfile, notice: dict | None) -> Decision:
+    """판정 규칙(notice)과 프로필로 Decision을 만든다. 규칙이 없거나 빠지면 HOLD. 모델은 부르지 않는다."""
+    pan_id, version, user_id = event.pan_id, event.version, profile.user_id
     base = {
         "decision_id": f"dec-{pan_id}-v{version}-{user_id}-agent",
         "event_id": event.event_id,

@@ -87,7 +87,63 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--profile", default="guest-a")
     g.add_argument("--pan-id", default="2015122300021160")
     g.add_argument("--version", type=int, default=1)
+    v = sub.add_parser("eval", help="평가 데이터셋으로 수치 4종 (#20 기준선)")
+    v.add_argument("name", nargs="?", default="baseline")
+    o = sub.add_parser("open", help="열린 공고 전체를 프로필 하나로 판정 (#20)")
+    o.add_argument("--profile", default="guest-a")
+    o.add_argument("--max-rent", type=int)
+    o.add_argument("--max-deposit", type=int)
+    o.add_argument(
+        "--prepare",
+        action="store_true",
+        help="규칙이 없는 공고는 공고 조사 서브에이전트를 돌린다",
+    )
+    o.add_argument("--all", action="store_true", help="숨긴 공고도 이유와 함께 보인다")
     args = ap.parse_args(argv)
+
+    if args.cmd == "eval":
+        from . import evaluation
+
+        r = evaluation.run(args.name)
+        print(f"{r['name']}: 사례 {r['cases']}개, 검색 정답 {r['retrieval_items']}개")
+        print(f"  Hit@3 {r['hit_at_3']}  행동 일치율 {r['action_match']}")
+        print(
+            f"  응답시간 중앙값 {r['latency_median_s']}초  토큰 평균 {r['tokens_mean']}"
+        )
+        print(
+            f"  결과 파일 eval/results/{r['name']}.json, LangSmith 프로젝트 {r['langsmith_project']}"
+        )
+        return
+
+    if args.cmd == "open":
+        from .open_notices import judge_open_notices
+
+        results = judge_open_notices(
+            load("profiles", args.profile),
+            max_monthly_rent=args.max_rent,
+            max_deposit=args.max_deposit,
+            prepare=args.prepare,
+            include_hidden=args.all,
+        )
+        for r in results:
+            rank = (
+                f" {r.decision.eligible_rank}순위" if r.decision.eligible_rank else ""
+            )
+            houses = (
+                f"상한 이하 주택 {r.rent.affordable}/{r.rent.total}"
+                if r.rent.known
+                else "임대조건 모름 (주택목록 없음)"
+            )
+            print(f"[{r.action}{rank}] {r.title} (마감 {r.apply_end}) · {houses}")
+            if r.filtered_reason:
+                print(f"   숨김: {r.filtered_reason}")
+            for m in r.decision.missing_info:
+                print(f"   부족: {m}")
+            for h in r.rent.cheapest:
+                print(
+                    f"   - {h.address} {h.unit} · 보증금 {h.deposit:,}원 / 월 {h.monthly_rent:,}원"
+                )
+        return
 
     if args.cmd == "agent":
         from .agents import subagents

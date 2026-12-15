@@ -120,6 +120,26 @@ def examples() -> dict:
     return {"events": _list("events"), "profiles": _list("profiles")}
 
 
+@app.get("/api/open-notices")
+def open_notices(
+    profile_id: str = "guest-a",
+    max_monthly_rent: int | None = None,
+    max_deposit: int | None = None,
+    include_hidden: bool = False,
+) -> dict:
+    """프로필 하나로 열린 공고 전체 판정 (#20). 조건 검색 화면(#19)이 쓴다. 모델을 부르지 않는다."""
+    from .open_notices import judge_open_notices
+
+    profile = _load("profiles", profile_id)
+    results = judge_open_notices(
+        profile,
+        max_monthly_rent=max_monthly_rent,
+        max_deposit=max_deposit,
+        include_hidden=include_hidden,
+    )
+    return {"profile_id": profile_id, "notices": [r.model_dump() for r in results]}
+
+
 @app.post("/api/runs")
 def run(req: RunRequest) -> StreamingResponse:
     event = _load("events", req.event_id)

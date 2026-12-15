@@ -74,6 +74,12 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
     cache = FILES_DIR / source_pan_id
     pdfs = {a.file_id: lh.download(a, cache) for a in pdf_atts}
     digest = content_hash(pdfs)
+    for att in attachments:
+        if att.kind == "house_list":  # 월세·보증금 필터용 (#20). 해시에는 넣지 않는다
+            try:
+                lh.download(att, cache)
+            except Exception as e:  # noqa: BLE001 - 목록이 없어도 적재는 계속한다
+                print(f"  주택목록을 받지 못함 {att.name}: {e}")
 
     event_type, version, previous = plan_version(
         store.latest_version(conn, pan_id), digest

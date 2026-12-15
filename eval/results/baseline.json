@@ -1,0 +1,301 @@
+{
+  "name": "baseline",
+  "ran_at": "2026-12-15T14:58:11+09:00",
+  "langsmith_project": "lh-eval-baseline",
+  "cases": 17,
+  "retrieval_items": 15,
+  "hit_at_3": 0.867,
+  "action_match": 1.0,
+  "latency_median_s": 3.77,
+  "tokens_mean": 441.2,
+  "case_rows": [
+    {
+      "case_id": "S01-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 4.73,
+      "tokens": 399
+    },
+    {
+      "case_id": "S01-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 4.05,
+      "tokens": 419
+    },
+    {
+      "case_id": "S01-03",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.77,
+      "tokens": 321
+    },
+    {
+      "case_id": "S01-04",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 4.94,
+      "tokens": 509
+    },
+    {
+      "case_id": "S02-01",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 4.45,
+      "tokens": 402
+    },
+    {
+      "case_id": "S02-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.56,
+      "tokens": 396
+    },
+    {
+      "case_id": "S03-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 8.0,
+      "tokens": 789
+    },
+    {
+      "case_id": "S04-01",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 3.56,
+      "tokens": 455
+    },
+    {
+      "case_id": "S04-02",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 3.39,
+      "tokens": 381
+    },
+    {
+      "case_id": "S04-03",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 8.74,
+      "tokens": 493
+    },
+    {
+      "case_id": "S04-04",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 3.98,
+      "tokens": 488
+    },
+    {
+      "case_id": "S05-01a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.45,
+      "tokens": 396
+    },
+    {
+      "case_id": "S05-01b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 3.43,
+      "tokens": 421
+    },
+    {
+      "case_id": "S05-02a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.54,
+      "tokens": 429
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 3.48,
+      "tokens": 412
+    },
+    {
+      "case_id": "S06-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.79,
+      "tokens": 399
+    },
+    {
+      "case_id": "S07-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 3.37,
+      "tokens": 392
+    }
+  ],
+  "hit_rows": [
+    {
+      "query": "나이 기준",
+      "page": 3,
+      "hit": false,
+      "top_pages": [
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "query": "무주택·미혼 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        13,
+        1
+      ]
+    },
+    {
+      "query": "3순위 소득 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        4,
+        3,
+        3
+      ]
+    },
+    {
+      "query": "3순위 자산 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        4,
+        8,
+        3
+      ]
+    },
+    {
+      "query": "청약 신청 기간 기준",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        13,
+        20
+      ]
+    },
+    {
+      "query": "공통 서류 기준",
+      "page": 6,
+      "hit": true,
+      "top_pages": [
+        6,
+        6,
+        4
+      ]
+    },
+    {
+      "query": "청약통장 확인서 기준",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "query": "2순위 가구원수별 소득 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "query": "2순위 자산 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        8,
+        4,
+        3
+      ]
+    },
+    {
+      "query": "부모 등본 기준",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        4,
+        8,
+        3
+      ]
+    },
+    {
+      "query": "1순위 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        4,
+        3,
+        8
+      ]
+    },
+    {
+      "query": "1순위 서류 기준",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        4,
+        4,
+        7
+      ]
+    },
+    {
+      "query": "나이 대신 대학생 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        7,
+        25,
+        3
+      ]
+    },
+    {
+      "query": "대학생 서류 기준",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        25,
+        3
+      ]
+    },
+    {
+      "query": "부모 주택 소유는 무관 기준",
+      "page": 3,
+      "hit": false,
+      "top_pages": [
+        14,
+        14,
+        10
+      ]
+    }
+  ]
+}
