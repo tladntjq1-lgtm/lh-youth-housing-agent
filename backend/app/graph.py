@@ -1,0 +1,323 @@
+"""얇은 전체 흐름 그래프 (#32). 상태와 분기는 contracts.md 5절을 따른다.
+
+입구(중복·정정) → 검색 → 판정 → 설명 → (ACTION이면) 정리 → 승인 대기(interrupt) → 발송함 → 기록
+장충만의 그래프 설계(#6)가 나오면 이 파일의 노드를 그쪽으로 옮기거나 바꾼다.
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+from datetime import datetime
+from typing import Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from .config import CHECKPOINT_DB
+from .contracts import Decision, HistoryItem, NoticeEvent, ProposedAction, UserProfile
+from .judge import judge
+from .llm import get_llm, resolve
+from .notices import search_notice
+from .outbox import send_to_outbox
+
+log = logging.getLogger(__name__)
+MAX_RETRY = 2
+
+QUERIES = [
+    ("eligibility", "입주자격 나이 미혼 무주택"),
+    ("eligibility", "입주순위 1순위 2순위 3순위"),
+    ("income_asset", "소득 자산 기준 월평균소득 총자산 자동차"),
+    ("schedule", "청약 신청 일정 서류제출 기간"),
+    ("documents", "제출서류 주민등록표등본 증명서"),
+]
+
+
+class AgentState(TypedDict, total=False):
+    event: dict
+    profile: dict
+    history: list[dict]
+    route: str
+    retrieved: list[dict]
+    retry_count: int
+    decision: dict | None
+    approval: str
+    outbox: list[dict]
+    steps: list[str]
+
+
+def now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def thread_id_for(user_id: str, pan_id: str) -> str:
+    return f"{user_id}:{pan_id}"
+
+
+# ---------- 노드 ----------
+
+
+def ingress(state: AgentState) -> dict:
+    event = NoticeEvent(**state["event"])
+    history = [HistoryItem(**h) for h in state.get("history") or []]
+    seen_versions = {h.version for h in history}
+
+    if event.event_type == "duplicate" or event.version in seen_versions:
+        route = "duplicate"
+    elif history and event.version > max(seen_versions):
+        route = "correction"
+    else:
+        route = "new"
+
+    prev = state.get("decision")
+    if route != "duplicate" and state.get("approval") == "pending" and prev:
+        # 승인을 기다리던 이전 판정은 무효. 그 승인으로는 발송하지 않는다 (S03)
+        history.append(
+            HistoryItem(
+                version=prev["version"],
+                decision_id=prev["decision_id"],
+                action=prev["action"],
+                approval="invalidated",
+                at=now(),
+            )
+        )
+
+    return {
+        "route": route,
+        "history": [h.model_dump() for h in history],
+        "retrieved": [],
+        "retry_count": 0,
+        "decision": None,
+        "approval": "none",
+        "outbox": [],
+        "steps": ["ingress"],
+    }
+
+
+def duplicate(state: AgentState) -> dict:
+    """중복은 검색도 모델 호출도 하지 않고 SILENT (S02)."""
+    event = NoticeEvent(**state["event"])
+    profile = UserProfile(**state["profile"])
+    decision = Decision(
+        decision_id=f"dec-{event.pan_id}-v{event.version}-{profile.user_id}-dup",
+        event_id=event.event_id,
+        pan_id=event.pan_id,
+        version=event.version,
+        user_id=profile.user_id,
+        action="SILENT",
+        reason="이미 처리한 공고와 같은 내용이라 알리지 않음 (중복)",
+        decided_at=now(),
+    )
+    return {"decision": decision.model_dump(), "steps": state["steps"] + ["duplicate"]}
+
+
+def retrieve(state: AgentState) -> dict:
+    event = NoticeEvent(**state["event"])
+    k = 3 + 3 * state.get("retry_count", 0)
+    found: dict[str, dict] = {c["chunk_id"]: c for c in state.get("retrieved") or []}
+    for section, query in QUERIES:
+        for chunk in search_notice(event.pan_id, query, section=section, k=k):
+            found.setdefault(chunk.chunk_id, chunk.model_dump())
+    return {"retrieved": list(found.values()), "steps": state["steps"] + ["retrieve"]}
+
+
+def judge_node(state: AgentState) -> dict:
+    event = NoticeEvent(**state["event"])
+    profile = UserProfile(**state["profile"])
+    retrieved_ids = {c["chunk_id"] for c in state.get("retrieved") or []}
+    j = judge(event, profile, retrieved_ids)
+    decision = Decision(
+        decision_id=f"dec-{event.pan_id}-v{event.version}-{profile.user_id}",
+        event_id=event.event_id,
+        pan_id=event.pan_id,
+        version=event.version,
+        user_id=profile.user_id,
+        action=j.action,
+        reason=j.reason,
+        eligible_rank=j.eligible_rank,
+        eligibility=j.criteria,
+        documents=j.documents,
+        schedule=j.schedule,
+        missing_info=j.missing_info,
+        proposed_action=ProposedAction() if j.action == "ACTION" else None,
+        decided_at=now(),
+    )
+    return {"decision": decision.model_dump(), "steps": state["steps"] + ["judge"]}
+
+
+def explain(state: AgentState) -> dict:
+    """판정 결과를 사람이 읽기 쉬운 두 문장으로. 판정은 바꾸지 않는다."""
+    decision = Decision(**state["decision"])
+    llm = get_llm("fast")
+    if llm is not None:
+        lines = "\n".join(
+            f"- {c.criterion}: {c.result} / 내 값 {c.user_value} / 기준 {c.rule}"
+            + (f" / 공고문 p{c.citation.page}" if c.citation else "")
+            for c in decision.eligibility
+        )
+        prompt = (
+            "너는 LH 청년 임대 공고 알림 비서다. 아래 판정 결과를 사용자에게 두 문장 이내 한국어로 설명해라.\n"
+            "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라.\n"
+            f"공고: {state['event']['title']}\n판정: {decision.action}"
+            + (f" ({decision.eligible_rank}순위)" if decision.eligible_rank else "")
+            + f"\n항목:\n{lines}\n부족한 정보: {', '.join(decision.missing_info) or '없음'}"
+        )
+        try:
+            msg = llm.invoke(prompt)
+            text = str(msg.content).strip()
+            if text:
+                decision.reason = text
+                decision.model = resolve("fast")[0]
+        except Exception as exc:  # noqa: BLE001
+            log.warning("설명 생성 실패, 기본 문장을 씁니다: %s", exc)
+    decision.trace_id = _trace_id()
+    update = {"decision": decision.model_dump(), "steps": state["steps"] + ["explain"]}
+    if decision.action == "ACTION":
+        update["approval"] = "pending"
+    return update
+
+
+def request_approval(state: AgentState) -> dict:
+    """사람의 승인을 기다린다. 화면은 Command(resume={"approval": ...})로 재개한다."""
+    decision = Decision(**state["decision"])
+    answer = interrupt(
+        {
+            "type": "approval_required",
+            "thread_id": thread_id_for(decision.user_id, decision.pan_id),
+            "proposed_action": {"type": "calendar_ics"},
+            "decision_id": decision.decision_id,
+        }
+    )
+    approval = answer.get("approval") if isinstance(answer, dict) else answer
+    if approval not in ("approved", "rejected"):
+        approval = "rejected"
+    decision.proposed_action = ProposedAction(status=approval)
+    return {
+        "approval": approval,
+        "decision": decision.model_dump(),
+        "steps": state["steps"] + ["approval"],
+    }
+
+
+def send(state: AgentState) -> dict:
+    decision = Decision(**state["decision"])
+    item = send_to_outbox(decision, state["event"]["title"])
+    return {"outbox": [item.model_dump()], "steps": state["steps"] + ["outbox"]}
+
+
+def record(state: AgentState) -> dict:
+    decision = state.get("decision") or {}
+    event = state["event"]
+    history = list(state.get("history") or [])
+    approval = state.get("approval", "none")
+    history.append(
+        HistoryItem(
+            version=event["version"],
+            decision_id=decision.get("decision_id"),
+            action=decision.get("action"),
+            approval=approval,
+            outbox_ids=[o["id"] for o in state.get("outbox") or []],
+            at=now(),
+        ).model_dump()
+    )
+    return {"history": history, "steps": state["steps"] + ["record"]}
+
+
+# ---------- 분기 ----------
+
+
+def after_ingress(state: AgentState) -> str:
+    return "duplicate" if state["route"] == "duplicate" else "retrieve"
+
+
+def after_judge(state: AgentState) -> str:
+    d = state["decision"]
+    needs_evidence = any("근거" in m for m in d.get("missing_info", []))
+    if (
+        d["action"] == "HOLD"
+        and needs_evidence
+        and state.get("retry_count", 0) < MAX_RETRY
+    ):
+        return "retry"
+    return "explain"
+
+
+def bump_retry(state: AgentState) -> dict:
+    return {
+        "retry_count": state.get("retry_count", 0) + 1,
+        "steps": state["steps"] + ["retry"],
+    }
+
+
+def after_explain(state: AgentState) -> str:
+    return "approval" if state["decision"]["action"] == "ACTION" else "record"
+
+
+def after_approval(state: AgentState) -> str:
+    return "outbox" if state["approval"] == "approved" else "record"
+
+
+def build_graph(checkpointer=None):
+    g = StateGraph(AgentState)
+    g.add_node("ingress", ingress)
+    g.add_node("duplicate", duplicate)
+    g.add_node("retrieve", retrieve)
+    g.add_node("judge", judge_node)
+    g.add_node("retry", bump_retry)
+    g.add_node("explain", explain)
+    g.add_node("approval", request_approval)
+    g.add_node("outbox", send)
+    g.add_node("record", record)
+
+    g.add_edge(START, "ingress")
+    g.add_conditional_edges("ingress", after_ingress, ["duplicate", "retrieve"])
+    g.add_edge("duplicate", "record")
+    g.add_edge("retrieve", "judge")
+    g.add_conditional_edges(
+        "judge", after_judge, {"retry": "retry", "explain": "explain"}
+    )
+    g.add_edge("retry", "retrieve")
+    g.add_conditional_edges("explain", after_explain, ["approval", "record"])
+    g.add_conditional_edges("approval", after_approval, ["outbox", "record"])
+    g.add_edge("outbox", "record")
+    g.add_edge("record", END)
+    return g.compile(checkpointer=checkpointer, name="lh-notice-agent")
+
+
+def sqlite_checkpointer(path=CHECKPOINT_DB):
+    from langgraph.checkpoint.sqlite import SqliteSaver
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return SqliteSaver(sqlite3.connect(str(path), check_same_thread=False))
+
+
+def _trace_id() -> str | None:
+    try:
+        from langsmith.run_helpers import get_current_run_tree
+
+        run = get_current_run_tree()
+        return str(run.trace_id) if run else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# ---------- 실행 도우미 (CLI, API가 같이 쓴다) ----------
+
+
+def config_for(thread_id: str) -> dict[str, Any]:
+    return {"configurable": {"thread_id": thread_id}, "run_name": "lh-notice-agent"}
+
+
+def start(graph, event: dict, profile: dict):
+    """이벤트 1건을 처리한다. (노드 이름, 업데이트) 또는 ("__interrupt__", 값)을 차례로 내보낸다."""
+    tid = thread_id_for(profile["user_id"], event["pan_id"])
+    yield from _stream(graph, {"event": event, "profile": profile}, tid)
+
+
+def resume(graph, thread_id: str, approval: str):
+    yield from _stream(graph, Command(resume={"approval": approval}), thread_id)
+
+
+def _stream(graph, payload, thread_id: str):
+    for chunk in graph.stream(payload, config_for(thread_id), stream_mode="updates"):
+        yield from chunk.items()

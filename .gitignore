@@ -32,3 +32,6 @@ Thumbs.db
 
 # 예제 PDF 중 너무 큰 파일 (download_samples.py로 받는다)
 data/samples/seoul-samjeon-happy-2026/원본_*.pdf
+
+# 로컬 실행 산출물 (체크포인트, 모의 발송함)
+var/

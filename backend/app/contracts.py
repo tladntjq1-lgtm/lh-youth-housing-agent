@@ -1,0 +1,178 @@
+"""공통 약속(docs/contracts.md)의 파이썬 모델. 두 사람 모두 여기서 가져다 쓴다.
+
+문서와 이 파일은 같은 PR에서 함께 바꾼다.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Action = Literal["ACTION", "SILENT", "HOLD"]
+Result = Literal["pass", "fail", "unknown"]
+Approval = Literal["none", "pending", "approved", "rejected", "invalidated"]
+
+
+class Attachment(BaseModel):
+    file_id: str
+    name: str
+    kind: Literal["notice_pdf", "correction_pdf", "house_list", "other"]
+    url: str
+
+
+class NoticeEvent(BaseModel):
+    """1절. 새 공고나 정정이 들어왔을 때 그래프 입력."""
+
+    event_id: str
+    event_type: Literal["new", "correction", "duplicate"]
+    pan_id: str
+    title: str
+    agency: str = "LH"
+    region_code: str | None = None
+    region: str
+    upp_type_code: str | None = None
+    type_code: str | None = None
+    supply_type: str
+    target_group: str | None = None
+    status: str | None = None
+    published_at: str
+    apply_start: str | None = None
+    apply_end: str | None = None
+    version: int = 1
+    previous_version: int | None = None
+    content_hash: str
+    detail_url: str | None = None
+    attachments: list[Attachment] = Field(default_factory=list)
+    received_at: str | None = None
+
+
+class ParentsInfo(BaseModel):
+    """2순위 판정용 부모 정보. household_size는 본인을 뺀 부모 쪽 가구원 수다."""
+
+    included: bool = False
+    household_size: int | None = None
+    monthly_income: int | None = None
+    total_assets: int | None = None
+    car_value: int | None = None
+    is_homeless: bool | None = None
+
+
+class UserProfile(BaseModel):
+    """3절. 예제 프로필은 가짜 데이터만 쓴다."""
+
+    user_id: str
+    birth_date: str | None = None
+    is_married: bool | None = None
+    is_homeless: bool | None = None
+    household_size: int = 1
+    monthly_income: int | None = None
+    total_assets: int | None = None
+    car_value: int | None = None
+    welfare_status: Literal[
+        "none", "basic_livelihood", "near_poverty", "single_parent"
+    ] = "none"
+    student_status: Literal["none", "university", "job_seeker"] = "none"
+    parents: ParentsInfo = Field(default_factory=ParentsInfo)
+    current_region: str | None = None
+    wanted_regions: list[str] = Field(default_factory=list)
+    max_monthly_rent: int | None = None
+    max_deposit: int | None = None
+    subscription_count: int = 0
+    applied_pan_ids: list[str] = Field(default_factory=list)
+
+
+class Citation(BaseModel):
+    pan_id: str
+    version: int
+    page: int
+    quote: str
+    chunk_id: str | None = None
+
+
+class Criterion(BaseModel):
+    criterion: Literal[
+        "나이", "혼인", "무주택", "소득", "자산", "자동차", "지역", "신청이력"
+    ]
+    result: Result
+    user_value: str
+    rule: str
+    citation: Citation | None = None
+
+
+class DocumentItem(BaseModel):
+    name: str
+    citation: Citation | None = None
+
+
+class ScheduleItem(BaseModel):
+    name: str
+    start: str | None = None
+    end: str | None = None
+    citation: Citation | None = None
+
+
+class ProposedAction(BaseModel):
+    type: Literal["calendar_ics"] = "calendar_ics"
+    status: Literal["pending_approval", "approved", "rejected", "invalidated"] = (
+        "pending_approval"
+    )
+
+
+class Decision(BaseModel):
+    """4절. 화면, 평가, 모의 발송함이 모두 이 형식을 읽는다."""
+
+    decision_id: str
+    event_id: str
+    pan_id: str
+    version: int
+    user_id: str
+    action: Action
+    reason: str
+    eligible_rank: int | None = None
+    eligibility: list[Criterion] = Field(default_factory=list)
+    documents: list[DocumentItem] = Field(default_factory=list)
+    schedule: list[ScheduleItem] = Field(default_factory=list)
+    missing_info: list[str] = Field(default_factory=list)
+    proposed_action: ProposedAction | None = None
+    decided_at: str
+    model: str | None = None
+    trace_id: str | None = None
+
+
+class OutboxItem(BaseModel):
+    """6절. 실제로 보내지 않고 파일로 쌓는다."""
+
+    id: str
+    event_id: str
+    decision_id: str
+    user_id: str
+    type: Literal["calendar_ics", "checklist_md"] = "calendar_ics"
+    created_at: str
+    payload_path: str
+
+
+class RetrievedChunk(BaseModel):
+    """2절 청크 메타데이터 + 본문과 점수."""
+
+    chunk_id: str
+    pan_id: str
+    version: int
+    page: int
+    section: str
+    region: str | None = None
+    supply_type: str | None = None
+    target_group: str | None = None
+    is_table: bool = False
+    source: str = "manual"
+    text: str
+    score: float = 0.0
+
+
+class HistoryItem(BaseModel):
+    version: int
+    decision_id: str | None = None
+    action: Action | None = None
+    approval: Approval = "none"
+    outbox_ids: list[str] = Field(default_factory=list)
+    at: str

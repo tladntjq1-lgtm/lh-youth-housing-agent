@@ -1,0 +1,20 @@
+{
+  "_note": "가짜 프로필. 27세 1인 청년, 소득·자산 기준 충족 → 3순위 ACTION (S01)",
+  "user_id": "guest-a",
+  "birth_date": "1999-05-01",
+  "is_married": false,
+  "is_homeless": true,
+  "household_size": 1,
+  "monthly_income": 2500000,
+  "total_assets": 30000000,
+  "car_value": 0,
+  "welfare_status": "none",
+  "student_status": "none",
+  "parents": {"included": false, "household_size": null, "monthly_income": null, "total_assets": null, "car_value": null, "is_homeless": null},
+  "current_region": "서울특별시",
+  "wanted_regions": ["서울특별시", "경기도"],
+  "max_monthly_rent": 300000,
+  "max_deposit": 20000000,
+  "subscription_count": 12,
+  "applied_pan_ids": []
+}

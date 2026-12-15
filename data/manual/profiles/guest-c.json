@@ -1,0 +1,20 @@
+{
+  "_note": "가짜 프로필. 본인 소득은 3순위 초과지만 부모 정보가 없어 2순위를 판정할 수 없음 → HOLD (S04)",
+  "user_id": "guest-c",
+  "birth_date": "1997-09-15",
+  "is_married": false,
+  "is_homeless": true,
+  "household_size": 1,
+  "monthly_income": 4800000,
+  "total_assets": 50000000,
+  "car_value": 0,
+  "welfare_status": "none",
+  "student_status": "none",
+  "parents": {"included": false, "household_size": null, "monthly_income": null, "total_assets": null, "car_value": null, "is_homeless": null},
+  "current_region": "서울특별시",
+  "wanted_regions": ["서울특별시"],
+  "max_monthly_rent": 300000,
+  "max_deposit": 20000000,
+  "subscription_count": 30,
+  "applied_pan_ids": []
+}

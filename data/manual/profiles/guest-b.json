@@ -1,0 +1,20 @@
+{
+  "_note": "가짜 프로필. guest-a와 같고 소득만 높음. 본인 소득 3순위 초과, 부모 합산도 2순위 초과 → SILENT (S05)",
+  "user_id": "guest-b",
+  "birth_date": "1999-05-01",
+  "is_married": false,
+  "is_homeless": true,
+  "household_size": 1,
+  "monthly_income": 5200000,
+  "total_assets": 30000000,
+  "car_value": 0,
+  "welfare_status": "none",
+  "student_status": "none",
+  "parents": {"included": true, "household_size": 2, "monthly_income": 4000000, "total_assets": 200000000, "car_value": 15000000, "is_homeless": false},
+  "current_region": "서울특별시",
+  "wanted_regions": ["서울특별시"],
+  "max_monthly_rent": 300000,
+  "max_deposit": 20000000,
+  "subscription_count": 0,
+  "applied_pan_ids": []
+}
