@@ -79,5 +79,14 @@ cd backend
 ..\.venv\Scripts\python -m app.cli reset --thread guest-a:2015122300021160
 ```
 
+화면으로 보려면 터미널 두 개에서:
+
+```powershell
+.venv\Scripts\python -m uvicorn app.api:app --app-dir backend --port 8000   # API
+cd frontend; npm install; npm run dev                                        # 화면 http://localhost:5173
+```
+
+화면에서 가짜 프로필을 고르고 "새 공고로 보내기"를 누르면 진행 단계, 판정 카드(항목별 근거 쪽수), 승인 버튼, 모의 발송함이 차례로 나온다. "같은 공고 다시 보내기"는 중복(S02)을 보여준다.
+
 - 예제 프로필은 모두 가짜 데이터다 (`data/manual/profiles/`).
 - 체크포인트와 모의 발송함은 `var/`에 쌓인다 (Git 제외).
