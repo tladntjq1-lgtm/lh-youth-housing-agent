@@ -1,6 +1,6 @@
 # 배포 이미지 (#13): 화면(React 빌드)과 API(FastAPI)를 한 컨테이너에서 7860 포트로 내보낸다.
-# Hugging Face Spaces(Docker)가 이 파일로 빌드한다. 로컬 확인: docs/deploy.md
-# 비밀값(.env)은 이미지에 넣지 않는다. Space 설정의 Secrets가 환경변수로 들어온다.
+# AWS Lightsail 컨테이너 서비스(시드니)에 올린다: deploy/lightsail/deploy.ps1, 순서는 docs/deploy.md
+# 비밀값(.env)은 이미지에 넣지 않는다. Lightsail 배포 설정의 환경변수로 들어온다.
 
 FROM node:24-slim AS web
 WORKDIR /web
@@ -18,7 +18,7 @@ ENV PYTHONUNBUFFERED=1 \
 # 판정 시각·발송함 시각을 한국 시간으로 남긴다
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
     && rm -rf /var/lib/apt/lists/*
-# Spaces는 uid 1000으로 실행한다. 쓰기 폴더(var)를 그 사용자에게 준다.
+# root가 아닌 사용자(uid 1000)로 실행한다. 쓰기 폴더(var)를 그 사용자에게 준다.
 RUN useradd -m -u 1000 user
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt

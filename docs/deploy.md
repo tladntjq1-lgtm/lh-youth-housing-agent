@@ -1,95 +1,114 @@
-# 배포 (#13): Hugging Face Spaces + Neon
+# 배포 (#13): AWS Lightsail 컨테이너(시드니) + Neon(시드니)
 
-비용 0원으로 공개 주소를 만든다. 결정 이유는 [decisions.md](decisions.md) 12/15 항목에 있다.
+공개 주소 하나에서 화면과 API를 함께 연다. 비용은 AWS 무료 플랜 크레딧으로 낸다. 결정 이유는 [decisions.md](decisions.md) 12/15 항목에 있다.
 
 ```
-브라우저 ──▶ HF Space (Docker 컨테이너 1개, 포트 7860)
-              ├─ /        React 화면 (빌드 결과)
-              └─ /api/*   FastAPI + SSE ──▶ OpenAI (luna, 임베딩)
-                                │
-                                └──▶ Neon Postgres
-                                      ├─ pgvector 공고 청크 (DATABASE_URL)
-                                      └─ 체크포인트: 승인 대기 (CHECKPOINT_URL)
+브라우저 ──HTTPS──▶ Lightsail 컨테이너 서비스 lh-agent (시드니, Micro 1GB)
+                     └─ 컨테이너 app (포트 7860)
+                          ├─ /        React 화면 (빌드 결과)
+                          └─ /api/*   FastAPI + SSE ──▶ OpenAI (luna, 임베딩)
+                                          │
+                                          └──▶ Neon 시드니 Postgres
+                                                ├─ pgvector 공고 청크 (DATABASE_URL)
+                                                └─ 체크포인트: 승인 대기 (CHECKPOINT_URL)
 ```
 
-- 코드는 GitHub `main`에 합치면 Action(`.github/workflows/deploy-hf.yml`)이 Space로 올린다. Space에서 직접 고치지 않는다.
-- Space의 디스크는 재시작 때 지워진다. 승인 대기는 Neon에 남는다. 발송함 `.ics` 파일은 재시작하면 사라진다(시연에는 문제없음).
-- Space는 **48시간** 동안 아무도 열지 않으면 잠든다. 다시 열면 1~2분 뒤 깨어난다. 시연 전에 한 번 열어 둔다.
+- 이미지는 내 PC에서 빌드해 올린다(`deploy/lightsail/deploy.ps1`). GitHub에 합친다고 자동으로 배포되지 않는다.
+- 컨테이너 디스크는 다시 배포하면 지워진다. 승인 대기는 Neon에 남는다. 발송함 `.ics` 파일은 사라진다(시연에는 문제없음).
+- **주소는 #22(레이트·토큰 제한)를 넣기 전까지 공유하지 않는다.** 누구나 누르면 학원 키 사용량이 나간다.
 
-## 1. Neon (DB) 만들기: 심우섭
+## 지금 상태 (12/15)
 
-1. https://neon.tech 에서 가입한다 (GitHub 로그인 가능). 무료 플랜을 고른다.
-2. 프로젝트를 만든다.
-   - 이름: `lh-youth-housing-agent`
-   - Postgres 버전: 17
-   - 지역: **AWS US East (N. Virginia)**. HF Space 서버가 미국에 있어 가까운 곳이 빠르다.
-3. 대시보드의 **Connect**에서 연결 문자열(`postgresql://...`)을 복사한다. **Pooled connection**을 켠 주소를 쓴다.
-   - 이 주소에는 비밀번호가 들어 있다. 채팅, 이슈, PR, 노션에 붙이지 않는다.
-   - pgvector 확장은 적재할 때 코드가 켠다(`CREATE EXTENSION IF NOT EXISTS vector`).
+| 항목 | 상태 |
+| --- | --- |
+| AWS 계정 | 무료 플랜, 크레딧 100달러, 2027-06-15까지. 이번 달 사용액 0달러 |
+| Neon 시드니 | 프로젝트 `orange-glitter-98355178`, 브랜치 `br-old-leaf-bkhnesk8`, DB `neondb`, pgvector 0.8.7 |
+| 적재 | 공고 4건 완료. 청크 수는 로컬과 같다(아래 표). "소득 자산 기준" 검색에서 서울 공고 3쪽 기준표가 1위 |
+| Lightsail 서비스 | **아직 안 만듦** (만드는 순간부터 크레딧이 줄어든다) |
 
-## 2. 공고를 Neon에 적재하기: 심우섭 (내 PC에서 한 번)
+| 공고 | 버전 | 청크 |
+| --- | --- | --- |
+| 2015122300021154 경기북부 청년 매입임대 | v1 | 74 |
+| 2015122300021160 서울 청년 매입임대 | v1 | 73 |
+| 2015122300021172 부천 행복주택 | v1 | 123 |
+| 2015122300021172 부천 행복주택 정정(원래 2015122300021191) | v2 | 123 |
 
-`.env`는 고치지 않는다. 이 PowerShell 창에서만 DB 주소를 Neon으로 바꿔 적재한다.
+## 비용과 주의
+
+- Micro는 월 10달러다. 6개월 켜 두어도 약 60달러라 크레딧 안이다. 크레딧이나 기간이 끝나면 요금이 나오는 게 아니라 서비스가 멈춘다.
+- **컨테이너 서비스는 꺼 두어도 지울 때까지 돈이 나간다.** 안 쓸 때는 지운다(맨 아래 명령).
+- AWS 화면의 **"플랜 업그레이드"**와 **"advanced features"**는 누르지 않는다. 유료로 바뀌거나 무료 플랜으로 되돌릴 수 없다.
+- 유료 OpenAI 키(`OPENAI_API_KEY_PREMIUM`)는 서버에 넣지 않는다. 스크립트도 넣지 않는다.
+
+## 1. 도구 설치: 심우섭 (한 번만)
+
+1. **AWS CLI v2**: https://aws.amazon.com/cli/ 에서 Windows 설치 파일(MSI)을 받아 설치한다. 새 PowerShell 창에서 `aws --version`이 나오면 된다.
+2. **Lightsail 컨테이너 플러그인(lightsailctl)**: 이미지를 올릴 때 필요하다. [AWS 설치 안내](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-install-software.html)의 Windows 항목대로 `lightsailctl.exe`를 받아 PATH에 있는 폴더에 둔다. `lightsailctl --version`이 나오면 된다.
+3. Docker Desktop은 이미 있다.
+
+## 2. AWS 로그인 정보: 심우섭 (한 번만)
+
+루트 계정 키는 만들지 않는다. Lightsail만 다룰 수 있는 사용자를 따로 만든다.
+
+1. AWS 콘솔 → **IAM → 사용자 → 사용자 생성**. 이름 `lh-deployer`, 콘솔 접근은 끈다.
+2. 권한: **정책 직접 연결 → 정책 생성 → JSON**에 아래를 넣고 이름 `LightsailDeploy`로 만들어 연결한다.
+   ```json
+   { "Version": "2012-10-17", "Statement": [ { "Effect": "Allow", "Action": "lightsail:*", "Resource": "*" } ] }
+   ```
+3. 만든 사용자 → **보안 자격 증명 → 액세스 키 만들기 → CLI**. 키는 한 번만 보인다.
+4. PowerShell에서 `aws configure`를 실행하고 차례로 넣는다: 액세스 키, 비밀 키, 리전 `ap-southeast-2`, 출력 `json`.
+   - 키는 `C:\Users\<나>\.aws\credentials`에 저장된다. 채팅, 이슈, 레포에 붙이지 않는다.
+5. 확인: `aws lightsail get-container-services --region ap-southeast-2`가 빈 목록(`"containerServices": []`)을 돌려주면 된다.
+
+## 3. 컨테이너 서비스 만들기: 심우섭 (이때부터 과금)
 
 ```powershell
-cd C:\dev\lh-youth-housing-agent\backend
-$env:DATABASE_URL = Read-Host "Neon 연결 문자열"
-..\.venv\Scripts\python -m app.ingest --pan-id 2015122300021160 --pan-id 2015122300021154 --pan-id 2015122300021172 --pan-id 2015122300021191
-..\.venv\Scripts\python -m app.ingest --search "소득 자산 기준" --pan-id 2015122300021160
-Remove-Item Env:DATABASE_URL
+aws lightsail create-container-services --service-name lh-agent --power micro --scale 1 --region ap-southeast-2
 ```
 
-- 공공데이터포털 키와 OpenAI 키는 `.env`에서 읽는다. 임베딩 비용은 공고 4개 기준 1센트 미만이다.
-- 마지막 검색 명령에서 소득·자산 기준 청크가 나오면 성공이다.
+몇 분 뒤 상태가 `READY`가 되면 다음으로 간다.
 
-## 3. Hugging Face Space 만들기: 심우섭
+```powershell
+aws lightsail get-container-services --service-name lh-agent --region ap-southeast-2 --query "containerServices[0].state"
+```
 
-1. https://huggingface.co 에서 가입한다.
-2. **Settings → Access Tokens → Create new token**
-   - 종류: Fine-grained. 권한은 이 Space 하나에 쓰기(write)만 준다. 아직 Space가 없으면 Space를 만든 뒤 토큰을 만든다.
-   - 토큰 값은 한 번만 보인다. 4단계의 GitHub Secret에 바로 넣는다.
-3. **New Space**
-   - Space name: `lh-youth-housing-agent`
-   - SDK: **Docker**, 템플릿: **Blank**
-   - Hardware: **CPU basic (무료)**
-   - Visibility: 처음에는 **Private**. 레이트·토큰 제한(#22)을 넣은 뒤 공모전 제출(12/21) 전에 **Public**으로 바꾼다.
-4. Space의 **Settings → Variables and secrets**에 넣는다. 값은 내 `.env`에서 복사한다.
+## 4. 첫 배포
 
-| 종류 | 이름 | 값 |
-| --- | --- | --- |
-| Secret | `OPENAI_API_KEY` | 학원 키 |
-| Secret | `DATABASE_URL` | Neon 연결 문자열 |
-| Secret | `CHECKPOINT_URL` | Neon 연결 문자열 (같은 값) |
-| Secret | `LANGSMITH_API_KEY` | LangSmith 키 |
-| Variable | `LANGSMITH_TRACING` | `true` |
-| Variable | `LANGSMITH_PROJECT` | `lh-youth-housing-agent-prod` (로컬 Trace와 나눈다) |
-| Variable | `LANGSMITH_ENDPOINT` | `.env`의 APAC 주소 |
-| Variable | `SEARCH_BACKEND` | `pgvector` |
+레포 폴더에서 실행한다. Neon 시드니 연결 문자열(**Pooled connection** 켠 주소)을 물어보면 붙여 넣는다. 화면에는 보이지 않는다.
 
-유료 키(`OPENAI_API_KEY_PREMIUM`)는 Space에 넣지 않는다. 공개 주소에서 누구나 누를 수 있기 때문이다.
+```powershell
+cd C:\dev\lh-youth-housing-agent
+.\deploy\lightsail\deploy.ps1 -NewSecrets
+```
 
-## 4. GitHub에서 자동 배포 켜기: 심우섭
-
-저장소 **Settings → Secrets and variables → Actions**
-
-| 탭 | 이름 | 값 |
-| --- | --- | --- |
-| Secrets | `HF_TOKEN` | 3-2의 HF 토큰 |
-| Variables | `HF_SPACE` | `HF아이디/lh-youth-housing-agent` |
-
-그다음 **Actions → HF Space 배포 → Run workflow**로 한 번 돌린다. 이후로는 `main`에 합칠 때마다 자동으로 올라간다. `HF_SPACE`가 없으면 이 작업은 건너뛴다.
+- 하는 일: Docker 빌드 → Lightsail로 이미지 올리기 → 배포(포트 7860, 상태 확인 `/api/health`).
+- 넣는 환경변수: `OPENAI_API_KEY`, `LANGSMITH_API_KEY`(.env에서), `DATABASE_URL`, `CHECKPOINT_URL`(입력한 Neon 주소), 그리고 비밀이 아닌 `SEARCH_BACKEND=pgvector`, `LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=lh-youth-housing-agent-prod`, `LANGSMITH_ENDPOINT`, 모델 이름.
+- 비밀값이 든 배포 설정 파일은 임시 폴더에 잠깐 만들고 바로 지운다.
+- 스크립트 실행이 막히면(실행 정책): 이번 한 번만 `powershell -ExecutionPolicy Bypass -File .\deploy\lightsail\deploy.ps1 -NewSecrets`
+- 무엇을 할지 먼저 보려면: `.\deploy\lightsail\deploy.ps1 -DryRun` (AWS를 부르지 않는다)
 
 ## 5. 확인
 
-1. Space 페이지의 **Logs**에서 빌드가 끝나고 `Uvicorn running on http://0.0.0.0:7860`이 보이는지 본다. 첫 빌드는 5분 안팎 걸린다.
-2. `https://HF아이디-lh-youth-housing-agent.hf.space`를 연다.
+1. 스크립트 끝에 나온 주소(`https://lh-agent.….ap-southeast-2.cs.amazonlightsail.com/`)를 연다. 상태가 `RUNNING`이 될 때까지 2~5분 걸린다.
+2. 주소 뒤에 `/api/health`를 붙여 `{"ok":true}`가 나오는지 본다.
 3. guest-a로 **새 공고로 보내기 → 승인** → 발송함 1건이 나오면 성공이다.
-4. 휴대폰 등 다른 기기에서도 같은 주소로 한 번 더 돌려 본다 (#13 완료 기준).
-5. README의 "라이브 데모" 줄에 주소를 넣는다.
+4. **진행 단계가 끝까지 실시간으로 나오는지 본다.** 중간에 끊기면 Lightsail 쪽 연결 제한 시간 문제다(아직 확인 못 함). 그 경우 알려 주면 고친다.
+5. 휴대폰 등 다른 기기에서도 한 번 돌려 본다 (#13 완료 기준).
+6. #22를 넣은 뒤 README "라이브 데모" 줄에 주소를 넣는다.
+
+## 다음부터 배포할 때
+
+코드를 합친 뒤 레포 폴더에서:
+
+```powershell
+.\deploy\lightsail\deploy.ps1
+```
+
+직전 배포의 환경변수를 그대로 다시 쓰므로 비밀값을 다시 넣지 않아도 된다. 키나 Neon 주소를 바꿀 때만 `-NewSecrets`를 붙인다.
 
 ## 로컬에서 배포 이미지 확인하기
 
-Space에 올리기 전에 같은 이미지를 내 PC에서 돌려 볼 수 있다. 로컬 DB(5434)를 쓴다.
+올리기 전에 같은 이미지를 내 PC에서 돌려 볼 수 있다. 로컬 DB(5434)를 쓴다.
 
 ```powershell
 docker build -t lh-agent:local .
@@ -101,12 +120,26 @@ docker run --rm -p 7861:7860 --env-file .env `
 
 http://localhost:7861 을 연다. 12/15 확인: 실행 → 컨테이너 재시작 → 승인 대기 유지 → 승인 → 발송함 1건, 메모리 약 80MB.
 
+## 그만 쓸 때 (과금 멈추기)
+
+```powershell
+aws lightsail delete-container-service --service-name lh-agent --region ap-southeast-2
+```
+
+이미지와 배포 기록도 같이 지워진다. 다시 쓰려면 3단계부터 하면 된다.
+
+## 정리할 것
+
+- 버지니아 Neon 프로젝트 `lively-morning-29547120`에도 같은 데이터가 있다. 배포가 잘 되면 지울지 우섭님이 정한다.
+- 그 프로젝트 비밀번호가 PowerShell 기록(PSReadLine)에 2줄 남아 있다. 프로젝트를 지우거나 기록을 지운다.
+
 ## 문제가 생기면
 
 | 증상 | 볼 곳 |
 | --- | --- |
-| Space 빌드 실패 | Space Logs의 Build 탭. 로컬에서 `docker build`가 되는지 먼저 본다 |
-| 화면은 뜨는데 판정이 안 됨 | Space Logs에서 `pgvector에 연결하지 못해` 경고. `DATABASE_URL`과 Neon 적재를 확인한다 |
-| 재시작 뒤 승인 대기가 사라짐 | `CHECKPOINT_URL`이 비어 있으면 컨테이너 안 SQLite를 쓴다. Secret을 확인한다 |
-| Action이 push에서 실패 | `HF_TOKEN` 권한(그 Space 쓰기)과 `HF_SPACE` 철자 |
-| Trace가 안 보임 | `LANGSMITH_ENDPOINT`(APAC)와 `LANGSMITH_PROJECT` 이름 |
+| 이미지 올리기 실패 | `lightsailctl --version`이 되는지, Docker Desktop이 켜져 있는지 |
+| 배포가 `RUNNING`이 안 되고 실패 | Lightsail 콘솔 → 컨테이너 서비스 → **Logs**. 로컬에서 `docker run`이 되는지 먼저 본다 |
+| 화면은 뜨는데 판정이 안 됨 | Logs에서 `pgvector에 연결하지 못해` 경고. Neon 주소를 `-NewSecrets`로 다시 넣는다 |
+| 재배포 뒤 승인 대기가 사라짐 | `CHECKPOINT_URL`이 빠졌다. `-NewSecrets`로 다시 배포한다 |
+| 진행 단계가 중간에 끊김 | 연결 제한 시간. Logs와 함께 알려 준다 |
+| Trace가 안 보임 | `LANGSMITH_ENDPOINT`(APAC)와 프로젝트 이름 `lh-youth-housing-agent-prod` |

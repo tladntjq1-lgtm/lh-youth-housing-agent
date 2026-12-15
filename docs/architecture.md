@@ -78,7 +78,7 @@ START → ingress ─┬─(중복)──▶ duplicate ─┬─(승인 대기 �
 - **화면 게스트**: 브라우저마다 게스트 세션 ID를 받아 `user_id` 앞에 붙인다(`{guest}~{profile}`). 그래서 같은 예제 프로필을 두 브라우저에서 동시에 써도 결과가 섞이지 않는다 (#12).
 - **체크포인트 저장 위치**: `var/checkpoints.sqlite` (`CHECKPOINT_DB` 환경변수로 바꿀 수 있다). LangGraph `SqliteSaver`를 쓴다. 서버가 다시 켜져도 승인 대기(`interrupt`)가 그대로 남아 승인할 수 있다 (#18). 시험은 메모리 저장소(`InMemorySaver`)를 쓴다.
 - **발송함**: `var/outbox/out-xxxxxxxx.ics`. 승인한 경우에만 생긴다.
-- **배포 때**: 체크포인트를 PostgreSQL(`PostgresSaver`)로 옮길지 #13에서 정한다 **(예정)**.
+- **배포 (#13)**: `CHECKPOINT_URL`이 있으면 Neon Postgres(`PostgresSaver`)에 저장한다. 컨테이너 디스크가 재배포 때 지워져도 승인 대기가 남는다. 자세한 건 [deploy.md](deploy.md).
 
 ## 6. Deep Agents가 들어가는 곳
 
