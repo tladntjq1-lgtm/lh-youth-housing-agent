@@ -177,6 +177,27 @@ def test_s02_duplicate_is_silent_without_search(agent):
     assert state(agent, profile("guest-b"))["decision"]["action"] == "SILENT"
 
 
+def test_s02_duplicate_while_pending_keeps_approval(agent):
+    """승인을 기다리는 중에 같은 공고가 또 와도 검색·모델 호출 없이 같은 승인 요청으로 돌아간다."""
+    run(agent, EVENT, profile("guest-a"))
+    first = state(agent, profile("guest-a"))["decision"]
+    steps = [n for n, _ in run(agent, EVENT, profile("guest-a"))]
+    assert steps == ["ingress", "duplicate", "__interrupt__"]
+    s = state(agent, profile("guest-a"))
+    assert s["approval"] == "pending" and s["decision"] == first
+    tid = g.thread_id_for("guest-a", EVENT["pan_id"])
+    list(g.resume(agent, tid, "approved"))
+    assert len(state(agent, profile("guest-a"))["outbox"]) == 1
+
+
+def test_s02_same_hash_with_new_version_is_duplicate(agent):
+    """다시 올라온 공고라도 첨부 내용(content_hash)이 같으면 중복이다."""
+    run(agent, EVENT, profile("guest-b"))
+    reposted = {**EVENT, "event_id": "evt-repost", "version": 2, "previous_version": 1}
+    steps = [n for n, _ in run(agent, reposted, profile("guest-b"))]
+    assert "retrieve" not in steps and "duplicate" in steps
+
+
 def test_s03_correction_invalidates_pending_approval(agent):
     run(agent, EVENT, profile("guest-a"))
     corrected = {

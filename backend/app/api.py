@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 STEP_MESSAGES = {
     "ingress": "새 공고인지, 정정인지, 이미 본 공고인지 확인하는 중",
-    "duplicate": "이미 처리한 공고라 조용히 넘김",
+    "duplicate": "이미 받은 공고라 다시 판정하지 않음",
     "retrieve": "공고문에서 자격 기준, 소득표, 일정, 서류를 찾는 중",
     "judge": "내 조건과 기준을 항목별로 비교하는 중",
     "retry": "근거가 부족해 다시 찾는 중",

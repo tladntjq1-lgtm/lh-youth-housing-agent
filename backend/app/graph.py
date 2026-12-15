@@ -46,6 +46,7 @@ class AgentState(TypedDict, total=False):
     approval: str
     outbox: list[dict]
     steps: list[str]
+    seen_hashes: list[str]
 
 
 def now() -> str:
@@ -62,17 +63,25 @@ def thread_id_for(user_id: str, pan_id: str) -> str:
 def ingress(state: AgentState) -> dict:
     event = NoticeEvent(**state["event"])
     history = [HistoryItem(**h) for h in state.get("history") or []]
-    seen_versions = {h.version for h in history}
+    seen = list(state.get("seen_hashes") or [])
+    prev = state.get("decision")
+    pending = state.get("approval") == "pending" and prev is not None
 
-    if event.event_type == "duplicate" or event.version in seen_versions:
+    # 같은 pan_id(= 같은 스레드)에 같은 content_hash면 중복 (contracts.md 1절).
+    # 해시는 처리를 시작할 때 남긴다. 승인을 기다리는 중에 같은 공고가 와도 중복으로 잡힌다.
+    if event.event_type == "duplicate" or event.content_hash in seen:
+        if pending:
+            # 승인 대기는 그대로 둔다. 검색·모델 호출 없이 같은 승인 요청으로 돌아간다.
+            return {"route": "duplicate", "steps": ["ingress"]}
         route = "duplicate"
-    elif history and event.version > max(seen_versions):
+    elif history or pending:
         route = "correction"
     else:
         route = "new"
+    if route != "duplicate":
+        seen.append(event.content_hash)
 
-    prev = state.get("decision")
-    if route != "duplicate" and state.get("approval") == "pending" and prev:
+    if route != "duplicate" and pending:
         # 승인을 기다리던 이전 판정은 무효. 그 승인으로는 발송하지 않는다 (S03)
         history.append(
             HistoryItem(
@@ -93,11 +102,15 @@ def ingress(state: AgentState) -> dict:
         "approval": "none",
         "outbox": [],
         "steps": ["ingress"],
+        "seen_hashes": seen,
     }
 
 
 def duplicate(state: AgentState) -> dict:
-    """중복은 검색도 모델 호출도 하지 않고 SILENT (S02)."""
+    """중복은 검색도 모델 호출도 하지 않고 SILENT (S02).
+    승인 대기 중이면 새 판정을 만들지 않고 기다리던 판정으로 다시 승인을 묻는다."""
+    if state.get("approval") == "pending" and state.get("decision"):
+        return {"decision": state["decision"], "steps": state["steps"] + ["duplicate"]}
     event = NoticeEvent(**state["event"])
     profile = UserProfile(**state["profile"])
     decision = Decision(
@@ -240,6 +253,10 @@ def after_ingress(state: AgentState) -> str:
     return "duplicate" if state["route"] == "duplicate" else "retrieve"
 
 
+def after_duplicate(state: AgentState) -> str:
+    return "approval" if state.get("approval") == "pending" else "record"
+
+
 def after_judge(state: AgentState) -> str:
     d = state["decision"]
     needs_evidence = any("근거" in m for m in d.get("missing_info", []))
@@ -281,7 +298,7 @@ def build_graph(checkpointer=None):
 
     g.add_edge(START, "ingress")
     g.add_conditional_edges("ingress", after_ingress, ["duplicate", "retrieve"])
-    g.add_edge("duplicate", "record")
+    g.add_conditional_edges("duplicate", after_duplicate, ["approval", "record"])
     g.add_edge("retrieve", "judge")
     g.add_conditional_edges(
         "judge", after_judge, {"retry": "retry", "explain": "explain"}
