@@ -114,12 +114,19 @@ def duplicate(state: AgentState) -> dict:
 
 
 def retrieve(state: AgentState) -> dict:
+    """첫 검색은 섹션별로 3개씩. 다시 찾을 때(S04)는 더 많이 찾고 섹션 제한을 푼다.
+    청크의 섹션 이름이 틀리게 붙었어도(표 머리가 없는 쪽 등) 두 번째부터는 찾을 수 있다."""
     event = NoticeEvent(**state["event"])
-    k = 3 + 3 * state.get("retry_count", 0)
+    retry = state.get("retry_count", 0)
+    k = 3 + 3 * retry
     found: dict[str, dict] = {c["chunk_id"]: c for c in state.get("retrieved") or []}
     for section, query in QUERIES:
         for chunk in search_notice(
-            event.pan_id, query, section=section, k=k, version=event.version
+            event.pan_id,
+            query,
+            section=None if retry else section,
+            k=k,
+            version=event.version,
         ):
             found.setdefault(chunk.chunk_id, chunk.model_dump())
     return {"retrieved": list(found.values()), "steps": state["steps"] + ["retrieve"]}

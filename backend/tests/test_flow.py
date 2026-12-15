@@ -153,6 +153,23 @@ def test_s04_missing_evidence_holds(agent, monkeypatch):
     assert any("근거" in m for m in d["missing_info"])
 
 
+def test_s04_retry_finds_mislabeled_table(agent, monkeypatch):
+    """소득표 청크에 섹션이 잘못 붙어 섹션 검색으로는 안 잡혀도, 다시 찾기(섹션 제한 없음)로 찾는다."""
+    real = g.search_notice
+
+    def mislabeled(pan_id, query, section=None, k=3, version=None):
+        chunks = real(pan_id, query, section, k, version)
+        if section is not None:
+            return [c for c in chunks if c.chunk_id != INCOME_TABLE]
+        return chunks
+
+    monkeypatch.setattr(g, "search_notice", mislabeled)
+    steps = [n for n, _ in run(agent, EVENT, profile("guest-a"))]
+    assert steps.count("retry") == 1
+    d = state(agent, profile("guest-a"))["decision"]
+    assert d["action"] == "ACTION" and d["eligible_rank"] == 3
+
+
 def test_s02_duplicate_is_silent_without_search(agent):
     run(agent, EVENT, profile("guest-b"))
     steps = [n for n, _ in run(agent, EVENT, profile("guest-b"))]
