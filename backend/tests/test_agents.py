@@ -79,7 +79,11 @@ def save_rules(rules: NoticeRules) -> dict:
 
 @pytest.mark.parametrize(
     "case_file",
-    sorted(p.name for p in CASES.glob("S0[15]-*.json")),
+    sorted(
+        p.name
+        for p in CASES.glob("S0[15]-*.json")
+        if json.loads(p.read_text(encoding="utf-8"))["notice"]["pan_id"] == PAN
+    ),
     ids=lambda n: n[:-5],
 )
 def test_s01_s05_from_extracted_rules(case_file):

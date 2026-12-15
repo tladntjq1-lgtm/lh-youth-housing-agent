@@ -89,6 +89,9 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--version", type=int, default=1)
     v = sub.add_parser("eval", help="평가 데이터셋으로 수치 4종 (#20 기준선)")
     v.add_argument("name", nargs="?", default="baseline")
+    d = sub.add_parser("dataset", help="LangSmith 데이터셋 lh-agent-eval (#21)")
+    d.add_argument("action", choices=["upload", "run"])
+    d.add_argument("--setting", default="baseline", help="run에서 쓸 검색 설정")
     o = sub.add_parser("open", help="열린 공고 전체를 프로필 하나로 판정 (#20)")
     o.add_argument("--profile", default="guest-a")
     o.add_argument("--max-rent", type=int)
@@ -113,6 +116,24 @@ def main(argv: list[str] | None = None) -> None:
         print(
             f"  결과 파일 eval/results/{r['name']}.json, LangSmith 프로젝트 {r['langsmith_project']}"
         )
+        return
+
+    if args.cmd == "dataset":
+        from . import langsmith_eval
+
+        if args.action == "upload":
+            r = langsmith_eval.upload()
+            print(
+                f"{r['dataset']}: 사례 {r['examples']}개 "
+                f"(추가 {r['created']}, 바꿈 {r['updated']}, 지움 {r['deleted']})"
+            )
+            print(f"  {r['url']}")
+        else:
+            r = langsmith_eval.run(args.setting)
+            print(f"{r['experiment']}: 사례 {r['examples']}개")
+            for k, v in r["scores"].items():
+                print(f"  {k} {v}")
+            print(f"  {r['url']}")
         return
 
     if args.cmd == "open":

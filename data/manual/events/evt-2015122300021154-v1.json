@@ -1,0 +1,48 @@
+{
+  "event_id": "evt-2015122300021154-v1",
+  "event_type": "new",
+  "pan_id": "2015122300021154",
+  "title": "[경기북부] 2026년 3차 청년 매입임대주택 예비입주자 모집공고",
+  "agency": "LH",
+  "region_code": "41",
+  "region": "경기도",
+  "upp_type_code": "13",
+  "type_code": "26",
+  "supply_type": "매입임대",
+  "target_group": "청년",
+  "status": "공고중",
+  "published_at": "2026-12-10",
+  "apply_start": null,
+  "apply_end": "2026-12-23",
+  "version": 1,
+  "previous_version": null,
+  "content_hash": "sha256:4dba4bcac3e3727354ee2f0e03486f37146a9d4b319a7642fbf4ea3653178d23",
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021154&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026",
+  "attachments": [
+    {
+      "file_id": "69849204",
+      "name": "(261210)경기북부청년매입임대주택예비입주자모집공고문.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69849204"
+    },
+    {
+      "file_id": "69849211",
+      "name": "(261210)경기북부청년매입임대주택예비입주자모집공고문.pdf",
+      "kind": "notice_pdf",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69849211"
+    },
+    {
+      "file_id": "69849217",
+      "name": "(261210)경기북부청년매입임대주택공급대상주택목록.xlsx",
+      "kind": "house_list",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69849217"
+    },
+    {
+      "file_id": "69849276",
+      "name": "청년매입임대_QnA.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69849276"
+    }
+  ],
+  "received_at": "2026-12-15T10:00:00+09:00"
+}

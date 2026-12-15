@@ -115,9 +115,14 @@ def health() -> dict:
     return {"ok": True}
 
 
+# 시연 대본(docs/demo.md)의 서울 매입임대 공고. 화면이 첫 이벤트를 기본으로 고른다.
+DEMO_PAN_ID = "2015122300021160"
+
+
 @app.get("/api/examples")
 def examples() -> dict:
-    return {"events": _list("events"), "profiles": _list("profiles")}
+    events = sorted(_list("events"), key=lambda e: e["data"]["pan_id"] != DEMO_PAN_ID)
+    return {"events": events, "profiles": _list("profiles")}
 
 
 @app.get("/api/open-notices")

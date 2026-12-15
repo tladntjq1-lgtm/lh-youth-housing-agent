@@ -15,6 +15,7 @@ SEOUL_XLSX = next((ROOT / "data/samples/seoul-youth-maeip-2026-4").glob("*.xlsx"
 NORTH_XLSX = next(
     (ROOT / "data/samples/gyeonggi-north-youth-maeip-2026-3").glob("*.xlsx")
 )
+SEOUL = "2015122300021160"
 TODAY = dt.date(2026, 12, 15)
 
 
@@ -49,7 +50,7 @@ def test_read_house_lists():
 
 def test_open_notices_for_eligible_profile():
     results = judge_open_notices(profile("guest-a"), today=TODAY)
-    [r] = results
+    [r] = [x for x in results if x.pan_id == SEOUL]
     assert r.pan_id == "2015122300021160" and r.action == "ACTION"
     assert r.decision.eligible_rank == 3 and r.rules_source in ("manual", "agent")
     assert r.rent.known and r.rent.total == 193 and r.rent.affordable > 0
@@ -58,21 +59,36 @@ def test_open_notices_for_eligible_profile():
 
 
 def test_rent_cap_hides_notice():
-    assert (
-        judge_open_notices(profile("guest-a"), today=TODAY, max_monthly_rent=100000)
-        == []
-    )
-    [r] = judge_open_notices(
-        profile("guest-a"), today=TODAY, max_monthly_rent=100000, include_hidden=True
-    )
+    shown = judge_open_notices(profile("guest-a"), today=TODAY, max_monthly_rent=100000)
+    assert SEOUL not in {x.pan_id for x in shown}
+    [r] = [
+        x
+        for x in judge_open_notices(
+            profile("guest-a"),
+            today=TODAY,
+            max_monthly_rent=100000,
+            include_hidden=True,
+        )
+        if x.pan_id == SEOUL
+    ]
     assert not r.shown and r.filtered_reason == "월세·보증금 상한 이하인 주택이 없음"
 
 
 def test_ineligible_and_closed_notices_are_hidden():
-    assert judge_open_notices(profile("guest-b"), today=TODAY) == []
-    [r] = judge_open_notices(profile("guest-b"), today=TODAY, include_hidden=True)
+    assert SEOUL not in {
+        x.pan_id for x in judge_open_notices(profile("guest-b"), today=TODAY)
+    }
+    [r] = [
+        x
+        for x in judge_open_notices(
+            profile("guest-b"), today=TODAY, include_hidden=True
+        )
+        if x.pan_id == SEOUL
+    ]
     assert r.action == "SILENT" and r.filtered_reason == "자격 기준에 맞지 않음"
-    assert judge_open_notices(profile("guest-a"), today=dt.date(2026, 12, 17)) == []
+    # 서울 공고는 12/16 마감, 경기북부 공고는 12/23 마감
+    late = judge_open_notices(profile("guest-a"), today=dt.date(2026, 12, 17))
+    assert SEOUL not in {x.pan_id for x in late}
 
 
 def test_missing_parent_info_is_hold():

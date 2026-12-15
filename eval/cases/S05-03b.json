@@ -1,0 +1,61 @@
+{
+  "case_id": "S05-03b",
+  "scenario": "S05",
+  "scenario_name": "개인화",
+  "owner": "심우섭",
+  "status": "ready",
+  "title": "경기북부 나이 경계: 1986.12.10. 출생 → 범위 밖, 학생도 아니라 SILENT",
+  "notice": {
+    "pan_id": "2015122300021154",
+    "pdf": "data/samples/gyeonggi-north-youth-maeip-2026-3/26년_3차_청년매입임대_모집공고문_경기북부.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s05-03b",
+    "birth_date": "1986-12-10",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2800000,
+    "total_assets": 20000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "경기도",
+    "wanted_regions": [
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021154-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "SILENT",
+    "eligible_rank": null
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "① 19세 이상 39세 이하인 사람 (1986.12.11. ~ 2007.12.10. 출생자)",
+      "why": "나이"
+    }
+  ],
+  "notes": "출생일 범위(1986.12.11. ~ 2007.12.10.) 하루 전이고 대학생·취업준비생도 아니라 나이 기준을 못 맞춘다.",
+  "pair_id": "S05-03"
+}
