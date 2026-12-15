@@ -1,0 +1,73 @@
+{
+  "case_id": "S05-03a",
+  "scenario": "S05",
+  "scenario_name": "개인화",
+  "owner": "심우섭",
+  "status": "ready",
+  "title": "경기북부 나이 경계: 1986.12.11. 출생 → 범위 안, 3순위 ACTION",
+  "notice": {
+    "pan_id": "2015122300021154",
+    "pdf": "data/samples/gyeonggi-north-youth-maeip-2026-3/26년_3차_청년매입임대_모집공고문_경기북부.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s05-03a",
+    "birth_date": "1986-12-11",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2800000,
+    "total_assets": 20000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "경기도",
+    "wanted_regions": [
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021154-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "ACTION",
+    "eligible_rank": 3
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "① 19세 이상 39세 이하인 사람 (1986.12.11. ~ 2007.12.10. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    },
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "행복주택(청년) 자산기준 충족 - 총자산 25,100만원 이하, 자동차 4,542만원 이하",
+      "why": "3순위 자산"
+    }
+  ],
+  "notes": "출생일 범위의 첫날(1986.12.11.)은 포함된다. S05-03b와 하루 차이.",
+  "pair_id": "S05-03"
+}

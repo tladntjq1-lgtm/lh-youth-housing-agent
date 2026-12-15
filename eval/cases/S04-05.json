@@ -1,0 +1,71 @@
+{
+  "case_id": "S04-05",
+  "scenario": "S04",
+  "scenario_name": "근거 부족",
+  "owner": "심우섭",
+  "status": "ready",
+  "title": "경기북부 공고, 월소득을 모름 → HOLD (소득)",
+  "notice": {
+    "pan_id": "2015122300021154",
+    "pdf": "data/samples/gyeonggi-north-youth-maeip-2026-3/26년_3차_청년매입임대_모집공고문_경기북부.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s04-05",
+    "birth_date": "1998-03-20",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": null,
+    "total_assets": 20000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "경기도",
+    "wanted_regions": [
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 0,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021154-v1.json",
+      "overrides": {}
+    }
+  ],
+  "expected": {
+    "action": "HOLD",
+    "eligible_rank": null,
+    "approval": "none",
+    "outbox_count": 0,
+    "missing_info_contains": [
+      "소득"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "① 19세 이상 39세 이하인 사람 (1986.12.11. ~ 2007.12.10. 출생자)",
+      "why": "나이"
+    },
+    {
+      "pan_id": "2015122300021154",
+      "page": 3,
+      "quote": "본인의 월평균소득이 전년도 도시근로자 1인 가구 월평균소득의 100% 이하 - (1인) 4,576,036원",
+      "why": "3순위 소득"
+    }
+  ],
+  "notes": "나이·혼인·무주택·자산은 통과하지만 소득을 모르면 순위를 정할 수 없어 HOLD다."
+}

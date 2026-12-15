@@ -137,6 +137,7 @@ def run_case(case: dict, search: Search) -> dict:
         "expected": case["expected"]["action"],
         "got": d["action"],
         "match": d["action"] == case["expected"]["action"],
+        "eligible_rank": d.get("eligible_rank"),
         "seconds": round(seconds, 2),
         "tokens": tokens,
     }

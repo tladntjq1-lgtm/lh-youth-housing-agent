@@ -49,9 +49,10 @@ def pdf_page(pdf: str, page: int) -> str:
 
 
 def test_enough_cases():
-    """#9 완료 기준: 사례 11개 이상, 시나리오 S01~S07이 모두 있다."""
+    """#21 완료 기준: 사례 20개 이상, 시나리오 S01~S07이 모두 있고, 공고가 둘 이상이다."""
     cases = [load(p) for p in CASES]
-    assert len(cases) >= 11
+    assert len(cases) >= 20
+    assert len({c["notice"]["pan_id"] for c in cases}) >= 2
     assert {c["scenario"] for c in cases} == {f"S0{i}" for i in range(1, 8)}
     for scen, need in {"S01": 2, "S04": 2, "S05": 2}.items():
         assert sum(c["scenario"] == scen for c in cases) >= need
