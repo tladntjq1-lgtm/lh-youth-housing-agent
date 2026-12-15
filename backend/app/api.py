@@ -1,17 +1,23 @@
-"""얇은 전체 흐름 API (#32 임시, 장충만 #12에서 다듬는다).
+"""화면용 API: 그래프 실행을 SSE로 보내고 승인으로 이어 간다 (#32, #12).
 
 backend 폴더에서: ..\\.venv\\Scripts\\python -m uvicorn app.api:app --reload --port 8000
 진행 이벤트 형식은 contracts.md 7절. 화면은 /api 아래만 부른다.
+
+게스트 분리 (#12): 화면은 브라우저마다 만든 게스트 ID를 X-Guest-Id 헤더로 보낸다.
+게스트가 있으면 프로필 user_id를 "{게스트}~{프로필}"로 바꿔 실행하므로 스레드
+("{user_id}:{pan_id}")와 발송함 기록이 게스트마다 따로 생긴다. 헤더가 없으면(CLI, 시험)
+예전처럼 프로필 user_id를 그대로 쓰고, 게스트 스레드("~"가 있는 것)에는 손댈 수 없다.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Iterator
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -52,6 +58,25 @@ def _list(kind: str) -> list[dict]:
         data = json.loads(p.read_text(encoding="utf-8"))
         items.append({"id": p.stem, "note": data.pop("_note", None), "data": data})
     return items
+
+
+GUEST_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
+GUEST_SEP = "~"
+
+
+def _guest(x_guest_id: str | None) -> str | None:
+    if x_guest_id is None or x_guest_id == "":
+        return None
+    if not GUEST_RE.fullmatch(x_guest_id):
+        raise HTTPException(400, "게스트 ID 형식이 맞지 않습니다")
+    return x_guest_id
+
+
+def _check_owner(thread_id: str, guest: str | None) -> None:
+    """다른 게스트의 스레드를 보거나 승인하거나 지우지 못하게 한다."""
+    owner = thread_id.split(GUEST_SEP, 1)[0] if GUEST_SEP in thread_id else None
+    if owner != guest:
+        raise HTTPException(403, "이 세션의 판정이 아닙니다")
 
 
 def _sse(obj: dict) -> str:
@@ -146,15 +171,23 @@ def open_notices(
 
 
 @app.post("/api/runs")
-def run(req: RunRequest) -> StreamingResponse:
+def run(
+    req: RunRequest, x_guest_id: str | None = Header(default=None)
+) -> StreamingResponse:
+    guest = _guest(x_guest_id)
     event = _load("events", req.event_id)
     profile = _load("profiles", req.profile_id)
+    if guest:
+        profile["user_id"] = f"{guest}{GUEST_SEP}{profile['user_id']}"
     thread_id = f"{profile['user_id']}:{event['pan_id']}"
     return _stream_response(_events(start(graph, event, profile), thread_id))
 
 
 @app.post("/api/threads/{thread_id}/approval")
-def approve(thread_id: str, req: ApprovalRequest) -> StreamingResponse:
+def approve(
+    thread_id: str, req: ApprovalRequest, x_guest_id: str | None = Header(default=None)
+) -> StreamingResponse:
+    _check_owner(thread_id, _guest(x_guest_id))
     snap = graph.get_state(config_for(thread_id))
     if "approval" not in (snap.next or ()):
         raise HTTPException(409, "승인을 기다리는 판정이 없습니다")
@@ -162,7 +195,8 @@ def approve(thread_id: str, req: ApprovalRequest) -> StreamingResponse:
 
 
 @app.get("/api/threads/{thread_id}")
-def thread(thread_id: str) -> dict:
+def thread(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dict:
+    _check_owner(thread_id, _guest(x_guest_id))
     snap = graph.get_state(config_for(thread_id))
     v = snap.values or {}
     return {
@@ -176,7 +210,8 @@ def thread(thread_id: str) -> dict:
 
 
 @app.delete("/api/threads/{thread_id}")
-def reset(thread_id: str) -> dict:
+def reset(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dict:
+    _check_owner(thread_id, _guest(x_guest_id))
     _saver.delete_thread(thread_id)
     return {"deleted": thread_id}
 

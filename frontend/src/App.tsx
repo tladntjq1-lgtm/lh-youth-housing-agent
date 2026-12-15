@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getExamples, resetThread, runEvent, sendApproval } from './api'
+import { getExamples, resetThread, runEvent, sendApproval, threadIdFor } from './api'
 import type {
   Decision,
   Example,
@@ -182,7 +182,7 @@ export default function App() {
 
   const event = events.find((e) => e.id === eventId)?.data
   const profile = profiles.find((p) => p.id === profileId)
-  const threadId = event && profile ? `${profile.data.user_id}:${event.pan_id}` : ''
+  const threadId = event && profile ? threadIdFor(profile.data.user_id, event.pan_id) : ''
 
   function onEvent(e: StreamEvent) {
     if (e.type === 'step') setSteps((s) => [...s, { node: e.node, message: e.message }])

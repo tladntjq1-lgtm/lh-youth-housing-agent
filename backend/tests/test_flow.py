@@ -215,3 +215,22 @@ def test_s03_correction_invalidates_pending_approval(agent):
     )
     assert s["decision"]["version"] == 2
     assert s["approval"] == "pending"
+
+
+def test_s06_pending_approval_survives_restart(tmp_path):
+    """서버가 다시 켜져도 승인 대기가 남아 있고 그대로 승인할 수 있다 (#18).
+    실제 서버처럼 SQLite 체크포인트를 쓰고, 첫 연결을 닫은 뒤 새 그래프로 이어 간다."""
+    db = tmp_path / "checkpoints.sqlite"
+    saver = g.sqlite_checkpointer(db)
+    before = g.build_graph(checkpointer=saver)
+    run(before, EVENT, profile("guest-a"))
+    tid = g.thread_id_for("guest-a", EVENT["pan_id"])
+    assert before.get_state(g.config_for(tid)).next == ("approval",)
+    saver.conn.close()  # 서버 종료
+
+    after = g.build_graph(checkpointer=g.sqlite_checkpointer(db))  # 서버 재시작
+    assert after.get_state(g.config_for(tid)).next == ("approval",)
+    list(g.resume(after, tid, "approved"))
+    s = state(after, profile("guest-a"))
+    assert s["approval"] == "approved"
+    assert len(s["outbox"]) == 1

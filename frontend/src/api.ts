@@ -1,5 +1,33 @@
 import type { Example, NoticeEvent, StreamEvent, UserProfile } from './types'
 
+// 브라우저마다 게스트 ID를 하나 만들어 둔다 (#12). 새로고침해도 승인 대기를 이어 갈 수 있게 저장한다.
+// 서버는 이 ID로 스레드를 나눠서, 같은 예제 프로필을 여러 브라우저에서 써도 결과가 섞이지 않는다.
+const GUEST_KEY = 'lh-guest-id'
+
+function makeGuestId(): string {
+  const raw = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`
+  return `g${raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 15)}`
+}
+
+export const guestId: string = (() => {
+  try {
+    const saved = localStorage.getItem(GUEST_KEY)
+    if (saved && /^[A-Za-z0-9_-]{6,40}$/.test(saved)) return saved
+    const id = makeGuestId()
+    localStorage.setItem(GUEST_KEY, id)
+    return id
+  } catch {
+    return makeGuestId()
+  }
+})()
+
+const GUEST_HEADER = { 'X-Guest-Id': guestId }
+
+// 서버와 같은 규칙: "{게스트}~{프로필 user_id}:{pan_id}"
+export function threadIdFor(profileUserId: string, panId: string): string {
+  return `${guestId}~${profileUserId}:${panId}`
+}
+
 export async function getExamples(): Promise<{
   events: Example<NoticeEvent>[]
   profiles: Example<UserProfile>[]
@@ -10,14 +38,17 @@ export async function getExamples(): Promise<{
 }
 
 export async function resetThread(threadId: string): Promise<void> {
-  await fetch(`/api/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' })
+  await fetch(`/api/threads/${encodeURIComponent(threadId)}`, {
+    method: 'DELETE',
+    headers: GUEST_HEADER,
+  })
 }
 
 // POST 응답의 SSE(data: ...) 줄을 하나씩 읽어 onEvent로 넘긴다
 async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void) {
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
     body: JSON.stringify(body),
   })
   if (!res.ok || !res.body) {
