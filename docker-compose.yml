@@ -1,0 +1,22 @@
+# 로컬 개발용 PostgreSQL + pgvector (#10)
+# 실행: docker compose up -d db
+# 5432·5433은 PC에 설치된 PostgreSQL이나 다른 프로젝트와 겹치기 쉬워서 5434를 쓴다.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: lh_agent
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lh_agent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

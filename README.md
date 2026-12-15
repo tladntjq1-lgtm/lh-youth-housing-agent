@@ -91,3 +91,19 @@ cd frontend; npm install; npm run dev                                        # �
 
 - 예제 프로필은 모두 가짜 데이터다 (`data/manual/profiles/`).
 - 체크포인트와 모의 발송함은 `var/`에 쌓인다 (Git 제외).
+
+### 공고 적재 (#10)
+
+LH API로 서울·경기 공고를 받아 공고문 PDF를 청크로 나누고, 임베딩해 PostgreSQL(pgvector)에 저장한다. 판정은 아직 위의 수기 데이터를 쓴다. 검색을 이 DB로 바꾸는 일은 #11에서 한다.
+
+```powershell
+docker compose up -d db                                   # pgvector DB, 포트 5434
+cd backend
+..\.venv\Scripts\python -m app.ingest --pan-id 2015122300021160 --pan-id 2015122300021154 --pan-id 2015122300021172 --pan-id 2015122300021191
+..\.venv\Scripts\python -m app.ingest --search "소득 자산 기준" --pan-id 2015122300021160
+```
+
+- `--pan-id`를 빼면 서울·경기의 열린 공고를 모두 적재한다. `--fake-embed`를 주면 OpenAI를 부르지 않는다.
+- 정정 공고는 LH에서 다른 공고 번호로 올라온다(예: 부천 `…172`의 정정이 `…191`). 공고명으로 원 공고를 찾아 같은 `pan_id`의 다음 버전으로 저장한다.
+- 같은 내용(첨부 PDF 해시가 같음)이 다시 오면 저장하지 않는다.
+- 받은 첨부는 `var/files/`, 그래프에 넣을 수 있는 이벤트 JSON은 `var/events/`에 남는다.
