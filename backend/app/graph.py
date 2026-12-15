@@ -172,7 +172,9 @@ def judge_node(state: AgentState) -> dict:
 def explain(state: AgentState) -> dict:
     """판정 결과를 사람이 읽기 쉬운 두 문장으로. 판정은 바꾸지 않는다."""
     decision = Decision(**state["decision"])
-    llm = get_llm("fast")
+    # 두 문장 바꿔 말하기라 깊이 생각할 필요가 없다 (#22 토큰 절약). 빈 값이면 모델 기본값.
+    effort = os.getenv("EXPLAIN_REASONING_EFFORT", "low").strip()
+    llm = get_llm("fast", **({"reasoning_effort": effort} if effort else {}))
     if llm is not None:
         lines = "\n".join(
             f"- {c.criterion}: {c.result} / 내 값 {c.user_value} / 기준 {c.rule}"
