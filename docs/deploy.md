@@ -88,6 +88,18 @@ cd C:\dev\lh-youth-housing-agent
 - 스크립트 실행이 막히면(실행 정책): 이번 한 번만 `powershell -ExecutionPolicy Bypass -File .\deploy\lightsail\deploy.ps1 -NewSecrets`
 - 무엇을 할지 먼저 보려면: `.\deploy\lightsail\deploy.ps1 -DryRun` (AWS를 부르지 않는다)
 
+### 내 PC 업로드가 느릴 때: GitHub에서 이미지 올리기
+
+12/15 실측으로 내 PC 업로드가 약 1Mbps라 이미지(약 940MB, 압축 후 약 250MB)를 올리다 시간 초과로 끊겼다. 그래서 이미지는 GitHub 서버에서 올리고, 배포만 내 PC에서 한다. OpenAI 키와 Neon 주소는 GitHub에 넣지 않는다.
+
+1. (한 번만) 저장소 Secrets에 `lh-deployer` 키 2개를 넣는다. 레포 폴더 PowerShell에서, 키가 화면이나 기록에 남지 않게:
+   ```powershell
+   gh secret set AWS_ACCESS_KEY_ID --body (aws configure get aws_access_key_id)
+   gh secret set AWS_SECRET_ACCESS_KEY --body (aws configure get aws_secret_access_key)
+   ```
+2. 이미지 올리기: `gh workflow run push-image.yml` (또는 GitHub → Actions → "Lightsail 이미지 올리기" → Run workflow). 5분 안팎.
+3. 배포: `.\deploy\lightsail\deploy.ps1 -Image latest -NewSecrets` (첫 배포) / `.\deploy\lightsail\deploy.ps1 -Image latest` (그다음부터).
+
 ## 5. 확인
 
 1. 스크립트 끝에 나온 주소(`https://lh-agent.….ap-southeast-2.cs.amazonlightsail.com/`)를 연다. 상태가 `RUNNING`이 될 때까지 2~5분 걸린다.
