@@ -3,7 +3,7 @@
 공개 주소 하나에서 화면과 API를 함께 연다. 비용은 AWS 무료 플랜 크레딧으로 낸다. 결정 이유는 [decisions.md](decisions.md) 12/15 항목에 있다.
 
 ```
-브라우저 ──HTTPS──▶ Lightsail 컨테이너 서비스 lh-agent (시드니, Micro 1GB)
+브라우저 ──HTTPS──▶ Lightsail 컨테이너 서비스 lh-agent (시드니, Nano 512MB)
                      └─ 컨테이너 app (포트 7860)
                           ├─ /        React 화면 (빌드 결과)
                           └─ /api/*   FastAPI + SSE ──▶ OpenAI (luna, 임베딩)
@@ -35,7 +35,8 @@
 
 ## 비용과 주의
 
-- Micro는 월 10달러다. 6개월 켜 두어도 약 60달러라 크레딧 안이다. 크레딧이나 기간이 끝나면 요금이 나오는 게 아니라 서비스가 멈춘다.
+- Nano(0.25 vCPU, 512MB)는 월 7달러, 하루 약 0.23달러다. 6개월 켜 두어도 약 42달러라 크레딧 안이고, 남는 크레딧으로 다른 서비스도 올릴 수 있다. 크레딧이나 기간이 끝나면 요금이 나오는 게 아니라 서비스가 멈춘다.
+- Nano로 정한 근거(12/15 로컬 측정): 이미지를 `--memory 512m`으로 묶고 판정 3번과 승인 1번을 돌렸을 때 대기 80MiB, 최고 173MiB였고 메모리 부족 종료는 없었다. 배포 뒤 판정이 느리거나 컨테이너가 재시작되면 `--power micro`(1GB, 월 10달러)로 올린다: `aws lightsail update-container-service --service-name lh-agent --power micro --region ap-southeast-2`.
 - **컨테이너 서비스는 꺼 두어도 지울 때까지 돈이 나간다.** 안 쓸 때는 지운다(맨 아래 명령).
 - AWS 화면의 **"플랜 업그레이드"**와 **"advanced features"**는 누르지 않는다. 유료로 바뀌거나 무료 플랜으로 되돌릴 수 없다.
 - 유료 OpenAI 키(`OPENAI_API_KEY_PREMIUM`)는 서버에 넣지 않는다. 스크립트도 넣지 않는다.
@@ -63,7 +64,7 @@
 ## 3. 컨테이너 서비스 만들기: 심우섭 (이때부터 과금)
 
 ```powershell
-aws lightsail create-container-services --service-name lh-agent --power micro --scale 1 --region ap-southeast-2
+aws lightsail create-container-service --service-name lh-agent --power nano --scale 1 --region ap-southeast-2
 ```
 
 몇 분 뒤 상태가 `READY`가 되면 다음으로 간다.
