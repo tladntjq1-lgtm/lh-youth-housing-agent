@@ -1,0 +1,87 @@
+// docs/contracts.md 와 backend/app/contracts.py 를 따른다
+
+export type Action = 'ACTION' | 'SILENT' | 'HOLD'
+export type Result = 'pass' | 'fail' | 'unknown'
+
+export interface Citation {
+  pan_id: string
+  version: number
+  page: number
+  quote: string
+  chunk_id?: string | null
+}
+
+export interface Criterion {
+  criterion: string
+  result: Result
+  user_value: string
+  rule: string
+  citation?: Citation | null
+}
+
+export interface Decision {
+  decision_id: string
+  event_id: string
+  pan_id: string
+  version: number
+  user_id: string
+  action: Action
+  reason: string
+  eligible_rank?: number | null
+  eligibility: Criterion[]
+  documents: { name: string; citation?: Citation | null }[]
+  schedule: { name: string; start?: string | null; end?: string | null; citation?: Citation | null }[]
+  missing_info: string[]
+  proposed_action?: { type: string; status: string } | null
+  decided_at: string
+  model?: string | null
+  trace_id?: string | null
+}
+
+export interface OutboxItem {
+  id: string
+  event_id: string
+  decision_id: string
+  user_id: string
+  type: string
+  created_at: string
+  payload_path: string
+}
+
+export type StreamEvent =
+  | { type: 'step'; node: string; message: string }
+  | { type: 'decision'; decision: Decision }
+  | { type: 'approval_required'; thread_id: string; proposed_action: { type: string } }
+  | { type: 'done'; action: Action | null; approval: string; outbox: OutboxItem[] }
+  | { type: 'error'; message: string }
+
+export interface Example<T> {
+  id: string
+  note: string | null
+  data: T
+}
+
+export interface NoticeEvent {
+  event_id: string
+  pan_id: string
+  title: string
+  region: string
+  supply_type: string
+  apply_start?: string | null
+  apply_end?: string | null
+  version: number
+  detail_url?: string | null
+}
+
+export interface UserProfile {
+  user_id: string
+  birth_date?: string | null
+  is_married?: boolean | null
+  is_homeless?: boolean | null
+  household_size: number
+  monthly_income?: number | null
+  total_assets?: number | null
+  car_value?: number | null
+  parents: { included: boolean; monthly_income?: number | null; household_size?: number | null }
+  wanted_regions: string[]
+}

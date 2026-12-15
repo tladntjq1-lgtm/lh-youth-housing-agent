@@ -1,0 +1,164 @@
+"""얇은 전체 흐름 API (#32 임시, 장충만 #12에서 다듬는다).
+
+backend 폴더에서: ..\\.venv\\Scripts\\python -m uvicorn app.api:app --reload --port 8000
+진행 이벤트 형식은 contracts.md 7절. 화면은 /api 아래만 부른다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterator
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+from .config import MANUAL_DIR, OUTBOX_DIR
+from .graph import build_graph, config_for, resume, sqlite_checkpointer, start
+
+log = logging.getLogger(__name__)
+
+STEP_MESSAGES = {
+    "ingress": "새 공고인지, 정정인지, 이미 본 공고인지 확인하는 중",
+    "duplicate": "이미 처리한 공고라 조용히 넘김",
+    "retrieve": "공고문에서 자격 기준, 소득표, 일정, 서류를 찾는 중",
+    "judge": "내 조건과 기준을 항목별로 비교하는 중",
+    "retry": "근거가 부족해 다시 찾는 중",
+    "explain": "판정 결과를 설명하는 중",
+    "approval": "승인 결과를 반영하는 중",
+    "outbox": "모의 발송함에 캘린더 일정을 넣는 중",
+    "record": "판정 기록을 남기는 중",
+}
+
+app = FastAPI(title="LH 청년 임대 공고 알림 비서")
+_saver = sqlite_checkpointer()
+graph = build_graph(checkpointer=_saver)
+
+
+def _load(kind: str, name: str) -> dict:
+    path = (MANUAL_DIR / kind / f"{name}.json").resolve()
+    if path.parent != (MANUAL_DIR / kind).resolve() or not path.exists():
+        raise HTTPException(404, f"{kind}/{name} 없음")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("_note", None)
+    return data
+
+
+def _list(kind: str) -> list[dict]:
+    items = []
+    for p in sorted((MANUAL_DIR / kind).glob("*.json")):
+        data = json.loads(p.read_text(encoding="utf-8"))
+        items.append({"id": p.stem, "note": data.pop("_note", None), "data": data})
+    return items
+
+
+def _sse(obj: dict) -> str:
+    return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
+
+
+def _events(stream, thread_id: str) -> Iterator[str]:
+    """그래프 업데이트를 contracts.md 7절 이벤트로 바꾼다."""
+    try:
+        for node, update in stream:
+            if node == "__interrupt__":
+                payload = update[0].value
+                yield _sse(
+                    {
+                        "type": "approval_required",
+                        "thread_id": payload["thread_id"],
+                        "proposed_action": payload["proposed_action"],
+                    }
+                )
+                continue
+            yield _sse(
+                {"type": "step", "node": node, "message": STEP_MESSAGES.get(node, node)}
+            )
+            if node in ("explain", "duplicate") and update.get("decision"):
+                yield _sse({"type": "decision", "decision": update["decision"]})
+        snap = graph.get_state(config_for(thread_id))
+        if not snap.next:  # 끝까지 갔을 때만 done
+            v = snap.values
+            yield _sse(
+                {
+                    "type": "done",
+                    "action": (v.get("decision") or {}).get("action"),
+                    "approval": v.get("approval"),
+                    "outbox": v.get("outbox", []),
+                }
+            )
+    except Exception as exc:
+        log.exception("그래프 실행 실패")
+        yield _sse({"type": "error", "message": str(exc)})
+
+
+def _stream_response(gen: Iterator[str]) -> StreamingResponse:
+    return StreamingResponse(
+        gen,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+class RunRequest(BaseModel):
+    event_id: str = "evt-2015122300021160-v1"
+    profile_id: str = "guest-a"
+
+
+class ApprovalRequest(BaseModel):
+    approval: Literal["approved", "rejected"]
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/examples")
+def examples() -> dict:
+    return {"events": _list("events"), "profiles": _list("profiles")}
+
+
+@app.post("/api/runs")
+def run(req: RunRequest) -> StreamingResponse:
+    event = _load("events", req.event_id)
+    profile = _load("profiles", req.profile_id)
+    thread_id = f"{profile['user_id']}:{event['pan_id']}"
+    return _stream_response(_events(start(graph, event, profile), thread_id))
+
+
+@app.post("/api/threads/{thread_id}/approval")
+def approve(thread_id: str, req: ApprovalRequest) -> StreamingResponse:
+    snap = graph.get_state(config_for(thread_id))
+    if "approval" not in (snap.next or ()):
+        raise HTTPException(409, "승인을 기다리는 판정이 없습니다")
+    return _stream_response(_events(resume(graph, thread_id, req.approval), thread_id))
+
+
+@app.get("/api/threads/{thread_id}")
+def thread(thread_id: str) -> dict:
+    snap = graph.get_state(config_for(thread_id))
+    v = snap.values or {}
+    return {
+        "thread_id": thread_id,
+        "waiting_approval": "approval" in (snap.next or ()),
+        "decision": v.get("decision"),
+        "approval": v.get("approval"),
+        "outbox": v.get("outbox", []),
+        "history": v.get("history", []),
+    }
+
+
+@app.delete("/api/threads/{thread_id}")
+def reset(thread_id: str) -> dict:
+    _saver.delete_thread(thread_id)
+    return {"deleted": thread_id}
+
+
+@app.get("/api/outbox/{out_id}")
+def outbox_file(out_id: str) -> FileResponse:
+    path = (OUTBOX_DIR / f"{out_id}.ics").resolve()
+    if path.parent != OUTBOX_DIR.resolve() or not path.exists():
+        raise HTTPException(404, "발송함 항목 없음")
+    return FileResponse(path, media_type="text/calendar", filename=f"{out_id}.ics")

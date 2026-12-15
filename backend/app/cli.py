@@ -32,7 +32,9 @@ def show(stream) -> str | None:
         if node == "__interrupt__":
             payload = update[0].value
             waiting = payload["thread_id"]
-            print(f"\n[승인 대기] {payload['proposed_action']['type']} 초안. thread={waiting}")
+            print(
+                f"\n[승인 대기] {payload['proposed_action']['type']} 초안. thread={waiting}"
+            )
             continue
         print(f"- {node}")
         if node == "explain" and update.get("decision"):
@@ -51,7 +53,9 @@ def print_decision(d: dict) -> None:
     print(f"  설명: {d['reason']}")
     for c in d.get("eligibility", []):
         page = f"p{c['citation']['page']}" if c.get("citation") else "근거 없음"
-        print(f"   [{c['result']:7}] {c['criterion']}: {c['user_value']} / {c['rule']} ({page})")
+        print(
+            f"   [{c['result']:7}] {c['criterion']}: {c['user_value']} / {c['rule']} ({page})"
+        )
     for m in d.get("missing_info", []):
         print(f"   부족: {m}")
     if d.get("documents"):
@@ -91,7 +95,9 @@ def main(argv: list[str] | None = None) -> None:
 
     event, profile = load("events", args.event), load("profiles", args.profile)
     print(f"공고: {event['title']} (v{event['version']})")
-    print(f"사용자: {profile['user_id']}  thread={thread_id_for(profile['user_id'], event['pan_id'])}\n")
+    print(
+        f"사용자: {profile['user_id']}  thread={thread_id_for(profile['user_id'], event['pan_id'])}\n"
+    )
     waiting = show(start(graph, event, profile))
     if waiting and args.approve:
         print(f"\n[{args.approve}] 재개")
