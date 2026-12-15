@@ -59,6 +59,7 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 | [docs/contracts.md](docs/contracts.md) | 공통 약속: 데이터 구조와 판정 출력 형식 |
 | [docs/improvement-plan.md](docs/improvement-plan.md) | 개선 계획: 평가 데이터셋과 비교 실험 |
 | [docs/decisions.md](docs/decisions.md) | 결정 기록 |
+| [docs/demo.md](docs/demo.md) | 17:30 시연 대본과 막혔을 때 대안 |
 | [팀 노션](https://app.notion.com/p/teamsparta/4362dc3ef51480168be2e657c2e058f7) | 작업 일지와 팀 페이지 (팀원만 열람) |
 | [docs/daily/](docs/daily/) | 하루 작업 일지 |
 
