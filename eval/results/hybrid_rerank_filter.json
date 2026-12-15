@@ -1,0 +1,840 @@
+{
+  "name": "hybrid_rerank_filter",
+  "ran_at": "2026-12-15T15:31:33+09:00",
+  "langsmith_project": "lh-eval-hybrid_rerank_filter",
+  "cases": 17,
+  "retrieval_items": 49,
+  "hit_at_3": 0.98,
+  "action_match": 1.0,
+  "latency_median_s": 15.58,
+  "tokens_mean": 20296.3,
+  "search_ms_median": 1848,
+  "search_tokens_mean": 2459.7,
+  "hits": "48/49",
+  "case_rows": [
+    {
+      "case_id": "S01-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 13.67,
+      "tokens": 16607
+    },
+    {
+      "case_id": "S01-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 13.44,
+      "tokens": 16662
+    },
+    {
+      "case_id": "S01-03",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 16.27,
+      "tokens": 16607
+    },
+    {
+      "case_id": "S01-04",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 17.53,
+      "tokens": 17033
+    },
+    {
+      "case_id": "S02-01",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 14.24,
+      "tokens": 16688
+    },
+    {
+      "case_id": "S02-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 15.55,
+      "tokens": 16803
+    },
+    {
+      "case_id": "S03-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 30.15,
+      "tokens": 33343
+    },
+    {
+      "case_id": "S04-01",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 15.58,
+      "tokens": 16748
+    },
+    {
+      "case_id": "S04-02",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 15.93,
+      "tokens": 16849
+    },
+    {
+      "case_id": "S04-03",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 42.66,
+      "tokens": 60543
+    },
+    {
+      "case_id": "S04-04",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "seconds": 14.39,
+      "tokens": 16837
+    },
+    {
+      "case_id": "S05-01a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 16.08,
+      "tokens": 16768
+    },
+    {
+      "case_id": "S05-01b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 14.73,
+      "tokens": 16776
+    },
+    {
+      "case_id": "S05-02a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 14.86,
+      "tokens": 16704
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "seconds": 20.02,
+      "tokens": 16734
+    },
+    {
+      "case_id": "S06-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 14.82,
+      "tokens": 16669
+    },
+    {
+      "case_id": "S07-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "seconds": 15.95,
+      "tokens": 16666
+    }
+  ],
+  "hit_rows": [
+    {
+      "id": "R001",
+      "pan_id": "2015122300021160",
+      "query": "나이 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 2444,
+      "tokens": 1194
+    },
+    {
+      "id": "R002",
+      "pan_id": "2015122300021160",
+      "query": "무주택·미혼 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 2618,
+      "tokens": 1184
+    },
+    {
+      "id": "R003",
+      "pan_id": "2015122300021160",
+      "query": "3순위 소득 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        17
+      ],
+      "ms": 3506,
+      "tokens": 2681
+    },
+    {
+      "id": "R004",
+      "pan_id": "2015122300021160",
+      "query": "3순위 자산 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        18
+      ],
+      "ms": 2370,
+      "tokens": 2704
+    },
+    {
+      "id": "R005",
+      "pan_id": "2015122300021160",
+      "query": "청약 신청 기간 기준",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        1,
+        5
+      ],
+      "ms": 3410,
+      "tokens": 1725
+    },
+    {
+      "id": "R006",
+      "pan_id": "2015122300021160",
+      "query": "공통 서류 기준",
+      "page": 6,
+      "hit": true,
+      "top_pages": [
+        6,
+        6,
+        8
+      ],
+      "ms": 2557,
+      "tokens": 3215
+    },
+    {
+      "id": "R007",
+      "pan_id": "2015122300021160",
+      "query": "청약통장 확인서 기준",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        6,
+        7
+      ],
+      "ms": 1819,
+      "tokens": 2681
+    },
+    {
+      "id": "R008",
+      "pan_id": "2015122300021160",
+      "query": "2순위 가구원수별 소득 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 2094,
+      "tokens": 2633
+    },
+    {
+      "id": "R009",
+      "pan_id": "2015122300021160",
+      "query": "2순위 자산 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 3759,
+      "tokens": 2711
+    },
+    {
+      "id": "R010",
+      "pan_id": "2015122300021160",
+      "query": "부모 등본 기준",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        7,
+        6
+      ],
+      "ms": 2736,
+      "tokens": 4002
+    },
+    {
+      "id": "R011",
+      "pan_id": "2015122300021160",
+      "query": "1순위 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 1673,
+      "tokens": 1178
+    },
+    {
+      "id": "R012",
+      "pan_id": "2015122300021160",
+      "query": "1순위 서류 기준",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        6,
+        8
+      ],
+      "ms": 2289,
+      "tokens": 2483
+    },
+    {
+      "id": "R013",
+      "pan_id": "2015122300021160",
+      "query": "나이 대신 대학생 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        3
+      ],
+      "ms": 1762,
+      "tokens": 1127
+    },
+    {
+      "id": "R014",
+      "pan_id": "2015122300021160",
+      "query": "대학생 서류 기준",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        6
+      ],
+      "ms": 2043,
+      "tokens": 2766
+    },
+    {
+      "id": "R015",
+      "pan_id": "2015122300021160",
+      "query": "부모 주택 소유는 무관 기준",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 2415,
+      "tokens": 1306
+    },
+    {
+      "id": "R016",
+      "pan_id": "2015122300021160",
+      "query": "나이 몇 살까지 신청할 수 있어?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 1671,
+      "tokens": 1136
+    },
+    {
+      "id": "R017",
+      "pan_id": "2015122300021160",
+      "query": "결혼했으면 신청 못 해?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 1383,
+      "tokens": 1125
+    },
+    {
+      "id": "R018",
+      "pan_id": "2015122300021160",
+      "query": "1순위는 어떤 사람이야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 2257,
+      "tokens": 1141
+    },
+    {
+      "id": "R019",
+      "pan_id": "2015122300021160",
+      "query": "2순위 부모 합산 소득 기준이 얼마야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 2842,
+      "tokens": 2488
+    },
+    {
+      "id": "R020",
+      "pan_id": "2015122300021160",
+      "query": "3순위 본인 소득 기준이 얼마야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 1358,
+      "tokens": 2634
+    },
+    {
+      "id": "R021",
+      "pan_id": "2015122300021160",
+      "query": "청약 신청 언제야?",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        1,
+        5
+      ],
+      "ms": 2108,
+      "tokens": 1750
+    },
+    {
+      "id": "R022",
+      "pan_id": "2015122300021160",
+      "query": "서류제출 대상자 발표 언제야?",
+      "page": 6,
+      "hit": false,
+      "top_pages": [
+        5,
+        1,
+        5
+      ],
+      "ms": 1392,
+      "tokens": 1748
+    },
+    {
+      "id": "R023",
+      "pan_id": "2015122300021160",
+      "query": "서류제출 기간 언제야?",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        1,
+        1
+      ],
+      "ms": 3340,
+      "tokens": 1862
+    },
+    {
+      "id": "R024",
+      "pan_id": "2015122300021160",
+      "query": "주민등록표등본(상세) 누가 내야 해?",
+      "page": 6,
+      "hit": true,
+      "top_pages": [
+        6,
+        8,
+        6
+      ],
+      "ms": 1611,
+      "tokens": 3548
+    },
+    {
+      "id": "R025",
+      "pan_id": "2015122300021160",
+      "query": "가족관계증명서(상세) 누가 내야 해?",
+      "page": 6,
+      "hit": true,
+      "top_pages": [
+        6,
+        8,
+        7
+      ],
+      "ms": 1290,
+      "tokens": 3696
+    },
+    {
+      "id": "R026",
+      "pan_id": "2015122300021160",
+      "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+      "page": 6,
+      "hit": true,
+      "top_pages": [
+        6,
+        8,
+        8
+      ],
+      "ms": 1704,
+      "tokens": 3299
+    },
+    {
+      "id": "R027",
+      "pan_id": "2015122300021160",
+      "query": "대학생 자격 확인서류 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        7
+      ],
+      "ms": 1991,
+      "tokens": 2763
+    },
+    {
+      "id": "R028",
+      "pan_id": "2015122300021160",
+      "query": "취업준비생 자격 확인서류 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        7
+      ],
+      "ms": 2039,
+      "tokens": 2768
+    },
+    {
+      "id": "R029",
+      "pan_id": "2015122300021160",
+      "query": "1순위 수급자 가구 증명서 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        6
+      ],
+      "ms": 1285,
+      "tokens": 3149
+    },
+    {
+      "id": "R030",
+      "pan_id": "2015122300021160",
+      "query": "부모 주민등록표등본(상세) 누가 내야 해?",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        6,
+        6
+      ],
+      "ms": 1514,
+      "tokens": 3518
+    },
+    {
+      "id": "R031",
+      "pan_id": "2015122300021160",
+      "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        6,
+        7
+      ],
+      "ms": 1558,
+      "tokens": 2681
+    },
+    {
+      "id": "R032",
+      "pan_id": "2015122300021154",
+      "query": "나이 몇 살까지 신청할 수 있어?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 1830,
+      "tokens": 1104
+    },
+    {
+      "id": "R033",
+      "pan_id": "2015122300021154",
+      "query": "결혼했으면 신청 못 해?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 1535,
+      "tokens": 1105
+    },
+    {
+      "id": "R034",
+      "pan_id": "2015122300021154",
+      "query": "1순위는 어떤 사람이야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        3
+      ],
+      "ms": 1582,
+      "tokens": 1118
+    },
+    {
+      "id": "R035",
+      "pan_id": "2015122300021154",
+      "query": "2순위 부모 합산 소득 기준이 얼마야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 2108,
+      "tokens": 2969
+    },
+    {
+      "id": "R036",
+      "pan_id": "2015122300021154",
+      "query": "2순위 총자산이랑 자동차 기준은?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        4,
+        19
+      ],
+      "ms": 1470,
+      "tokens": 2997
+    },
+    {
+      "id": "R037",
+      "pan_id": "2015122300021154",
+      "query": "3순위 본인 소득 기준이 얼마야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        3,
+        4
+      ],
+      "ms": 2697,
+      "tokens": 3326
+    },
+    {
+      "id": "R038",
+      "pan_id": "2015122300021154",
+      "query": "3순위 자산 기준은 얼마까지야?",
+      "page": 3,
+      "hit": true,
+      "top_pages": [
+        3,
+        25,
+        3
+      ],
+      "ms": 1373,
+      "tokens": 3126
+    },
+    {
+      "id": "R039",
+      "pan_id": "2015122300021154",
+      "query": "청약 신청 언제야?",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        2,
+        5
+      ],
+      "ms": 1132,
+      "tokens": 1178
+    },
+    {
+      "id": "R040",
+      "pan_id": "2015122300021154",
+      "query": "서류제출 대상자 발표 언제야?",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        2,
+        5
+      ],
+      "ms": 2204,
+      "tokens": 1254
+    },
+    {
+      "id": "R041",
+      "pan_id": "2015122300021154",
+      "query": "서류제출 기간 언제야?",
+      "page": 5,
+      "hit": true,
+      "top_pages": [
+        5,
+        2,
+        2
+      ],
+      "ms": 1860,
+      "tokens": 1194
+    },
+    {
+      "id": "R042",
+      "pan_id": "2015122300021154",
+      "query": "주민등록표등본 (상세) 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        6
+      ],
+      "ms": 2004,
+      "tokens": 3821
+    },
+    {
+      "id": "R043",
+      "pan_id": "2015122300021154",
+      "query": "가족관계증명서 (상세) 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        6,
+        8
+      ],
+      "ms": 1652,
+      "tokens": 3742
+    },
+    {
+      "id": "R044",
+      "pan_id": "2015122300021154",
+      "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        6,
+        8
+      ],
+      "ms": 1727,
+      "tokens": 3238
+    },
+    {
+      "id": "R045",
+      "pan_id": "2015122300021154",
+      "query": "대학생 재학증명서 누가 내야 해?",
+      "page": 9,
+      "hit": true,
+      "top_pages": [
+        9,
+        8,
+        6
+      ],
+      "ms": 1572,
+      "tokens": 3652
+    },
+    {
+      "id": "R046",
+      "pan_id": "2015122300021154",
+      "query": "취업준비생 자격 확인 서류 누가 내야 해?",
+      "page": 9,
+      "hit": true,
+      "top_pages": [
+        9,
+        8,
+        7
+      ],
+      "ms": 2413,
+      "tokens": 3281
+    },
+    {
+      "id": "R047",
+      "pan_id": "2015122300021154",
+      "query": "수급자 증명서 누가 내야 해?",
+      "page": 7,
+      "hit": true,
+      "top_pages": [
+        7,
+        8,
+        7
+      ],
+      "ms": 1848,
+      "tokens": 3747
+    },
+    {
+      "id": "R048",
+      "pan_id": "2015122300021154",
+      "query": "부모 주민등록표등본 (상세) 누가 내야 해?",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        7,
+        6
+      ],
+      "ms": 1580,
+      "tokens": 3728
+    },
+    {
+      "id": "R049",
+      "pan_id": "2015122300021154",
+      "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+      "page": 8,
+      "hit": true,
+      "top_pages": [
+        8,
+        7,
+        9
+      ],
+      "ms": 1731,
+      "tokens": 3047
+    }
+  ]
+}
