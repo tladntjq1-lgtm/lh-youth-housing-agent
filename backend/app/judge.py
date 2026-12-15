@@ -45,8 +45,15 @@ def _cmp(value: int | None, limit: int | None) -> str:
     return "pass" if value <= limit else "fail"
 
 
-def judge(event: NoticeEvent, profile: UserProfile, retrieved: list[dict]) -> Judgement:
-    notice = load_notice(event.pan_id)
+def judge(
+    event: NoticeEvent,
+    profile: UserProfile,
+    retrieved: list[dict],
+    notice: dict | None = None,
+) -> Judgement:
+    """notice를 주면 그 규칙(서브에이전트가 공고문에서 뽑은 rules.json)으로 판정한다.
+    없으면 사람이 정리한 data/manual 규칙을 쓴다."""
+    notice = notice or load_notice(event.pan_id)
     rules = notice["rules"]
     missing: list[str] = []
 

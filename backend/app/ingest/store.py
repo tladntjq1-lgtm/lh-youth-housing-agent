@@ -161,6 +161,18 @@ def has_notice(conn, pan_id: str) -> bool:
     return row.fetchone() is not None
 
 
+def all_chunks(conn, pan_id: str, version: int | None = None) -> list[dict]:
+    """한 공고 한 버전의 청크 전부 (version 이하 최신). 인용 검증에 쓴다."""
+    cap = "AND n.version <= %s" if version else ""
+    rows = conn.execute(
+        f"SELECT {', '.join(COLUMNS)} FROM notice_chunks WHERE pan_id = %s AND version = "
+        f"(SELECT max(n.version) FROM notices n WHERE n.pan_id = %s {cap}) "
+        "ORDER BY page, chunk_id",
+        [pan_id, pan_id, *([version] if version else [])],
+    ).fetchall()
+    return [dict(zip(COLUMNS, r, strict=True)) for r in rows]
+
+
 def search(
     conn,
     query_vec,

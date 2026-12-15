@@ -83,7 +83,31 @@ def main(argv: list[str] | None = None) -> None:
     q = sub.add_parser("ask", help="공고문 질문에 원문 인용으로 답한다 (#11)")
     q.add_argument("question")
     q.add_argument("--pan-id", default="2015122300021160")
+    g = sub.add_parser("agent", help="Deep Agents로 공고 조사 → 자격 판정 (#14)")
+    g.add_argument("--profile", default="guest-a")
+    g.add_argument("--pan-id", default="2015122300021160")
+    g.add_argument("--version", type=int, default=1)
     args = ap.parse_args(argv)
+
+    if args.cmd == "agent":
+        from .agents import subagents
+        from .agents.tools import decision_path, rules_path
+
+        profile = load("profiles", args.profile)
+        r = subagents.run(args.pan_id, args.version, profile)
+        if r["todos"]:
+            print(
+                "계획:",
+                ", ".join(f"{t['content']} ({t['status']})" for t in r["todos"]),
+            )
+        print(f"공고 조사 파일: var/agent_files{rules_path(args.pan_id, args.version)}")
+        print(
+            f"판정 파일: var/agent_files{decision_path(profile['user_id'], args.pan_id, args.version)}"
+        )
+        if r["decision"]:
+            print_decision(r["decision"])
+        print(f"조정자: {r['summary']}")
+        return
 
     if args.cmd == "ask":
         from .answer import answer_question
