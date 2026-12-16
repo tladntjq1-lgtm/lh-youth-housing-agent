@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 PROMPT = """너는 LH 청년 임대 공고문 안내 비서다. 아래 [근거]만 보고 질문에 한국어로 답해라.
 - 문장마다 근거 번호를 [1]처럼 붙여라. 근거에 없는 내용은 지어내지 말고 "공고문에서 찾지 못했다"고 말해라.
 - 숫자(금액, 날짜, 나이)는 근거에 적힌 그대로 옮겨라.
-- 세 문장 이내로 답해라.
+- 세 문장 이내로 답해라. 마크다운 기호(**, # 등)는 쓰지 마라.
 
 [질문]
 {question}
@@ -87,7 +87,8 @@ def answer_question(
         )
 
     msg = llm.invoke(PROMPT.format(question=question, context=_context(chunks)))
-    text = str(msg.content).strip()
+    # 화면은 글자 그대로 보여 주므로 굵게 표시(**)가 섞여 오면 뺀다
+    text = str(msg.content).replace("**", "").strip()
     used = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text)})
     citations = [_cite(chunks[n - 1]) for n in used if 1 <= n <= len(chunks)]
     return Answer(

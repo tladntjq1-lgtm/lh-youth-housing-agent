@@ -19,7 +19,7 @@ class FakeLLM:
 
 def test_answer_maps_markers_to_page_citations(monkeypatch):
     fake = FakeLLM(
-        "3순위 소득 기준은 4,576,036원 이하예요 [1]. 없는 번호는 버려요 [9]."
+        "3순위 소득 기준은 **4,576,036원** 이하예요 [1]. 없는 번호는 버려요 [9]."
     )
     monkeypatch.setattr(ans, "get_llm", lambda *a, **k: fake)
     monkeypatch.setattr(ans, "resolve", lambda tier: ("fake-model", "x"))
@@ -30,6 +30,7 @@ def test_answer_maps_markers_to_page_citations(monkeypatch):
     assert c.pan_id == PAN and c.version == 1 and c.page >= 1
     assert c.chunk_id == a.retrieved[0]
     assert a.model == "fake-model"
+    assert "**" not in a.text  # 마크다운 굵게 표시는 뺀다
 
 
 def test_answer_without_model_shows_top_chunk(monkeypatch):
