@@ -69,7 +69,7 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\pip install -r backend\requirements.txt
+.venv\Scripts\pip install -r backend\requirements.txt pytest   # pytest는 시험용
 copy .env.example .env   # 학원 OpenAI 키와 LangSmith 키를 넣는다
 cd backend
 ..\.venv\Scripts\python -m pytest -q                                   # 시나리오 시험 (키 없이 돈다)
