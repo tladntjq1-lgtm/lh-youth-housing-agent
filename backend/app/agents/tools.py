@@ -77,8 +77,12 @@ def record_rules(pan_id: str, version: int, rules: NoticeRules) -> str:
     코드가 인용문과 숫자를 공고문과 대조하고, 맞지 않는 항목은 버린다. 결과 파일 경로와 버린 항목을 돌려준다."""
     if isinstance(rules, dict):
         rules = NoticeRules(**rules)
+    try:
+        published_at = load_event(pan_id, version).published_at
+    except FileNotFoundError:
+        published_at = None  # 이벤트가 없으면 기준일을 대조하지 않는다
     notice, rejected = check_rules(
-        pan_id, version, rules, notice_chunks(pan_id, version)
+        pan_id, version, rules, notice_chunks(pan_id, version), published_at
     )
     path = write_json(rules_path(pan_id, version), notice)
     write_json(f"/notices/{pan_id}-v{version}/rejected.json", rejected)

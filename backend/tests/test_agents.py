@@ -9,7 +9,14 @@ from langchain_core.messages import AIMessage
 
 from app.agents import subagents
 from app.agents import tools as t
-from app.agents.rules import NoticeRules, check_rules, date_in, missing_rules, number_in
+from app.agents.rules import (
+    NoticeRules,
+    check_rules,
+    date_in,
+    missing_rules,
+    number_in,
+    reference_date_ok,
+)
 from app.notices import load_notice, notice_chunks
 
 PAN = "2015122300021160"
@@ -67,6 +74,47 @@ def test_made_up_quote_and_wrong_number_are_rejected():
         "rank3.income": "숫자·날짜가 인용문에 없음",
     }
     assert set(missing_rules(notice)) == {"unmarried", "rank3"}
+
+
+# ---------- 판정 기준일 (fix-later 3) ----------
+
+
+def test_reference_date_rules():
+    # 공고일과 같으면 그대로
+    assert reference_date_ok("2026-12-03", "2026-12-03", None) == ("2026-12-03", None)
+    # 공고일과 달라도 나이 범위가 그 날짜로 계산돼 있으면 그대로 (만 19세 = 2007-12-04 이전 출생)
+    assert reference_date_ok("2026-12-04", "2026-12-03", "2007-12-04") == (
+        "2026-12-04",
+        None,
+    )
+    # 신청 시작일(12/14)을 기준일로 잘못 뽑으면 공고일로 바꾼다
+    ref, why = reference_date_ok("2026-12-14", "2026-12-03", "2007-12-03")
+    assert ref == "2026-12-03" and "공고일" in why
+    # 날짜가 아니면 공고일로
+    ref, why = reference_date_ok("2026-13-40", "2026-12-03", None)
+    assert ref == "2026-12-03" and "형식" in why
+    # 공고일을 모르면 그대로 둔다
+    assert reference_date_ok("2026-12-14", None, None) == ("2026-12-14", None)
+
+
+def test_wrong_reference_date_is_replaced_with_published_at():
+    rules = manual_rules()
+    rules.reference_date = "2026-12-14"  # 청약 신청 시작일
+    notice, rejected = check_rules(
+        PAN, 1, rules, notice_chunks(PAN, 1), published_at="2026-12-03"
+    )
+    assert notice["rules"]["reference_date"] == "2026-12-03"
+    assert [r["field"] for r in rejected] == ["reference_date"]
+    assert rejected[0]["quote"] == "2026-12-14"
+
+
+def test_record_rules_compares_with_event_published_at():
+    rules = manual_rules()
+    rules.reference_date = "2026-12-14"
+    out = save_rules(rules)
+    assert [r["field"] for r in out["rejected"]] == ["reference_date"]
+    saved = t.read_json(t.rules_path(PAN, 1))
+    assert saved["rules"]["reference_date"] == "2026-12-03"
 
 
 def save_rules(rules: NoticeRules) -> dict:
