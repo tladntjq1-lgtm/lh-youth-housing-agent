@@ -7,7 +7,7 @@
   "supply_type": "매입임대",
   "target_group": "청년",
   "published_at": "2026-12-03",
-  "source_pdf": "var/files/2015122300021163/69742189.pdf",
+  "source_pdf": "data/samples/seoul-dorm-youth-2026-4/26년_4차_기숙사형_청년주택_모집공고_서울.pdf",
   "rules": {
     "reference_date": "2026-12-03",
     "birth_date_range": {

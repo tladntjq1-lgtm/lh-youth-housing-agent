@@ -7,7 +7,7 @@
   "supply_type": "행복주택",
   "target_group": "청년",
   "published_at": "2026-12-07",
-  "source_pdf": "var/files/2015122300021191/69866330.pdf",
+  "source_pdf": "data/samples/gyeonggi-bucheon-happy-2026/정정_부천시_행복주택_모집공고_20261210.pdf",
   "complexes": [
     {
       "name": "부천옥길",
