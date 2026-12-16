@@ -4,6 +4,7 @@ import {
   getExamples,
   getHistory,
   getScenarios,
+  parseConditions,
   resetThread,
   runEvent,
   sendApproval,
@@ -25,6 +26,8 @@ import type {
   StreamEvent,
   UserProfile,
 } from './types'
+
+const MINE = 'me' // 내 조건 (직접 넣기)
 
 const ACTION_LABEL = {
   ACTION: { text: '알림: 신청할 수 있어요', tone: 'action' },
@@ -128,8 +131,10 @@ function ProfileSummary({ p }: { p: UserProfile }) {
           ? `월 ${won(p.parents.monthly_income)}, ${p.parents.household_size}명`
           : '입력 안 함'}
       </dd>
+      <dt>사는 곳</dt>
+      <dd>{[p.current_region, p.current_place].filter(Boolean).join(' ') || '모름'}</dd>
       <dt>희망 지역</dt>
-      <dd>{p.wanted_regions.join(', ')}</dd>
+      <dd>{[...(p.wanted_places ?? []), ...p.wanted_regions].join(', ') || '전체'}</dd>
     </dl>
   )
 }
@@ -151,8 +156,8 @@ function DecisionCard({ d }: { d: Decision }) {
       <p className="reason">{d.reason}</p>
       {changed.size > 0 && (
         <p className="changed small">
-          정정으로 바뀐 공고문 쪽: {[...changed].map((p) => `${p}쪽`).join(', ')}. 이 쪽을 근거로
-          한 항목에 '정정' 표시를 했어요.
+          정정으로 바뀐 공고문 쪽: {[...changed].map((p) => `${p}쪽`).join(', ')}. 이 쪽을 근거로 한
+          항목에 '정정' 표시를 했어요.
         </p>
       )}
 
@@ -249,7 +254,7 @@ export default function App() {
   const [events, setEvents] = useState<Example<NoticeEvent>[]>([])
   const [profiles, setProfiles] = useState<Example<UserProfile>[]>([])
   const [eventId, setEventId] = useState('')
-  const [profileId, setProfileId] = useState('guest-a')
+  const [profileId, setProfileId] = useState(MINE)
   const [steps, setSteps] = useState<{ node: string; message: string }[]>([])
   const [decision, setDecision] = useState<Decision | null>(null)
   const [waiting, setWaiting] = useState<string | null>(null)
@@ -265,6 +270,12 @@ export default function App() {
   const [asking, setAsking] = useState(false)
   const [tab, setTab] = useState<'alert' | 'search'>('search')
   const [qa, setQa] = useState<{ profile: string; q: string; a?: AskAnswer; error?: string }[]>([])
+  // 내 조건 (#19): 예제 대신 한 줄로 넣은 조건으로 공고를 받아 본다
+  const [mine, setMine] = useState<UserProfile | null>(null)
+  const [mineLine, setMineLine] = useState(
+    '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기',
+  )
+  const [mineHeard, setMineHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
 
   useEffect(() => {
     getExamples()
@@ -281,7 +292,13 @@ export default function App() {
   }, [])
 
   const event = events.find((e) => e.id === eventId)?.data
-  const profile = profiles.find((p) => p.id === profileId)
+  const profile =
+    profileId === MINE
+      ? mine
+        ? { id: MINE, note: '직접 넣은 조건 (이 판정 기록에만 남아요)', data: mine }
+        : undefined
+      : profiles.find((p) => p.id === profileId)
+  const mineProfile = profileId === MINE ? mine : null
   const threadId = event && profile ? threadIdFor(profile.data.user_id, event.pan_id) : ''
 
   function onEvent(e: StreamEvent) {
@@ -327,15 +344,48 @@ export default function App() {
     return got
   }
 
-  async function send(fresh: boolean) {
-    if (!eventId || busy) return
+  // 공고 보내기: 새 공고인지, 이미 본 공고(중복)인지, 정정인지는 에이전트가 스스로 확인한다
+  async function send() {
+    if (!eventId || busy || !profile) return
     setBusy(true)
     setError(null)
     setReplay(null)
     clearResult()
     try {
-      if (fresh) await resetThread(threadId)
-      await tracked((cb) => runEvent(eventId, profileId, cb), threadId)
+      await tracked((cb) => runEvent(eventId, profileId, cb, mineProfile), threadId)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 이 공고·조건의 판정 기록을 지우고 처음 받는 공고처럼 다시 본다
+  async function restart() {
+    if (!threadId || busy) return
+    setBusy(true)
+    setError(null)
+    clearResult()
+    try {
+      await resetThread(threadId)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function understandMine() {
+    if (!mineLine.trim() || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const parsed = await parseConditions(mineLine)
+      setMineHeard({ said: parsed.said, missing: parsed.missing })
+      if (parsed.said.length > 0) {
+        setMine({ ...parsed.profile, user_id: 'me' })
+        clearResult()
+      }
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -362,7 +412,7 @@ export default function App() {
     setAsking(true)
     setDraft('')
     try {
-      const a = await askQuestion(eventId, profileId, question)
+      const a = await askQuestion(eventId, profileId, question, mineProfile)
       setQa((list) => [{ profile: profileId, q: question, a }, ...list])
     } catch (e) {
       setQa((list) => [{ profile: profileId, q: question, error: (e as Error).message }, ...list])
@@ -421,8 +471,8 @@ export default function App() {
       <header>
         <h1>LH 청년 임대 공고 알림 비서</h1>
         <p>
-          새 공고가 오면 공고문 근거를 인용해 내 자격을 판정하고, 할 일이 있을 때만 알려요.
-          판정은 예제 데이터와 가짜 프로필로 돌아가요.
+          새 공고가 오면 공고문 근거를 인용해 내 자격을 판정하고, 할 일이 있을 때만 알려요. 판정은
+          예제 데이터와 가짜 프로필로 돌아가요.
         </p>
         <nav className="tabs">
           <button
@@ -501,7 +551,9 @@ export default function App() {
                 {events.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.data.region} {e.data.supply_type}
-                    {e.data.event_type === 'correction' ? ` · 정정 v${e.data.version} (시연용)` : ''}
+                    {e.data.event_type === 'correction'
+                      ? ` · 정정 v${e.data.version} (시연용)`
+                      : ''}
                   </option>
                 ))}
               </select>
@@ -515,7 +567,8 @@ export default function App() {
                   {event.title}
                 </p>
                 <p className="muted">
-                  {event.region} · {event.supply_type} · 접수 {event.apply_start} ~ {event.apply_end}
+                  {event.region} · {event.supply_type} · 접수 {event.apply_start} ~{' '}
+                  {event.apply_end}
                 </p>
                 {event.detail_url && (
                   <a href={event.detail_url} target="_blank" rel="noreferrer">
@@ -529,14 +582,48 @@ export default function App() {
           </section>
 
           <section className="card">
-            <h3>2. 내 조건 (가짜 프로필)</h3>
-            <select value={profileId} onChange={(e) => setProfileId(e.target.value)} disabled={busy}>
+            <h3>2. 내 조건</h3>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              disabled={busy}
+            >
+              <option value={MINE}>내 조건 (한 줄로 넣기)</option>
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.id}
+                  가짜 프로필 {p.id}
                 </option>
               ))}
             </select>
+            {profileId === MINE && (
+              <form
+                className="mine"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void understandMine()
+                }}
+              >
+                <textarea
+                  rows={3}
+                  maxLength={300}
+                  value={mineLine}
+                  onChange={(e) => setMineLine(e.target.value)}
+                  placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기"
+                />
+                <button type="submit" className="secondary" disabled={busy || !mineLine.trim()}>
+                  알아듣기
+                </button>
+                {mineHeard && (
+                  <p className="small">
+                    {mineHeard.said.length === 0
+                      ? '알아들은 조건이 없어요. 나이, 미혼, 무주택, 월소득, 자산, 차, 지역을 넣어 주세요.'
+                      : mineHeard.missing.length > 0
+                        ? `빠진 조건: ${mineHeard.missing.join(', ')}`
+                        : '조건을 모두 알아들었어요.'}
+                  </p>
+                )}
+              </form>
+            )}
             {profile?.note && <p className="muted small">{profile.note}</p>}
             {profile && <ProfileSummary p={profile.data} />}
           </section>
@@ -544,14 +631,22 @@ export default function App() {
           <section className="card">
             <h3>3. 공고 도착</h3>
             <div className="buttons">
-              <button onClick={() => send(true)} disabled={busy || !event}>
-                새 공고로 보내기
+              <button onClick={() => void send()} disabled={busy || !event || !profile}>
+                공고 보내기
               </button>
-              <button className="secondary" onClick={() => send(false)} disabled={busy || !event}>
-                같은 공고 다시 보내기
+              <button
+                className="secondary"
+                onClick={() => void restart()}
+                disabled={busy || !event || !profile}
+              >
+                기록 지우고 처음부터
               </button>
             </div>
-            <p className="muted small">"다시 보내기"는 이미 본 공고라 조용히 넘어가는지(중복) 보여줘요.</p>
+            <p className="muted small">
+              {profile
+                ? '같은 공고를 다시 보내면 에이전트가 이미 본 공고인지 스스로 확인해서 조용히 넘겨요(중복). 정정공고면 바뀐 쪽만 다시 봐요.'
+                : '먼저 내 조건을 한 줄로 넣고 알아듣기를 눌러 주세요.'}
+            </p>
             <ol className="steps">
               {steps.map((s, i) => (
                 <li key={i} className={i === steps.length - 1 && busy ? 'active' : ''}>
@@ -572,7 +667,10 @@ export default function App() {
           {waiting && (
             <section className="card approval">
               <h3>승인이 필요해요</h3>
-              <p>접수 일정 캘린더(.ics) 초안을 발송함에 넣을까요? 승인하기 전에는 아무것도 보내지 않아요.</p>
+              <p>
+                접수 일정 캘린더(.ics) 초안을 발송함에 넣을까요? 승인하기 전에는 아무것도 보내지
+                않아요.
+              </p>
               <div className="buttons">
                 <button onClick={() => answer('approved')} disabled={busy}>
                   승인

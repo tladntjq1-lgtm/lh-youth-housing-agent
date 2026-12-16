@@ -81,6 +81,10 @@ def judge(
     없으면 사람이 정리한 data/manual 규칙을 쓴다."""
     notice = notice or load_notice(event.pan_id)
     rules = notice["rules"]
+    if rules.get("kind") == "happy_housing":
+        from .judge_happy import judge_happy
+
+        return judge_happy(event, profile, retrieved, notice, precheck)
     missing: list[str] = []
 
     def evidence(quote: str) -> Citation | None:
@@ -113,7 +117,8 @@ def judge(
     else:
         in_range = r["from"] <= profile.birth_date <= r["to"]
         age_value = f"{profile.birth_date} 출생 (공고일 기준 만 {_age(profile.birth_date, rules['reference_date'])}세)"
-        age_result = "pass" if in_range or profile.student_status != "none" else "fail"
+        allowed = rules.get("students_allowed", ["university", "job_seeker"])
+        age_result = "pass" if in_range or profile.student_status in allowed else "fail"
     criteria.append(
         criterion(
             "나이",
@@ -196,7 +201,17 @@ def _rank(
     # 2순위: 본인 + 부모 합산
     r2 = rules["rank2"]
     p = profile.parents
-    if not p.included or p.household_size is None:
+    if r2.get("students_only") and profile.student_status != "university":
+        res2 = {
+            "대상": (
+                "fail",
+                "대학생·대학원생 아님",
+                "2순위: 대학생·대학원생만",
+                r2["income_quote"],
+            ),
+        }
+        missing_rank2 = []
+    elif not p.included or p.household_size is None:
         res2 = {
             "소득": (
                 "unknown",
@@ -237,15 +252,19 @@ def _rank(
                 _cmp(assets, r2["total_assets_max"]),
                 f"본인+부모 {won(assets)}",
                 f"2순위: 총자산 {won(r2['total_assets_max'])} 이하",
-                r2["asset_quote"],
+                r2.get("asset_quote"),
             ),
             "자동차": (
                 _cmp(car, r2["car_value_max"]),
                 won(car),
                 f"2순위: 자동차 {won(r2['car_value_max'])} 이하",
-                r2["asset_quote"],
+                r2.get("asset_quote"),
             ),
         }
+        if r2.get("total_assets_max") is None:
+            res2.pop("자산")
+        if r2.get("car_value_max") is None:
+            res2.pop("자동차")
         missing_rank2 = [] if limit else [f"{size}인 가구 소득 기준 (공고문 표에 없음)"]
     candidates.append((2, res2, r2["page"], missing_rank2))
 
@@ -262,15 +281,19 @@ def _rank(
             _cmp(profile.total_assets, r3["total_assets_max"]),
             won(profile.total_assets),
             f"3순위: 총자산 {won(r3['total_assets_max'])} 이하",
-            r3["asset_quote"],
+            r3.get("asset_quote"),
         ),
         "자동차": (
             _cmp(profile.car_value, r3["car_value_max"]),
             won(profile.car_value),
             f"3순위: 자동차 {won(r3['car_value_max'])} 이하",
-            r3["asset_quote"],
+            r3.get("asset_quote"),
         ),
     }
+    if r3.get("total_assets_max") is None:
+        res3.pop("자산")
+    if r3.get("car_value_max") is None:
+        res3.pop("자동차")
     candidates.append((3, res3, r3["page"], []))
 
     # 순위마다 결과 (화면 설명용). 근거 찾기는 고른 순위에서만 하므로 여기서는 쪽만 남긴다.
@@ -296,7 +319,9 @@ def _rank(
         "near_poverty": "차상위",
         "single_parent": "한부모",
     }.get(profile.welfare_status, "해당 없음")
-    rank1_ok = profile.welfare_status in r1["welfare_status"]
+    rank1_ok = profile.welfare_status in r1["welfare_status"] and (
+        not r1.get("students_only") or profile.student_status == "university"
+    )
     checks.append(
         RankCheck(
             rank=1,
@@ -403,6 +428,8 @@ def _documents(pan_id, notice, profile, rank, retrieved) -> list[DocumentItem]:
         "always": True,
         "student_university": not age_ok and profile.student_status == "university",
         "student_job_seeker": not age_ok and profile.student_status == "job_seeker",
+        # 기숙사형: 대학생은 나이와 상관없이 1·2순위 신청 때 재학증명서를 낸다
+        "student": profile.student_status == "university",
         "rank1": rank == 1,
         "rank2": rank == 2,
         "has_subscription": profile.subscription_count > 0,

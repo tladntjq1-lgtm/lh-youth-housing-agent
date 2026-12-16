@@ -149,8 +149,10 @@ def test_skill_answers_condition_search():
     text = skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")[
         "template"
     ]["outputs"][0]["simpleText"]["text"]
-    assert "신청할 수 있어요 (2)" in text
+    # 청년 매입임대 2, 기숙사형 2, 부천 행복주택 1
+    assert "신청할 수 있어요 (5)" in text and len(text) <= 1000
     assert "3순위" in text and "공고문" in text
+    assert "청년 계층 (순위는 사는 곳 따라)" in text and "None" not in text
     assert "마감 12/23" in text and "0시" not in text
 
 
@@ -158,7 +160,7 @@ def test_skill_college_student():
     text = skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")[
         "template"
     ]["outputs"][0]["simpleText"]["text"]
-    assert "신청할 수 있어요 (1)" in text
+    assert "신청할 수 있어요 (2)" in text  # 서울 청년 매입임대, 서울 기숙사형
     assert "대학생" in text
 
 

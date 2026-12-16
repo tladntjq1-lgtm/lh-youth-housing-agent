@@ -1,0 +1,60 @@
+{
+  "event_id": "evt-2015122300021172-v2",
+  "event_type": "correction",
+  "pan_id": "2015122300021172",
+  "title": "[정정공고]20261207_부천시 행복주택 예비입주자 모집공고",
+  "agency": "LH",
+  "region_code": "41",
+  "region": "경기도",
+  "upp_type_code": "06",
+  "type_code": "10",
+  "supply_type": "행복주택",
+  "target_group": "기타",
+  "status": "공고중",
+  "published_at": "2026-12-10",
+  "apply_start": null,
+  "apply_end": "2026-12-23",
+  "version": 2,
+  "previous_version": 1,
+  "content_hash": "sha256:ddb865f8ffcee830b400507f32bed3f2a903b4f5b7ee9608910991077eb68e64",
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021191&ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=10&mi=1026",
+  "attachments": [
+    {
+      "file_id": "69866325",
+      "name": "[정정공고]부천시행복주택예비자모집공고(20261207).hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866325"
+    },
+    {
+      "file_id": "69866330",
+      "name": "[정정공고]부천시행복주택예비자모집공고(20261207).pdf",
+      "kind": "correction_pdf",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866330"
+    },
+    {
+      "file_id": "69866336",
+      "name": "[양식1]공통제출서류(예비자중복선정,개인정보수집,자산보유,금융정보)_전원필수제출.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866336"
+    },
+    {
+      "file_id": "69866355",
+      "name": "[양식2]추가제출서류(예비신혼부부_신청시).hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866355"
+    },
+    {
+      "file_id": "69866358",
+      "name": "[양식3]위임장(현장대리인_신청시).hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866358"
+    },
+    {
+      "file_id": "69866584",
+      "name": "[양식4]추가제출서류(대학생복학예정자신청시)_해당자만제출.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69866584"
+    }
+  ],
+  "received_at": "2026-12-15T17:54:23+09:00"
+}

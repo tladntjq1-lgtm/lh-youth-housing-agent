@@ -1,0 +1,48 @@
+{
+  "event_id": "evt-2015122300021163-v1",
+  "event_type": "new",
+  "pan_id": "2015122300021163",
+  "title": "[서울지역본부] 26년 4차 기숙사형 청년주택 예비입주자 모집 공고",
+  "agency": "LH",
+  "region_code": "11",
+  "region": "서울특별시",
+  "upp_type_code": "13",
+  "type_code": "26",
+  "supply_type": "매입임대",
+  "target_group": "청년",
+  "status": "접수마감",
+  "published_at": "2026-12-03",
+  "apply_start": null,
+  "apply_end": "2026-12-16",
+  "version": 1,
+  "previous_version": null,
+  "content_hash": "sha256:b0609541796a0e3674a7c7ac1708ba2fa45ecf7018a301d3232a7dd8c467b732",
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021163&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026",
+  "attachments": [
+    {
+      "file_id": "69742188",
+      "name": "26년_4차_기숙사형_청년주택_예비입주자_모집공고문(서울지역본부).hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69742188"
+    },
+    {
+      "file_id": "69742189",
+      "name": "26년_4차_기숙사형_청년주택_예비입주자_모집공고문(서울지역본부).pdf",
+      "kind": "notice_pdf",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69742189"
+    },
+    {
+      "file_id": "69742190",
+      "name": "26년_4차_기숙사형청년주택_QnA(서울지역본부).hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69742190"
+    },
+    {
+      "file_id": "69742191",
+      "name": "26년_4차_기숙사형청년주택_공급주택목록(서울지역본부).xlsx",
+      "kind": "house_list",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69742191"
+    }
+  ],
+  "received_at": "2026-12-16T16:58:56+09:00"
+}

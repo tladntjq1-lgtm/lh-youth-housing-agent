@@ -75,7 +75,14 @@ class UserProfile(BaseModel):
     student_status: Literal["none", "university", "job_seeker"] = "none"
     parents: ParentsInfo = Field(default_factory=ParentsInfo)
     current_region: str | None = None
+    current_place: str | None = Field(
+        default=None, description="사는 구·시 (행복주택 순위는 사는 곳으로 정한다)"
+    )
     wanted_regions: list[str] = Field(default_factory=list)
+    wanted_places: list[str] = Field(
+        default_factory=list,
+        description="희망 구·시 (예: 구로구, 수원시). 구·시를 고른 시·도는 그 구·시의 집만 본다 (#19)",
+    )
     max_monthly_rent: int | None = None
     max_deposit: int | None = None
     subscription_count: int = 0
@@ -92,7 +99,7 @@ class Citation(BaseModel):
 
 class Criterion(BaseModel):
     criterion: Literal[
-        "나이", "혼인", "무주택", "소득", "자산", "자동차", "지역", "신청이력"
+        "나이", "혼인", "무주택", "대상", "소득", "자산", "자동차", "지역", "신청이력"
     ]
     result: Result
     user_value: str
@@ -103,7 +110,8 @@ class Criterion(BaseModel):
 class RankCheck(BaseModel):
     """순위 하나의 결과 (#19). 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다."""
 
-    rank: int
+    rank: int = Field(description="순위. 행복주택은 사는 곳 순위(모르면 0)")
+    group: str | None = Field(default=None, description="행복주택 계층 (예: 청년 계층)")
     result: Result
     title: str = Field(description="예: '2순위 본인+부모 3인 가구 합산'")
     page: int | None = Field(default=None, description="이 순위 기준이 있는 공고문 쪽")

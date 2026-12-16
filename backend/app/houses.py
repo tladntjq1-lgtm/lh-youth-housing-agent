@@ -60,11 +60,16 @@ def read_house_list(path: Path) -> list[House]:
     head_i = next(i for i, r in enumerate(rows) if "주소" in [_clean(c) for c in r])
     head = [_clean(c) for c in rows[head_i]]
     col = {name: head.index(name) for name in head if name}
-    deposits = [i for i, h in enumerate(head) if h == "임대보증금"]
+    deposits = [i for i, h in enumerate(head) if h.startswith("임대보증금")]
+    # 머리 위 줄에 '1순위'가 있으면 순위별 임대조건, 없으면(기숙사형) 모두 같은 조건
+    above = " ".join(_clean(c) for r in rows[max(0, head_i - 2) : head_i] for c in r)
+    by_rank = "순위" in above
     if len(deposits) == 4:
         r1, r23 = deposits[0], deposits[2]
-    elif len(deposits) == 2:
+    elif len(deposits) == 2 and by_rank:
         r1, r23 = deposits
+    elif deposits and not by_rank:
+        r1 = r23 = deposits[0]  # 기본 임대조건 (뒤 열은 최대전환)
     else:
         raise ValueError(f"임대보증금 열을 알 수 없음: {path.name} {deposits}")
 
