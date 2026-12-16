@@ -263,7 +263,7 @@ export default function App() {
   const [questions, setQuestions] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState(false)
-  const [tab, setTab] = useState<'alert' | 'search'>('alert')
+  const [tab, setTab] = useState<'alert' | 'search'>('search')
   const [qa, setQa] = useState<{ profile: string; q: string; a?: AskAnswer; error?: string }[]>([])
 
   useEffect(() => {
@@ -427,22 +427,22 @@ export default function App() {
         <nav className="tabs">
           <button
             type="button"
-            className={tab === 'alert' ? '' : 'secondary'}
-            onClick={() => setTab('alert')}
-          >
-            새 공고 알림
-          </button>
-          <button
-            type="button"
             className={tab === 'search' ? '' : 'secondary'}
             onClick={() => setTab('search')}
           >
-            조건 검색
+            내 조건으로 찾기
+          </button>
+          <button
+            type="button"
+            className={tab === 'alert' ? '' : 'secondary'}
+            onClick={() => setTab('alert')}
+          >
+            새 공고 알림 (시연)
           </button>
         </nav>
       </header>
 
-      {tab === 'search' && <NoticeSearch profiles={profiles} />}
+      <NoticeSearch profiles={profiles} hidden={tab !== 'search'} />
       {/* 탭을 바꿔도 알림 화면의 상태(재생, 승인 대기)가 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'alert'}>
         <aside>

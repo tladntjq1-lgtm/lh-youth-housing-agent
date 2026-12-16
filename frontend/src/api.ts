@@ -4,6 +4,7 @@ import type {
   HistoryItem,
   NoticeEvent,
   OpenNotice,
+  ParsedConditions,
   Scenario,
   StreamEvent,
   UserProfile,
@@ -140,6 +141,17 @@ export async function searchNotices(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profile, today: today || null, include_hidden: true }),
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  return res.json()
+}
+
+// 한 줄 조건 읽기 (#19). 카카오와 같은 규칙으로 읽어 프로필로 돌려준다. 저장하지 않는다.
+export async function parseConditions(text: string): Promise<ParsedConditions> {
+  const res = await fetch('/api/parse-conditions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
   })
   if (!res.ok) throw new Error(await failMessage(res))
   return res.json()

@@ -1,11 +1,12 @@
 // 조건 검색 (#19). 내 조건을 넣으면 공고 전체를 판정해 해당 / 확인 필요 / 조용히 넘긴 공고로 나눠 보여 준다.
 // 조용히 넘긴 공고(자격 미달, 마감, 월세·보증금 초과)도 이유와 함께 보여 줘서, 틀린 SILENT를 사용자가 알아챌 수 있게 한다 (fix-later 4).
 import { useState } from 'react'
-import { searchNotices } from './api'
+import { parseConditions, searchNotices } from './api'
 import type {
   Criterion,
   Example,
   OpenNotice,
+  RankCheck,
   StudentStatus,
   UserProfile,
   WelfareStatus,
@@ -173,6 +174,35 @@ function CriterionLine({ c }: { c: Criterion }) {
   )
 }
 
+const MARK = { pass: '✓', fail: '✗', unknown: '?' } as const
+
+// 순위마다 결과와 이유 (#19). 고른 순위를 표시하고, 다른 순위가 왜 안 되는지 보여 준다.
+function RankChecks({ checks, chosen }: { checks: RankCheck[]; chosen?: number | null }) {
+  if (checks.length === 0) return null
+  return (
+    <ul className="rank-list small">
+      {checks.map((c) => (
+        <li key={c.rank} className={`rank ${c.result}${c.rank === chosen ? ' chosen' : ''}`}>
+          <strong>
+            {MARK[c.result]} {c.title}
+          </strong>
+          {c.rank === chosen && <span className="chip pass">이 순위로 신청</span>}
+          {c.page != null && <span className="muted"> (공고문 {c.page}쪽)</span>}
+          <ul>
+            {c.criteria.map((x) => (
+              <li key={x.criterion}>
+                <span className={`chip ${x.result}`}>{x.criterion}</span> 내 조건 {x.user_value} /
+                기준 {x.rule}
+              </li>
+            ))}
+          </ul>
+          {c.note && <p className="muted">{c.note}</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function NoticeItem({ n }: { n: OpenNotice }) {
   const d = n.decision
   const tone = n.action === 'ACTION' ? 'action' : n.action === 'HOLD' ? 'hold' : 'silent'
@@ -199,6 +229,15 @@ function NoticeItem({ n }: { n: OpenNotice }) {
       )}
       {n.action === 'HOLD' && d.missing_info.length > 0 && (
         <p className="small">더 필요한 정보: {d.missing_info.join(', ')}</p>
+      )}
+      {(d.rank_checks?.length ?? 0) > 0 && (
+        <details className="small" open={n.action !== 'SILENT'}>
+          <summary>순위별 확인 (1·2·3순위)</summary>
+          <p className="muted">
+            2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.
+          </p>
+          <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
+        </details>
       )}
       {n.rent.known ? (
         <details className="small">
@@ -246,8 +285,22 @@ function Group({ title, note, items }: { title: string; note: string; items: Ope
   )
 }
 
-export default function NoticeSearch({ profiles }: { profiles: Example<UserProfile>[] }) {
+const ONE_LINE_EXAMPLES = [
+  '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 월세 30',
+  '27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
+  '대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울',
+]
+
+export default function NoticeSearch({
+  profiles,
+  hidden: off = false,
+}: {
+  profiles: Example<UserProfile>[]
+  hidden?: boolean
+}) {
   const [form, setForm] = useState<Form>(EMPTY)
+  const [line, setLine] = useState('')
+  const [heard, setHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
   const [today, setToday] = useState(seoulToday())
   const [result, setResult] = useState<{ today: string; notices: OpenNotice[] } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -264,14 +317,36 @@ export default function NoticeSearch({ profiles }: { profiles: Example<UserProfi
     }))
   }
 
-  async function search(f: Form = form) {
+  async function search(f: Form = form, day: string = today) {
     setBusy(true)
     setError(null)
     try {
-      setResult(await searchNotices(toProfile(f), today))
+      setResult(await searchNotices(toProfile(f), day))
     } catch (e) {
       setError((e as Error).message)
     } finally {
+      setBusy(false)
+    }
+  }
+
+  // 한 줄로 말하기: 서버가 읽은 조건으로 아래 입력칸을 채우고 바로 찾는다
+  async function understand(text: string = line) {
+    if (!text.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      const parsed = await parseConditions(text)
+      setHeard({ said: parsed.said, missing: parsed.missing })
+      if (parsed.said.length === 0) {
+        setBusy(false)
+        return
+      }
+      const f = fromProfile(parsed.profile)
+      setForm(f)
+      setToday(parsed.today)
+      await search(f, parsed.today)
+    } catch (e) {
+      setError((e as Error).message)
       setBusy(false)
     }
   }
@@ -305,8 +380,70 @@ export default function NoticeSearch({ profiles }: { profiles: Example<UserProfi
   )
 
   return (
-    <main>
+    <main hidden={off}>
       <aside>
+        <section className="card one-line">
+          <h3>한 줄로 말하기</h3>
+          <p className="muted small">
+            내 상황을 한 줄로 쓰면 알아듣고 아래 칸을 채운 뒤 바로 찾아요. 금액은 만 원 단위예요.
+            '무주택x', '미혼 아님'처럼 써도 돼요. 저장하지 않아요.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void understand()
+            }}
+          >
+            <textarea
+              rows={3}
+              maxLength={300}
+              value={line}
+              onChange={(e) => setLine(e.target.value)}
+              placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기"
+            />
+            <button type="submit" className="wide" disabled={busy || !line.trim()}>
+              {busy ? '찾는 중…' : '알아듣고 찾기'}
+            </button>
+          </form>
+          <div className="buttons">
+            {ONE_LINE_EXAMPLES.map((ex, i) => (
+              <button
+                key={ex}
+                type="button"
+                className="secondary small-btn"
+                title={ex}
+                onClick={() => {
+                  setLine(ex)
+                  void understand(ex)
+                }}
+              >
+                {['기본 예', '3인 가족 2순위', '대학생'][i]}
+              </button>
+            ))}
+          </div>
+          {heard && (
+            <div className="heard small">
+              {heard.said.length === 0 ? (
+                <p>
+                  알아들은 조건이 없어요. 나이, 미혼, 무주택, 월소득, 자산, 차, 지역을 넣어 주세요.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    <strong>알아들은 조건:</strong> {heard.said.join(', ')}
+                  </p>
+                  {heard.missing.length > 0 && (
+                    <p>
+                      <strong>빠진 조건:</strong> {heard.missing.join(', ')}. 아래 칸에서 채우거나
+                      고쳐 주세요 (혼인·무주택은 기본값 미혼·무주택으로 넣었어요).
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
         <section className="card">
           <h3>내 조건</h3>
           <p className="muted small">예제 프로필을 불러오거나 직접 넣어요. 저장하지 않아요.</p>
