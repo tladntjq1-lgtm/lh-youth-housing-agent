@@ -108,6 +108,9 @@ def test_s06_approve_makes_one_outbox_item(agent):
     assert len(s["outbox"]) == 1
     ics = Path(s["outbox"][0]["payload_path"]).read_text(encoding="utf-8")
     assert "BEGIN:VEVENT" in ics and "청약 신청" in ics
+    # 캘린더 앱이 읽을 수 있게 줄바꿈은 정확히 CRLF (윈도에서도)
+    raw = Path(s["outbox"][0]["payload_path"]).read_bytes()
+    assert b"\r\n" in raw and b"\r\r\n" not in raw
     assert s["history"][-1]["approval"] == "approved"
 
 

@@ -37,7 +37,7 @@ STEP_MESSAGES = {
     "retry": "근거가 부족해 다시 찾는 중",
     "explain": "판정 결과를 설명하는 중",
     "approval": "승인 결과를 반영하는 중",
-    "outbox": "모의 발송함에 캘린더 일정을 넣는 중",
+    "outbox": "승인한 접수 일정으로 캘린더 파일을 만드는 중",
     "record": "판정 기록을 남기는 중",
 }
 
@@ -394,8 +394,10 @@ def reset(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dict
 def outbox_file(out_id: str) -> FileResponse:
     path = (OUTBOX_DIR / f"{out_id}.ics").resolve()
     if path.parent != OUTBOX_DIR.resolve() or not path.exists():
-        raise HTTPException(404, "발송함 항목 없음")
-    return FileResponse(path, media_type="text/calendar", filename=f"{out_id}.ics")
+        raise HTTPException(404, "캘린더 파일이 없어요 (다시 배포하면 지워져요)")
+    return FileResponse(
+        path, media_type="text/calendar", filename=f"lh-schedule-{out_id}.ics"
+    )
 
 
 # 배포 (#13): 빌드한 화면(frontend/dist)이 있으면 같은 주소에서 함께 내보낸다.

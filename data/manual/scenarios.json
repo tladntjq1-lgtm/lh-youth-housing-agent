@@ -14,7 +14,7 @@
       "id": "S02",
       "name": "중복",
       "summary": "승인까지 끝난 공고가 같은 내용으로 다시 오면 검색도 모델 호출도 없이 조용히 넘긴다.",
-      "say": "같은 공고가 또 와도 다시 알리지 않고, 발송도 늘지 않아요.",
+      "say": "같은 공고가 또 와도 다시 알리지 않고, 캘린더도 늘지 않아요.",
       "steps": [
         {"type": "run", "event_id": "evt-2015122300021160-v1", "profile_id": "guest-a", "expect": {"action": "ACTION", "waiting": true}},
         {"type": "approval", "value": "approved", "expect": {"outbox": 1}},
@@ -53,8 +53,8 @@
     {
       "id": "S06",
       "name": "승인",
-      "summary": "사람이 승인하면 접수 일정 캘린더(.ics) 1건을 모의 발송함에 넣는다.",
-      "say": "사람이 승인해야만 밖으로 나가요. 승인 한 번에 1건이에요.",
+      "summary": "사람이 승인하면 접수 일정 캘린더 파일(.ics) 1건을 만든다.",
+      "say": "사람이 승인해야만 캘린더 파일이 만들어져요. 승인 한 번에 1건이에요.",
       "steps": [
         {"type": "run", "event_id": "evt-2015122300021160-v1", "profile_id": "guest-a", "expect": {"action": "ACTION", "waiting": true}},
         {"type": "approval", "value": "approved", "expect": {"outbox": 1}}
@@ -64,7 +64,7 @@
       "id": "S07",
       "name": "거절",
       "summary": "사람이 거절하면 아무것도 보내지 않는다.",
-      "say": "거절하면 아무것도 보내지 않아요.",
+      "say": "거절하면 아무것도 만들거나 보내지 않아요.",
       "steps": [
         {"type": "run", "event_id": "evt-2015122300021160-v1", "profile_id": "guest-a", "expect": {"action": "ACTION", "waiting": true}},
         {"type": "approval", "value": "rejected", "expect": {"outbox": 0}}
