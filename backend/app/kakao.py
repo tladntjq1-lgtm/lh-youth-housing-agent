@@ -1,0 +1,366 @@
+"""카카오톡 챗봇 스킬 (#48). 한 줄 조건을 읽어 조건 검색(#19)과 같은 판정으로 답한다.
+
+- 카카오 스킬은 5초 안에 답해야 한다. 판정은 코드라 0.1초 안쪽이고 모델은 부르지 않는다.
+- 보낸 조건(소득·자산)은 저장하지 않는다. 메시지마다 새로 읽고 판정 뒤 버린다. 로그에도 남기지 않는다.
+- 사용자 개인 대화는 읽지 않는다. 우리 채널에 보낸 메시지만 카카오가 넘겨준다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import re
+from dataclasses import dataclass, field
+
+log = logging.getLogger(__name__)
+
+MAX_LEN = 300  # 조건 한 줄이면 충분하다
+TEXT_LIMIT = 1000  # simpleText 한도 (말풍선에는 500자까지 보이고 나머지는 '전체 보기')
+
+REGIONS = {
+    "서울": "서울특별시",
+    "부산": "부산광역시",
+    "대구": "대구광역시",
+    "인천": "인천광역시",
+    "광주": "광주광역시",
+    "대전": "대전광역시",
+    "울산": "울산광역시",
+    "세종": "세종특별자치시",
+    "경기": "경기도",
+    "강원": "강원특별자치도",
+    "충북": "충청북도",
+    "충남": "충청남도",
+    "전북": "전북특별자치도",
+    "전남": "전라남도",
+    "경북": "경상북도",
+    "경남": "경상남도",
+    "제주": "제주특별자치도",
+}
+SHORT = {v: k for k, v in REGIONS.items()}
+
+EXAMPLE = "27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15"
+EXAMPLE_STUDENT = "대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15"
+
+# ---------- 한 줄 조건 읽기 ----------
+
+DATE = r"(?:(\d{4})[-./])?(\d{1,2})(?:[-./]|월\s*)(\d{1,2})일?"
+UNIT = {
+    "억": 10**8,
+    "천만": 10**7,
+    "천": 10**7,
+    "백만": 10**6,
+    "백": 10**6,
+    "만": 10**4,
+}
+AMOUNT = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)\s*(억|천만|천|백만|백|만)?"
+    r"(?:\s*(\d[\d,]*)\s*(천만|천|백만|백|만)?)?\s*(원)?"
+)
+MONEY_FIELDS = [
+    # (패턴, 프로필 키, 이름). 부모 쪽은 앞에 '부모'가 붙는다.
+    (r"월\s*소득|소득|월급|월\s*수입|수입", "monthly_income", "월소득"),
+    (r"총\s*자산|자산", "total_assets", "자산"),
+    (r"자동차|차량|차(?!상위)", "car_value", "차"),
+    (r"월세", "max_monthly_rent", "월세 상한"),
+    (r"보증금", "max_deposit", "보증금 상한"),
+]
+
+
+def money(m: re.Match) -> int:
+    """'250' → 250만 원, '2,500,000원' → 원, '2억 5천' → 2억 5천만 원. 단위 없는 숫자는 만 원으로 본다.
+    두 번째 수('2억 5천'의 5천)는 첫 수에 억이 붙었을 때만 쓴다. '소득 250 3인'을 합치지 않게."""
+    a, ua, b, ub, won = m.groups()
+    first = float(a.replace(",", ""))
+    if ua is None:
+        return int(first) if won else int(first * 10**4)
+    total = first * UNIT[ua]
+    if b and ua == "억":
+        total += float(b.replace(",", "")) * (UNIT[ub] if ub else 10**4)
+    return int(total)
+
+
+@dataclass
+class Parsed:
+    profile: dict
+    today: dt.date
+    said: list[str] = field(default_factory=list)  # 알아들은 조건 (사람이 읽는 말)
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def understood(self) -> bool:
+        return bool(self.said)
+
+
+def _birth_for_age(age: int, today: dt.date) -> str:
+    """만 나이가 오늘과 공고일(지난 몇 주) 모두에서 같도록 생일을 반년 전으로 잡는다."""
+    b = today - dt.timedelta(days=182)
+    return b.replace(year=b.year - age).isoformat()
+
+
+def _year(y: str) -> int:
+    n = int(y)
+    return n if n > 100 else (1900 + n if n > 30 else 2000 + n)
+
+
+def man(n: int) -> str:
+    """원 → '250만', '3,000만', '2억 5,000만'."""
+    if n == 0:
+        return "0"
+    eok, rest = divmod(n // 10**4, 10**4)
+    return " ".join(([f"{eok}억"] if eok else []) + ([f"{rest:,}만"] if rest else []))
+
+
+def _cut(t: str, m: re.Match) -> str:
+    return t[: m.start()] + " " + t[m.end() :]
+
+
+def parse(text: str, today: dt.date) -> Parsed:
+    t = text.strip()
+    prof: dict = {"user_id": "kakao", "parents": {}}
+    said: list[str] = []
+
+    # 기준일 (시연용: 마감된 공고를 그날 기준으로 본다). 날짜 모양이 생년월일과 겹치니 먼저 빼낸다.
+    ref = today
+    if m := re.search(rf"기준일?\s*:?\s*{DATE}|{DATE}\s*기준", t):
+        g = [x for x in m.groups() if x is not None]
+        y, mo, d = g if len(g) == 3 else [str(today.year), *g]
+        try:
+            ref = dt.date(_year(y), int(mo), int(d))
+            said.append(f"기준 {ref.month}/{ref.day}")
+        except ValueError:
+            pass
+        t = _cut(t, m)
+
+    # 생년월일, 나이
+    if m := re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", t):
+        try:
+            prof["birth_date"] = dt.date(*map(int, m.groups())).isoformat()
+            said.append(f"{m.group(1)}년생")
+        except ValueError:
+            pass
+        t = _cut(t, m)
+    elif m := re.search(r"(\d{2}|\d{4})\s*년생", t):
+        prof["birth_date"] = dt.date(_year(m.group(1)), 7, 1).isoformat()
+        said.append(f"{_year(m.group(1))}년생")
+    elif m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세|살)", t):
+        prof["birth_date"] = _birth_for_age(int(m.group(1)), ref)
+        said.append(f"{m.group(1)}세")
+
+    if re.search(r"대학생|대학교", t):
+        prof["student_status"] = "university"
+        said.append("대학생")
+    elif re.search(r"취준생|취업\s*준비", t):
+        prof["student_status"] = "job_seeker"
+        said.append("취업준비생")
+
+    if "미혼" in t or "싱글" in t:
+        prof["is_married"] = False
+        said.append("미혼")
+    elif re.search(r"기혼|결혼했", t):
+        prof["is_married"] = True
+        said.append("기혼")
+    if "무주택" in t:
+        prof["is_homeless"] = True
+        said.append("무주택")
+    elif re.search(r"유주택|집\s*있", t):
+        prof["is_homeless"] = False
+        said.append("유주택")
+
+    for pat, status, label in (
+        (r"수급자|기초\s*생활", "basic_livelihood", "수급자"),
+        (r"차상위", "near_poverty", "차상위"),
+        (r"한부모", "single_parent", "한부모"),
+    ):
+        if re.search(pat, t):
+            prof["welfare_status"] = status
+            said.append(label)
+            break
+
+    # 가구원 수 (부모 쪽 '부모 2인'은 따로)
+    if m := re.search(r"부모\s*(\d{1,2})\s*(?:인|명)", t):
+        prof["parents"]["household_size"] = int(m.group(1))
+        said.append(f"부모 {m.group(1)}인")
+        t = _cut(t, m)
+    if m := re.search(r"(\d{1,2})\s*인\s*가구|가구원\s*수?\s*(\d{1,2})", t):
+        prof["household_size"] = int(m.group(1) or m.group(2))
+        said.append(f"{prof['household_size']}인 가구")
+
+    # 돈: 소득, 자산, 차, 월세, 보증금. '차 없음'은 0.
+    for pat, key, name in MONEY_FIELDS:
+        for m in re.finditer(rf"(부모\s*(?:의\s*)?)?(?:{pat})\s*:?\s*", t):
+            parent = bool(m.group(1))
+            target = prof["parents"] if parent else prof
+            if key in target or (parent and key in ("max_monthly_rent", "max_deposit")):
+                continue
+            rest = t[m.end() :]
+            if key == "car_value" and re.match(r"없", rest):
+                target[key] = 0
+            elif a := AMOUNT.match(rest):
+                target[key] = money(a)
+            else:
+                continue
+            said.append(("부모 " if parent else "") + f"{name} {man(target[key])}")
+
+    regions = [full for short, full in REGIONS.items() if short in t]
+    if regions:
+        prof["wanted_regions"] = regions
+        said.append("·".join(SHORT[r] for r in regions))
+
+    if prof["parents"]:
+        prof["parents"]["included"] = True
+
+    missing = []
+    if "birth_date" not in prof and "student_status" not in prof:
+        missing.append("나이")
+    for key, name in (
+        ("is_married", "혼인 여부"),
+        ("is_homeless", "무주택 여부"),
+        ("monthly_income", "월소득"),
+        ("total_assets", "자산"),
+        ("car_value", "자동차"),
+    ):
+        if key not in prof:
+            missing.append(name)
+    return Parsed(profile=prof, today=ref, said=said, missing=missing)
+
+
+# ---------- 답 만들기 ----------
+
+HELP = (
+    "LH 청년 임대 공고 비서예요. 조건을 한 줄로 보내 주면 열린 공고 중 신청할 수 있는 것을 "
+    "공고문 쪽수와 함께 알려 드려요.\n\n"
+    f"예) {EXAMPLE}\n\n"
+    "· 금액은 만 원 단위로 써요 (250 = 250만 원)\n"
+    "· 대학생·취준생이면 '대학생'을 넣어요\n"
+    "· 부모 정보(2순위): 부모 2인 부모 소득 500 부모 자산 20000\n"
+    "· 마감된 공고를 보려면 '기준 12/15'처럼 날짜를 붙여요\n\n"
+    "보낸 조건은 판정에만 쓰고 저장하지 않아요."
+)
+
+
+def _short_title(title: str) -> str:
+    t = re.sub(r"^\[[^\]]*\]\s*", "", title)
+    return t if len(t) <= 26 else t[:25] + "…"
+
+
+def _when(iso: str | None) -> str:
+    if not iso:
+        return "마감 미정"
+    d = dt.datetime.fromisoformat(iso)
+    hour = f" {d.hour}시" if "T" in iso else ""
+    return f"마감 {d.month}/{d.day}{hour}"
+
+
+def _pages(decision) -> str:
+    pages = sorted({c.citation.page for c in decision.eligibility if c.citation})
+    return f"공고문 {', '.join(map(str, pages[:3]))}쪽" if pages else ""
+
+
+def answer(p: Parsed, site: str) -> str:
+    from .contracts import UserProfile
+    from .open_notices import judge_open_notices
+
+    profile = UserProfile(**p.profile)
+    results = judge_open_notices(profile, today=p.today, include_hidden=True)
+    ok = [r for r in results if r.shown and r.action == "ACTION"]
+    hold = [r for r in results if r.shown and r.action == "HOLD"]
+    hidden = [r for r in results if not r.shown]
+
+    lines = [f"알아들은 조건: {', '.join(p.said)}"]
+    if p.missing:
+        lines.append(f"빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
+    lines.append(f"기준일 {p.today.month}/{p.today.day}")
+
+    if not ok and not hold:
+        if all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
+            lines.append(
+                "\n지금 열린 공고가 없어요. '기준 12/15'처럼 날짜를 붙이면 그날 기준으로 볼 수 있어요."
+            )
+        else:
+            lines.append("\n지금 조건으로 신청할 수 있는 공고가 없어요.")
+    if ok:
+        lines.append(f"\n✅ 신청할 수 있어요 ({len(ok)})")
+        for r in ok:
+            d = r.decision
+            via = " · 대학생 자격" if profile.student_status == "university" else ""
+            capped = (
+                profile.max_monthly_rent is not None or profile.max_deposit is not None
+            )
+            rent = ""
+            if r.rent.known:
+                rent = (
+                    f" · 조건 맞는 집 {r.rent.affordable}/{r.rent.total}"
+                    if capped
+                    else f" · 집 {r.rent.total}곳"
+                )
+            lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
+            lines.append(
+                f"  {d.eligible_rank}순위{via} · {_when(r.apply_end)}{rent} · {_pages(d)}"
+            )
+    if hold:
+        lines.append(f"\n❔ 확인이 더 필요해요 ({len(hold)})")
+        for r in hold:
+            if r.rules_source == "none":
+                need = "판정 기준을 아직 정리하지 않은 공고라 공고문을 직접 봐 주세요"
+            else:
+                need = (
+                    r.decision.missing_info[0]
+                    if r.decision.missing_info
+                    else "공고 확인"
+                )
+            lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
+            lines.append(f"  필요: {need}")
+    if hidden:
+        lines.append(f"\n🔕 넘긴 공고 {len(hidden)}건")
+        for r in hidden[:3]:
+            why = (r.filtered_reason or "").replace("자격 기준에 맞지 않음: ", "")
+            lines.append(
+                f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)} ({why})"
+            )
+    lines.append(f"\n자세히: {site}")
+
+    text = "\n".join(lines)
+    return text if len(text) <= TEXT_LIMIT else text[: TEXT_LIMIT - 1] + "…"
+
+
+def reply(text: str) -> dict:
+    """카카오 스킬 응답 v2.0. 말풍선 1개와 바로가기 버튼."""
+    return {
+        "version": "2.0",
+        "template": {
+            "outputs": [{"simpleText": {"text": text}}],
+            "quickReplies": [
+                {"label": "예시로 해보기", "action": "message", "messageText": EXAMPLE},
+                {
+                    "label": "대학생 예시",
+                    "action": "message",
+                    "messageText": EXAMPLE_STUDENT,
+                },
+                {"label": "사용법", "action": "message", "messageText": "사용법"},
+            ],
+        },
+    }
+
+
+def handle(body: dict, site: str, today: dt.date) -> dict:
+    """스킬 요청 하나를 처리한다. 어떤 경우에도 카카오 형식으로 답한다."""
+    try:
+        req = (body or {}).get("userRequest") or {}
+        utterance = str(req.get("utterance") or "").strip()
+        if len(utterance) > MAX_LEN:
+            return reply(
+                f"조금 짧게 보내 주세요 ({MAX_LEN}자 이내). 조건만 한 줄로 쓰면 돼요."
+            )
+        if re.fullmatch(r"(사용법|도움말|help|시작|안녕.*)", utterance):
+            return reply(HELP)
+        parsed = parse(utterance, today)
+        if not parsed.understood:
+            return reply(HELP)
+        text = answer(parsed, site)
+        log.info(
+            "kakao: 조건 %d개, 빠진 것 %d개", len(parsed.said), len(parsed.missing)
+        )
+        return reply(text)
+    except Exception as e:  # noqa: BLE001 - 카카오에는 항상 답해야 한다
+        log.warning("kakao 처리 실패: %s", type(e).__name__)
+        return reply("잠깐 문제가 생겼어요. 조금 뒤에 다시 보내 주세요.")

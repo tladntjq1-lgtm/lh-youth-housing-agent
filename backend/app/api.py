@@ -263,6 +263,19 @@ def search_notices(req: SearchRequest) -> dict:
     return {"today": today.isoformat(), "notices": [r.model_dump() for r in results]}
 
 
+@app.post("/kakao/skill")
+def kakao_skill(body: dict, request: Request) -> dict:
+    """카카오톡 챗봇 스킬 (#48). 한 줄 조건 → 조건 검색과 같은 판정. 모델을 부르지 않아 5초 안에 답한다.
+    보낸 조건은 저장하지 않는다. 카카오는 요청에 서명을 붙이지 않으니 여기서는 읽기만 한다."""
+    from . import kakao
+    from .open_notices import KST
+
+    host = request.headers.get("host", "")
+    local = host.startswith(("localhost", "127.0.0.1", "testserver"))
+    site = f"{'http' if local else 'https'}://{host}/"
+    return kakao.handle(body, site, dt.datetime.now(KST).date())
+
+
 @app.post("/api/runs")
 def run(
     req: RunRequest, request: Request, x_guest_id: str | None = Header(default=None)
