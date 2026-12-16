@@ -3,6 +3,7 @@ import type {
   Example,
   HistoryItem,
   NoticeEvent,
+  OpenNotice,
   Scenario,
   StreamEvent,
   UserProfile,
@@ -128,4 +129,18 @@ export function sendApproval(
   onEvent: (e: StreamEvent) => void,
 ) {
   return stream(`/api/threads/${encodeURIComponent(threadId)}/approval`, { approval }, onEvent)
+}
+
+// 조건 검색 (#19). 모델을 부르지 않아 횟수 제한에 세지 않는다. 숨긴 공고도 이유와 함께 온다.
+export async function searchNotices(
+  profile: Omit<UserProfile, 'user_id'>,
+  today: string,
+): Promise<{ today: string; notices: OpenNotice[] }> {
+  const res = await fetch('/api/open-notices', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile, today: today || null, include_hidden: true }),
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  return res.json()
 }

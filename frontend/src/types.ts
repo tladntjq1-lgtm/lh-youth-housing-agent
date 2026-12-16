@@ -30,7 +30,12 @@ export interface Decision {
   eligible_rank?: number | null
   eligibility: Criterion[]
   documents: { name: string; citation?: Citation | null }[]
-  schedule: { name: string; start?: string | null; end?: string | null; citation?: Citation | null }[]
+  schedule: {
+    name: string
+    start?: string | null
+    end?: string | null
+    citation?: Citation | null
+  }[]
   missing_info: string[]
   proposed_action?: { type: string; status: string } | null
   decided_at: string
@@ -74,6 +79,18 @@ export interface NoticeEvent {
   detail_url?: string | null
 }
 
+export interface ParentsInfo {
+  included: boolean
+  household_size?: number | null
+  monthly_income?: number | null
+  total_assets?: number | null
+  car_value?: number | null
+  is_homeless?: boolean | null
+}
+
+export type WelfareStatus = 'none' | 'basic_livelihood' | 'near_poverty' | 'single_parent'
+export type StudentStatus = 'none' | 'university' | 'job_seeker'
+
 export interface UserProfile {
   user_id: string
   birth_date?: string | null
@@ -83,8 +100,39 @@ export interface UserProfile {
   monthly_income?: number | null
   total_assets?: number | null
   car_value?: number | null
-  parents: { included: boolean; monthly_income?: number | null; household_size?: number | null }
+  welfare_status?: WelfareStatus
+  student_status?: StudentStatus
+  parents: ParentsInfo
+  current_region?: string | null
   wanted_regions: string[]
+  max_monthly_rent?: number | null
+  max_deposit?: number | null
+}
+
+// 조건 검색 (#19). backend/app/open_notices.py NoticeResult
+export interface House {
+  address: string
+  unit: string
+  house_type: string
+  gender: string
+  area?: number | null
+  deposit: number
+  monthly_rent: number
+}
+
+export interface OpenNotice {
+  pan_id: string
+  version: number
+  title: string
+  region: string
+  supply_type: string
+  apply_end?: string | null
+  rules_source: 'agent' | 'manual' | 'none'
+  action: Action
+  shown: boolean
+  filtered_reason?: string | null
+  decision: Decision
+  rent: { known: boolean; total: number; affordable: number; cheapest: House[] }
 }
 
 export interface HistoryItem {

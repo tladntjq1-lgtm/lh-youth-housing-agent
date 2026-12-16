@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import api
 from app import graph as g
+from app.config import MANUAL_DIR as MANUAL
 from app.limits import LimitExceeded, RateLimiter, client_ip
 
 
@@ -261,3 +262,60 @@ def test_scenario_replay_matches_expectations(client, sid):
         s for s in client.get("/api/scenarios").json()["scenarios"] if s["id"] == sid
     )
     assert play(client, scenario) == []
+
+
+# ---------- 조건 검색 (#19) ----------
+
+
+def search_body(**over):
+    base = json.loads(
+        (MANUAL / "profiles" / "guest-a.json").read_text(encoding="utf-8")
+    )
+    base.pop("_note", None)
+    base.pop("user_id", None)
+    body = {"profile": base, "today": "2026-12-15", "include_hidden": True}
+    body.update(over)
+    return body
+
+
+def test_search_with_typed_profile(client):
+    r = client.post("/api/open-notices", json=search_body())
+    assert r.status_code == 200
+    out = r.json()
+    assert out["today"] == "2026-12-15"
+    seoul = next(n for n in out["notices"] if n["pan_id"] == "2015122300021160")
+    assert seoul["action"] == "ACTION" and seoul["shown"]
+    assert seoul["decision"]["eligible_rank"] == 3
+    # 적재 파일이 없는 서버에서도 저장소의 예제 주택목록으로 월세를 본다
+    assert seoul["rent"]["known"] and seoul["rent"]["total"] == 193
+    assert 0 < seoul["rent"]["affordable"] <= 193
+
+
+def test_search_income_change_moves_notice_to_hidden(client):
+    body = search_body()
+    body["profile"]["monthly_income"] = 5_200_000
+    body["profile"]["parents"] = {
+        "included": True,
+        "household_size": 2,
+        "monthly_income": 4_000_000,
+        "total_assets": 200_000_000,
+        "car_value": 15_000_000,
+        "is_homeless": False,
+    }
+    out = client.post("/api/open-notices", json=body).json()
+    seoul = next(n for n in out["notices"] if n["pan_id"] == "2015122300021160")
+    assert seoul["action"] == "SILENT" and not seoul["shown"]
+    assert seoul["filtered_reason"] == "자격 기준에 맞지 않음: 소득"
+    fails = [c for c in seoul["decision"]["eligibility"] if c["result"] == "fail"]
+    assert [c["criterion"] for c in fails] == ["소득"] and fails[0]["citation"][
+        "page"
+    ] == 3
+
+
+def test_search_rejects_bad_profile(client):
+    body = search_body()
+    body["profile"]["household_size"] = 0
+    assert client.post("/api/open-notices", json=body).status_code == 422
+    body = search_body()
+    body["profile"]["monthly_income"] = -1
+    assert client.post("/api/open-notices", json=body).status_code == 422
