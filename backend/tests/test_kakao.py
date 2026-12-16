@@ -56,6 +56,40 @@ def test_reads_each_condition(text, field, value):
     assert kakao.parse(text, TODAY).profile[field] == value
 
 
+@pytest.mark.parametrize(
+    "text,field,value",
+    [
+        ("무주택x", "is_homeless", False),
+        ("무주택 X", "is_homeless", False),
+        ("무주택 아님", "is_homeless", False),
+        ("무주택은 아니고", "is_homeless", False),
+        ("집 있음", "is_homeless", False),
+        ("주택 소유", "is_homeless", False),
+        ("무주택o", "is_homeless", True),
+        ("미혼x", "is_married", True),
+        ("미혼 아님", "is_married", True),
+        ("결혼 안 함", "is_married", False),
+        ("차x", "car_value", 0),
+        ("차 없어요", "car_value", 0),
+    ],
+)
+def test_reads_negation(text, field, value):
+    assert kakao.parse(text, TODAY).profile[field] == value
+
+
+def test_negated_student_and_welfare_are_not_set():
+    p = kakao.parse("대학생x 수급자 아님 27세", TODAY).profile
+    assert "student_status" not in p and "welfare_status" not in p
+
+
+def test_not_homeless_is_silent():
+    text = skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")["template"][
+        "outputs"
+    ][0]["simpleText"]["text"]
+    assert "유주택" in text and "신청할 수 있어요" not in text
+    assert "무주택" in text  # 넘긴 이유
+
+
 def test_near_poverty_is_not_car():
     p = kakao.parse("차상위 자산 100", TODAY).profile
     assert p["welfare_status"] == "near_poverty" and p.get("car_value") is None
