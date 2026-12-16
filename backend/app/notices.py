@@ -162,6 +162,28 @@ def search_notice(
     return [RetrievedChunk(**{**r, "score": round(float(r["score"]), 3)}) for r in rows]
 
 
+def version_text(pan_id: str, version: int) -> dict[int, str] | None:
+    """그 버전에 적재된 공고문 본문(쪽 → 글). 그 버전 본문이 따로 없으면 None.
+    정정 전후 비교(pre_gate 비실질, #17)에 쓴다. 이전 버전 청크로 대신 찾는 검색과 달리 정확히 그 버전만 본다."""
+    if backend_for(pan_id) == "pgvector":
+        rows = _Pg.conn.execute(
+            "SELECT page, text FROM notice_chunks WHERE pan_id = %s AND version = %s "
+            "ORDER BY page, chunk_id",
+            [pan_id, version],
+        ).fetchall()
+    else:
+        if version != notice_version(pan_id):
+            return None
+        _, chunks, _, _ = _Memory.index(pan_id, version)
+        rows = [(c.page, c.text) for c in chunks]
+    if not rows:
+        return None
+    pages: dict[int, str] = {}
+    for page, text in rows:
+        pages[page] = pages.get(page, "") + text
+    return pages
+
+
 def notice_chunks(pan_id: str, version: int | None = None) -> list[dict]:
     """공고 한 버전의 청크 전부. 서브에이전트가 뽑은 인용문이 원문에 있는지 확인할 때 쓴다."""
     if backend_for(pan_id) == "pgvector":

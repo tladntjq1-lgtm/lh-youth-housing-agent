@@ -186,7 +186,8 @@ def test_coordinator_delegates_and_writes_files():
             subagent_type="eligibility-judge",
             description=f"{PAN} v1 {uid} 판정",
         ),
-        call("evaluate_eligibility", pan_id=PAN, version=1, user_id=uid),
+        # 모델은 user_id를 고를 수 없다. 서버가 넣어 준다 (수업 S3-2 Profile Tool)
+        call("evaluate_eligibility", pan_id=PAN, version=1),
         AIMessage(content="판정 끝"),
         AIMessage(content="ACTION 3순위, 근거는 공고문 3쪽"),
     ]
@@ -196,3 +197,14 @@ def test_coordinator_delegates_and_writes_files():
     assert r["decision"]["action"] == "ACTION"
     assert r["decision"]["eligible_rank"] == 3
     assert r["summary"] == "ACTION 3순위, 근거는 공고문 3쪽"
+
+
+def test_profile_tool_has_no_user_id_argument():
+    """모델이 다른 사람의 프로필을 고를 수 없게 도구 인자에 user_id가 없다 (수업 S3-2)."""
+    assert "user_id" not in t.evaluate_eligibility.args
+    assert set(t.evaluate_eligibility.args) == {"pan_id", "version"}
+
+
+def test_profile_tool_without_server_user_id_refuses():
+    out = t.evaluate_eligibility.invoke({"pan_id": PAN, "version": 1})
+    assert "user_id" in out and "없" in out

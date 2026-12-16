@@ -173,7 +173,7 @@ def test_s04_retry_finds_mislabeled_table(agent, monkeypatch):
 def test_s02_duplicate_is_silent_without_search(agent):
     run(agent, EVENT, profile("guest-b"))
     steps = [n for n, _ in run(agent, EVENT, profile("guest-b"))]
-    assert "retrieve" not in steps and "duplicate" in steps
+    assert "retrieve" not in steps and "pre_gate" in steps
     assert state(agent, profile("guest-b"))["decision"]["action"] == "SILENT"
 
 
@@ -182,7 +182,7 @@ def test_s02_duplicate_while_pending_keeps_approval(agent):
     run(agent, EVENT, profile("guest-a"))
     first = state(agent, profile("guest-a"))["decision"]
     steps = [n for n, _ in run(agent, EVENT, profile("guest-a"))]
-    assert steps == ["ingress", "duplicate", "__interrupt__"]
+    assert steps == ["ingress", "pre_gate", "__interrupt__"]
     s = state(agent, profile("guest-a"))
     assert s["approval"] == "pending" and s["decision"] == first
     tid = g.thread_id_for("guest-a", EVENT["pan_id"])
@@ -195,7 +195,7 @@ def test_s02_same_hash_with_new_version_is_duplicate(agent):
     run(agent, EVENT, profile("guest-b"))
     reposted = {**EVENT, "event_id": "evt-repost", "version": 2, "previous_version": 1}
     steps = [n for n, _ in run(agent, reposted, profile("guest-b"))]
-    assert "retrieve" not in steps and "duplicate" in steps
+    assert "retrieve" not in steps and "pre_gate" in steps
 
 
 def test_s03_correction_invalidates_pending_approval(agent):
@@ -215,6 +215,87 @@ def test_s03_correction_invalidates_pending_approval(agent):
     )
     assert s["decision"]["version"] == 2
     assert s["approval"] == "pending"
+
+
+# ---------- pre_gate: 중복·비실질·옛 버전·해결됨 (수업 S3-1, #17) ----------
+
+V2 = {
+    **EVENT,
+    "event_id": "evt-2015122300021160-v2",
+    "event_type": "correction",
+    "version": 2,
+    "previous_version": 1,
+    "content_hash": "sha256:changed",
+}
+
+
+def pages(**changed):
+    """버전별 쪽 본문. changed에 준 쪽만 v2에서 글이 바뀐다."""
+    base = {3: "소득 기준 표", 6: "제출서류 목록", 8: "서류제출 기간 12.18~12.22"}
+
+    def version_text(pan_id, version):
+        if version == 1:
+            return dict(base)
+        return {**base, **{int(k[1:]): v for k, v in changed.items()}}
+
+    return version_text
+
+
+def test_resolved_notice_arrived_after_deadline_is_silent(agent):
+    late = {**EVENT, "received_at": "2026-12-17T09:00:00+09:00"}  # 12/16 마감
+    steps = [n for n, _ in run(agent, late, profile("guest-a"))]
+    assert "retrieve" not in steps and "pre_gate" in steps
+    d = state(agent, profile("guest-a"), late)["decision"]
+    assert d["action"] == "SILENT" and "마감" in d["reason"]
+
+
+def test_old_version_arriving_late_is_silent(agent):
+    run(agent, V2, profile("guest-b"))
+    steps = [n for n, _ in run(agent, EVENT, profile("guest-b"))]  # v1이 늦게 옴
+    assert "retrieve" not in steps and "pre_gate" in steps
+    d = state(agent, profile("guest-b"))["decision"]
+    assert d["action"] == "SILENT" and "v2" in d["reason"]
+
+
+def test_non_substantive_correction_keeps_pending_approval(agent, monkeypatch):
+    monkeypatch.setattr(g, "version_text", pages())  # 본문이 하나도 안 바뀜
+    run(agent, EVENT, profile("guest-a"))
+    first = state(agent, profile("guest-a"))["decision"]
+    steps = [n for n, _ in run(agent, V2, profile("guest-a"))]
+    assert steps == ["ingress", "pre_gate", "__interrupt__"]
+    s = state(agent, profile("guest-a"))
+    assert s["approval"] == "pending" and s["decision"] == first
+    assert not any(h["approval"] == "invalidated" for h in s["history"])
+
+
+def test_non_substantive_correction_is_silent(agent, monkeypatch):
+    monkeypatch.setattr(g, "version_text", pages())
+    run(agent, EVENT, profile("guest-b"))
+    steps = [n for n, _ in run(agent, V2, profile("guest-b"))]
+    assert "retrieve" not in steps
+    d = state(agent, profile("guest-b"))["decision"]
+    assert d["action"] == "SILENT" and "비실질" in d["reason"]
+
+
+def test_substantive_correction_shows_changed_pages(agent, monkeypatch):
+    monkeypatch.setattr(g, "version_text", pages(p8="서류제출 기간 12.18~12.29"))
+    run(agent, EVENT, profile("guest-a"))
+    run(agent, V2, profile("guest-a"))
+    s = state(agent, profile("guest-a"))
+    assert any(
+        h["version"] == 1 and h["approval"] == "invalidated" for h in s["history"]
+    )
+    assert s["decision"]["version"] == 2 and s["decision"]["changed_pages"] == [8]
+    assert s["approval"] == "pending"
+
+
+def test_changed_pages_compares_page_text():
+    assert g.changed_pages("p", 1, 2, pages(p8="바뀜", p9="새 쪽")) == [8, 9]
+    assert g.changed_pages("p", 1, 2, pages()) == []
+    # 한쪽 본문이 없으면 비교할 수 없다 (None)
+    assert (
+        g.changed_pages("p", 1, 2, lambda pan, v: None if v == 2 else {1: "a"}) is None
+    )
 
 
 def test_s06_pending_approval_survives_restart(tmp_path):

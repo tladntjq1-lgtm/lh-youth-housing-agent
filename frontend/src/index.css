@@ -564,3 +564,12 @@ main[hidden] {
 .fail-list li {
   margin: 2px 0;
 }
+
+/* 정정 전후 비교 (#17) */
+.changed {
+  margin: 4px 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--hold);
+  background: var(--hold-bg);
+}

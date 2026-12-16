@@ -6,6 +6,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
 from ..config import MANUAL_DIR, VAR_DIR
@@ -156,9 +157,16 @@ def decide(event: NoticeEvent, profile: UserProfile, notice: dict | None) -> Dec
 
 
 @tool
-def evaluate_eligibility(pan_id: str, version: int, user_id: str) -> str:
-    """공고 조사 결과(rules.json)와 /profiles/{user_id}.json을 비교해 자격을 판정하고 결과 파일을 저장한다.
+def evaluate_eligibility(pan_id: str, version: int, config: RunnableConfig) -> str:
+    """공고 조사 결과(rules.json)와 지금 사용자의 프로필을 비교해 자격을 판정하고 결과 파일을 저장한다.
     숫자 비교는 코드가 한다. 결과 파일 경로와 요약을 돌려준다."""
+    # 사용자는 모델이 아니라 서버가 정한다 (수업 S3-2 Profile Tool). 모델이 다른 사람 프로필을 고를 수 없다.
+    user_id = (config or {}).get("configurable", {}).get("user_id")
+    if not user_id:
+        return json.dumps(
+            {"error": "서버가 넣어 준 user_id가 없어 판정할 수 없어요."},
+            ensure_ascii=False,
+        )
     d = evaluate(pan_id, version, user_id)
     path = write_json(decision_path(user_id, pan_id, version), d.model_dump())
     return json.dumps(
