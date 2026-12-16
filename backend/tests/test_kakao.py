@@ -218,3 +218,28 @@ def test_parse_conditions_api():
     assert body["profile"]["monthly_income"] == 2_500_000
     assert body["profile"]["wanted_regions"] == ["서울특별시"]
     assert "자산" in body["missing"]
+
+
+@pytest.mark.parametrize(
+    "text, frm, until, said",
+    [
+        ("00년생", "2000-01-01", "2000-12-31", "2000년생"),
+        ("1999년생", "1999-01-01", "1999-12-31", "1999년생"),
+        ("99년 3월생", "1999-03-01", "1999-03-31", "1999년 3월생"),
+        ("99년 3월 5일생", "1999-03-05", None, "1999년 3월 5일생"),
+        ("2000.02.29", "2000-02-29", None, "2000년 2월 29일생"),
+        ("만 27세", "1998-12-17", "1999-12-16", "만 27세(1998~1999년생)"),
+    ],
+)
+def test_birth_year_forms(text, frm, until, said):
+    p = kakao.parse(text + " 미혼", TODAY)
+    assert p.profile["birth_date"] == frm
+    assert p.profile.get("birth_until") == until
+    assert said in p.said
+
+
+def test_uncovered_region_is_told():
+    text = skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
+    assert "인천 공고는 아직 다루지 않아요" in text

@@ -158,3 +158,44 @@ def test_run_rejects_bad_direct_profile():
         json={"event_id": "evt-2015122300021160-v1", "profile": {"monthly_income": -5}},
     )
     assert r.status_code == 422
+
+
+SEOUL_YOUTH = "2015122300021160"  # 1986-12-04 ~ 2007-12-03 출생
+
+
+def _age(r):
+    return next(c for c in r.decision.eligibility if c.criterion == "나이")
+
+
+def test_birth_year_on_boundary_is_unknown():
+    base = "미혼 무주택 월소득 250 자산 3000 차 0 서울"
+    edge = results(f"86년생 {base}")[SEOUL_YOUTH]
+    assert _age(edge).result == "unknown" and "생일까지" in _age(edge).user_value
+    assert edge.decision.action != "ACTION"
+    assert _age(results(f"86년 12월 20일생 {base}")[SEOUL_YOUTH]).result == "pass"
+    assert _age(results(f"86년 3월생 {base}")[SEOUL_YOUTH]).result == "fail"
+    inside = results(f"00년생 {base}")[SEOUL_YOUTH]
+    assert _age(inside).result == "pass" and "2000년생" in _age(inside).user_value
+
+
+def test_ask_answers_place_and_documents(monkeypatch):
+    from app import ask as ask_mod
+    from app.api import _load_event
+
+    event = _load_event("evt-2015122300021160-v1")
+    lines = ask_mod.place_lines(event, "나 구로구에서 신청 가능해?")
+    assert len(lines) == 1 and "구로구 집이 없어요" in lines[0] and "금천구" in lines[0]
+    assert "11곳" in ask_mod.place_lines(event, "종로구 집 있어?")[0]
+    assert "경기도 지역이라" in ask_mod.place_lines(event, "수원에 살 수 있어?")[0]
+    assert ask_mod.place_lines(event, "몇 순위야?") == []
+
+    # 구·시만 묻는 말은 모델 없이 답한다
+    monkeypatch.setattr(
+        ask_mod, "answer_question", lambda *a: (_ for _ in ()).throw(AssertionError)
+    )
+    a = ask_mod.ask(
+        event,
+        profile("99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울"),
+        "구로구에 집 있어?",
+    )
+    assert a.model is None and "구로구" in a.text

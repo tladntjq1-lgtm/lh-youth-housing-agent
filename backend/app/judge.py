@@ -115,10 +115,20 @@ def judge(
         age_result, age_value = "unknown", "생년월일 모름"
         missing.append("생년월일")
     else:
-        in_range = r["from"] <= profile.birth_date <= r["to"]
-        age_value = f"{profile.birth_date} 출생 (공고일 기준 만 {_age(profile.birth_date, rules['reference_date'])}세)"
+        in_range = birth_in(profile, r["from"], r["to"])
+        if profile.birth_until:
+            age_value = birth_text(profile)
+        else:
+            age_value = f"{profile.birth_date} 출생 (공고일 기준 만 {_age(profile.birth_date, rules['reference_date'])}세)"
         allowed = rules.get("students_allowed", ["university", "job_seeker"])
-        age_result = "pass" if in_range or profile.student_status in allowed else "fail"
+        if profile.student_status in allowed or in_range == "pass":
+            age_result = "pass"
+        elif in_range == "unknown":
+            age_result = "unknown"
+            age_value += " · 나이 기준 경계라 생일까지 알려 주세요"
+            missing.append("생일(월·일)")
+        else:
+            age_result = "fail"
     criteria.append(
         criterion(
             "나이",
@@ -180,6 +190,30 @@ def judge(
         schedule=schedule,
         rank_checks=rank_checks,
     )
+
+
+def birth_in(profile: UserProfile, lo: str, hi: str) -> str:
+    """출생일이 [lo, hi] 안인지. 생일을 정확히 모르면(birth_until) 범위가 걸칠 때 unknown."""
+    if profile.birth_date is None:
+        return "unknown"
+    a, b = profile.birth_date, profile.birth_until or profile.birth_date
+    if lo <= a and b <= hi:
+        return "pass"
+    if b < lo or a > hi:
+        return "fail"
+    return "unknown"
+
+
+def birth_text(profile: UserProfile) -> str:
+    """'2000-03-05 출생', '2000년생', '1999-03 출생', '1998-12-17 ~ 1999-12-16 출생'."""
+    a, b = profile.birth_date, profile.birth_until
+    if not b or a == b:
+        return f"{a} 출생"
+    if a[4:] == "-01-01" and b[4:] == "-12-31" and a[:4] == b[:4]:
+        return f"{a[:4]}년생 (생일 모름)"
+    if a[:7] == b[:7]:
+        return f"{a[:7]} 출생 (일 모름)"
+    return f"{a} ~ {b} 출생"
 
 
 def _age(birth: str, ref: str) -> int:
@@ -418,12 +452,8 @@ def _rank(
 
 
 def _documents(pan_id, notice, profile, rank, retrieved) -> list[DocumentItem]:
-    age_ok = (
-        profile.birth_date is not None
-        and notice["rules"]["birth_date_range"]["from"]
-        <= profile.birth_date
-        <= notice["rules"]["birth_date_range"]["to"]
-    )
+    r = notice["rules"]["birth_date_range"]
+    age_ok = birth_in(profile, r["from"], r["to"]) == "pass"
     wanted = {
         "always": True,
         "student_university": not age_ok and profile.student_status == "university",

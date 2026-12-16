@@ -273,7 +273,7 @@ export default function App() {
   // 내 조건 (#19): 예제 대신 한 줄로 넣은 조건으로 공고를 받아 본다
   const [mine, setMine] = useState<UserProfile | null>(null)
   const [mineLine, setMineLine] = useState(
-    '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기',
+    '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기',
   )
   const [mineHeard, setMineHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
 
@@ -608,7 +608,7 @@ export default function App() {
                   maxLength={300}
                   value={mineLine}
                   onChange={(e) => setMineLine(e.target.value)}
-                  placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기"
+                  placeholder="예: 99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기"
                 />
                 <button type="submit" className="secondary" disabled={busy || !mineLine.trim()}>
                   알아듣기

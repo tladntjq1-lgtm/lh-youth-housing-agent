@@ -193,11 +193,18 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
             rule="19~39세",
         )
     else:
-        ok = g["birth_from"] <= profile.birth_date <= g["birth_to"]
+        from .judge import birth_in, birth_text
+
+        result = birth_in(profile, g["birth_from"], g["birth_to"])
         age = Criterion(
             criterion="나이",
-            result="pass" if ok else "fail",
-            user_value=f"{profile.birth_date} 출생",
+            result=result,
+            user_value=birth_text(profile)
+            + (
+                " · 나이 기준 경계라 생일까지 알려 주세요"
+                if result == "unknown"
+                else ""
+            ),
             rule=f"19~39세 ({g['birth_from']} ~ {g['birth_to']} 출생)",
         )
     youth = [

@@ -36,6 +36,8 @@ const REGIONS = [
   '경상남도',
   '제주특별자치도',
 ]
+// 공고문을 확인해 판정·안내하는 시·도. 다른 시·도는 공고를 넣기 전까지 고르게 하지 않는다
+const COVERED = ['서울특별시', '경기도']
 const SHORT = (r: string) => r.replace(/특별자치도|특별자치시|특별시|광역시|도$/, '')
 
 const WELFARE: Record<WelfareStatus, string> = {
@@ -52,7 +54,10 @@ const STUDENT: Record<StudentStatus, string> = {
 
 // 금액은 만원 단위로 입력받는다 (520 → 5,200,000원)
 interface Form {
+  // 생일(정확) 또는 태어난 해. 둘 다 모르면 한 줄 입력에서 받은 출생일 범위(span)
   birth_date: string
+  birth_year: string
+  birth_span: { from: string; until: string } | null
   is_married: boolean
   is_homeless: boolean
   household_size: string
@@ -77,6 +82,8 @@ interface Form {
 
 const EMPTY: Form = {
   birth_date: '',
+  birth_year: '',
+  birth_span: null,
   is_married: false,
   is_homeless: true,
   household_size: '1',
@@ -113,9 +120,30 @@ function count(s: string): number | null {
   return s.trim() === '' ? null : Number(s)
 }
 
+// '2000년생'은 태어난 해 칸으로, '만 27세'처럼 해가 걸치는 범위는 span으로 둔다
+function birthFields(p: UserProfile): Pick<Form, 'birth_date' | 'birth_year' | 'birth_span'> {
+  const a = p.birth_date ?? ''
+  const b = p.birth_until ?? ''
+  if (!b || a === b) return { birth_date: a, birth_year: a.slice(0, 4), birth_span: null }
+  const wholeYear =
+    a.slice(4) === '-01-01' && b.slice(4) === '-12-31' && a.slice(0, 4) === b.slice(0, 4)
+  if (wholeYear) return { birth_date: '', birth_year: a.slice(0, 4), birth_span: null }
+  return { birth_date: '', birth_year: '', birth_span: { from: a, until: b } }
+}
+
+function birthOf(f: Form): Pick<UserProfile, 'birth_date' | 'birth_until'> {
+  if (f.birth_date) return { birth_date: f.birth_date, birth_until: null }
+  if (/^\d{4}$/.test(f.birth_year.trim())) {
+    const y = f.birth_year.trim()
+    return { birth_date: `${y}-01-01`, birth_until: `${y}-12-31` }
+  }
+  if (f.birth_span) return { birth_date: f.birth_span.from, birth_until: f.birth_span.until }
+  return { birth_date: null, birth_until: null }
+}
+
 function fromProfile(p: UserProfile): Form {
   return {
-    birth_date: p.birth_date ?? '',
+    ...birthFields(p),
     is_married: !!p.is_married,
     is_homeless: p.is_homeless !== false,
     household_size: String(p.household_size),
@@ -141,7 +169,7 @@ function fromProfile(p: UserProfile): Form {
 
 function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
   return {
-    birth_date: f.birth_date || null,
+    ...birthOf(f),
     is_married: f.is_married,
     is_homeless: f.is_homeless,
     household_size: count(f.household_size) ?? 1,
@@ -455,16 +483,16 @@ function Section({
 }
 
 const ONE_LINE_EXAMPLES: [string, string][] = [
-  ['27세 청년', '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
+  ['99년생 청년', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
   [
     '3인 가족 2순위',
-    '27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
+    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
   ],
   [
     '대학생',
-    '대학생 21살 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
+    '05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
   ],
-  ['종로구만', '27세 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
+  ['종로구만', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
 ]
 
 // ---------- 화면 ----------
@@ -586,7 +614,7 @@ export default function NoticeSearch({
               maxLength={300}
               value={line}
               onChange={(e) => setLine(e.target.value)}
-              placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 구로구 경기"
+              placeholder="예: 99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 구로구 경기"
             />
             <button type="submit" className="wide" disabled={busy || !line.trim()}>
               {busy ? '찾는 중…' : '알아듣고 찾기'}
@@ -610,7 +638,8 @@ export default function NoticeSearch({
             ))}
           </div>
           <p className="muted small">
-            금액은 만 원 단위예요. '무주택x', '서울 거주', '구로구'처럼 써도 돼요. 저장하지 않아요.
+            금액은 만 원 단위예요. 나이는 '99년생'처럼, '무주택x', '서울 거주', '구로구'처럼 써도
+            돼요. 저장하지 않아요.
           </p>
           {heard && (
             <div className="heard small">
@@ -666,13 +695,45 @@ export default function NoticeSearch({
             <Fold title="기본" open>
               <div className="fgrid">
                 <label className="field">
-                  <span>생년월일</span>
+                  <span>태어난 해</span>
+                  <input
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="예: 2000"
+                    value={form.birth_year}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        birth_year: e.target.value.replace(/\D/g, ''),
+                        birth_date: '',
+                        birth_span: null,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>생일 (선택)</span>
                   <input
                     type="date"
                     value={form.birth_date}
-                    onChange={(e) => set('birth_date', e.target.value)}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        birth_date: e.target.value,
+                        birth_year: e.target.value.slice(0, 4) || f.birth_year,
+                        birth_span: null,
+                      }))
+                    }
                   />
                 </label>
+                {!form.birth_date && (form.birth_year || form.birth_span) && (
+                  <p className="muted small wide">
+                    {form.birth_span
+                      ? `${form.birth_span.from} ~ ${form.birth_span.until} 출생으로 봐요.`
+                      : `${form.birth_year}년생으로 봐요.`}{' '}
+                    나이 기준 경계에 걸리면 생일을 넣어 주세요.
+                  </p>
+                )}
                 <label className="field">
                   <span>학생·취준</span>
                   <select
@@ -791,9 +852,11 @@ export default function NoticeSearch({
                   </select>
                 </label>
               </div>
-              <p className="label">희망 시·도 (고르지 않으면 전체)</p>
+              <p className="label">
+                희망 시·도 <span className="muted">(지금은 서울·경기 공고만 다뤄요)</span>
+              </p>
               <div className="chips">
-                {REGIONS.slice(0, 3).map((r) => (
+                {COVERED.map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -803,22 +866,16 @@ export default function NoticeSearch({
                     {SHORT(r)}
                   </button>
                 ))}
-                <details className="more">
-                  <summary>그 밖</summary>
-                  <div className="chips">
-                    {REGIONS.slice(3).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        className={`pchip${form.wanted.includes(r) ? ' on' : ''}`}
-                        onClick={() => toggle('wanted', r)}
-                      >
-                        {SHORT(r)}
-                      </button>
-                    ))}
-                  </div>
-                </details>
               </div>
+              {form.wanted.some((r) => !COVERED.includes(r)) && (
+                <p className="muted small">
+                  {form.wanted
+                    .filter((r) => !COVERED.includes(r))
+                    .map(SHORT)
+                    .join('·')}{' '}
+                  공고는 아직 다루지 않아 결과에 나오지 않아요.
+                </p>
+              )}
               {placeSido.map((sido) => (
                 <div key={sido}>
                   <p className="label">
