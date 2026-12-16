@@ -62,8 +62,10 @@ def test_explain_keeps_text_when_numbers_match(monkeypatch):
     state = _decided_state()
     text = "소득이 920만 원으로 2순위 기준 816만 8,429원을 넘어 해당하지 않아요(공고문 3쪽)."
     monkeypatch.setattr(g, "get_llm", lambda *a, **k: FakeLLM(text))
+    monkeypatch.setattr(g, "resolve", lambda tier: ("fake-model", "x"))
     out = g.explain(state)["decision"]
-    assert out["reason"] == text and out["model"]
+    assert out["reason"] == text
+    assert out["model"] == "fake-model"
 
 
 def test_explain_falls_back_when_model_invents_a_number(monkeypatch):
