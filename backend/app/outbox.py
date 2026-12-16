@@ -50,7 +50,8 @@ def send_to_outbox(
     folder.mkdir(parents=True, exist_ok=True)
     out_id = f"out-{uuid.uuid4().hex[:8]}"
     path = folder / f"{out_id}.ics"
-    path.write_text(make_ics(decision, title), encoding="utf-8")
+    # .ics는 줄바꿈이 CRLF여야 한다. write_text는 윈도에서 \r\r\n으로 바꾸므로 바이트로 쓴다.
+    path.write_bytes(make_ics(decision, title).encode("utf-8"))
     return OutboxItem(
         id=out_id,
         event_id=decision.event_id,
