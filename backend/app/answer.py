@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .contracts import Citation, RetrievedChunk
 from .llm import get_llm, resolve
 from .notices import search_notice
+from .numcheck import unknown_numbers
 
 log = logging.getLogger(__name__)
 
@@ -74,8 +75,7 @@ def answer_question(
             retrieved=retrieved,
         )
 
-    llm = get_llm("fast")
-    if llm is None:
+    def top_chunk() -> Answer:
         top = chunks[0]
         return Answer(
             question=question,
@@ -86,9 +86,19 @@ def answer_question(
             trace_id=_trace_id(),
         )
 
-    msg = llm.invoke(PROMPT.format(question=question, context=_context(chunks)))
+    llm = get_llm("fast")
+    if llm is None:
+        return top_chunk()
+
+    context = _context(chunks)
+    msg = llm.invoke(PROMPT.format(question=question, context=context))
     # 화면은 글자 그대로 보여 주므로 굵게 표시(**)가 섞여 오면 뺀다
     text = str(msg.content).replace("**", "").strip()
+    # 근거와 질문에 없는 숫자를 말했으면 답을 버리고 가장 가까운 원문을 그대로 보여 준다
+    bad = unknown_numbers(text, context, question)
+    if bad:
+        log.warning("답에 근거에 없는 숫자 %s가 있어 원문을 보여 줍니다", bad)
+        return top_chunk()
     used = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text)})
     citations = [_cite(chunks[n - 1]) for n in used if 1 <= n <= len(chunks)]
     return Answer(
