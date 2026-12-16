@@ -175,7 +175,9 @@ def test_coordinator_delegates_and_writes_files():
     """조정자 → 공고 조사(task) → 자격 판정(task) 위임과 중간 파일. 모델 대신 정해진 답을 낸다."""
     profile = json.loads((CASES / "S01-01.json").read_text(encoding="utf-8"))["profile"]
     uid = profile["user_id"]
+    plan = ["공고 조사", "자격 판정", "일정·서류 정리", "결과 정리"]
     script = [
+        call("write_todos", todos=[{"content": c, "status": "pending"} for c in plan]),
         call(
             "task", subagent_type="notice-research", description=f"{PAN} v1 공고 조사"
         ),
@@ -189,6 +191,14 @@ def test_coordinator_delegates_and_writes_files():
         # 모델은 user_id를 고를 수 없다. 서버가 넣어 준다 (수업 S3-2 Profile Tool)
         call("evaluate_eligibility", pan_id=PAN, version=1),
         AIMessage(content="판정 끝"),
+        # ACTION이면 일정·서류 정리 서브에이전트에 맡긴다 (#16)
+        call(
+            "task",
+            subagent_type="schedule-docs",
+            description=f"{PAN} v1 일정·서류 정리",
+        ),
+        call("prepare_plan", pan_id=PAN, version=1),
+        AIMessage(content="정리 끝"),
         AIMessage(content="ACTION 3순위, 근거는 공고문 3쪽"),
     ]
     agent = subagents.build_agent(model=ToolFakeModel(messages=iter(script)))
@@ -196,7 +206,63 @@ def test_coordinator_delegates_and_writes_files():
     assert t.fs_path(t.rules_path(PAN, 1)).exists()
     assert r["decision"]["action"] == "ACTION"
     assert r["decision"]["eligible_rank"] == 3
-    assert r["summary"] == "ACTION 3순위, 근거는 공고문 3쪽"
+    assert r["summary"] == "ACTION 3순위, 근거는 공고문 3쪽" and not r["guarded"]
+    assert r["rules_updated"]
+    assert [x["content"] for x in r["todos"]] == plan
+    # 중간 파일 → 결과물: 체크리스트와 캘린더 초안
+    checklist = t.fs_path(t.plan_path(uid, PAN, 1, "checklist.md")).read_text(
+        encoding="utf-8"
+    )
+    ics = t.fs_path(t.plan_path(uid, PAN, 1, "calendar.ics")).read_text(
+        encoding="utf-8"
+    )
+    assert "- [ ] 주민등록표등본" in checklist and "공고문" in checklist
+    assert ics.count("BEGIN:VEVENT") == 3
+    assert r["files"] == [
+        t.rules_path(PAN, 1),
+        t.decision_path(uid, PAN, 1),
+        t.plan_path(uid, PAN, 1, "checklist.md"),
+        t.plan_path(uid, PAN, 1, "calendar.ics"),
+    ]
+
+
+def test_prepare_plan_only_for_action():
+    save_rules(manual_rules())
+    case = json.loads((CASES / "S05-01b.json").read_text(encoding="utf-8"))  # SILENT
+    profile = case["profile"]
+    t.write_json(t.profile_path(profile["user_id"]), profile)
+    cfg = {"configurable": {"user_id": profile["user_id"]}}
+    t.evaluate_eligibility.invoke({"pan_id": PAN, "version": 1}, cfg)
+    out = json.loads(t.prepare_plan.invoke({"pan_id": PAN, "version": 1}, cfg))
+    assert out["action"] == "SILENT" and out["files"] == []
+    assert not t.fs_path(
+        t.plan_path(profile["user_id"], PAN, 1, "calendar.ics")
+    ).exists()
+
+
+def test_guard_replaces_summary_that_contradicts_decision():
+    """조정자의 마지막 정리가 판정 파일과 다르면(행동, 숫자) 코드가 만든 정리로 바꾼다 (가드)."""
+    profile = json.loads((CASES / "S01-01.json").read_text(encoding="utf-8"))["profile"]
+    script = [
+        call("task", subagent_type="notice-research", description="조사"),
+        call("record_rules", pan_id=PAN, version=1, rules=manual_rules().model_dump()),
+        AIMessage(content="조사 끝"),
+        call("task", subagent_type="eligibility-judge", description="판정"),
+        call("evaluate_eligibility", pan_id=PAN, version=1),
+        AIMessage(content="판정 끝"),
+        AIMessage(content="SILENT예요. 소득 기준 5,000,000원을 넘어요(공고문 4쪽)."),
+    ]
+    agent = subagents.build_agent(model=ToolFakeModel(messages=iter(script)))
+    r = subagents.run(PAN, 1, profile, agent=agent)
+    assert r["guarded"]
+    assert r["summary"].startswith("ACTION") and "3순위" in r["summary"]
+
+
+def test_run_rejects_bad_input():
+    with pytest.raises(ValueError):
+        subagents.run("../../etc", 1, {"user_id": "guest-a"}, agent=object())
+    with pytest.raises(ValueError):
+        subagents.run(PAN, 0, {"user_id": "guest-a"}, agent=object())
 
 
 def test_profile_tool_has_no_user_id_argument():

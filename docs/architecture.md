@@ -87,9 +87,11 @@ START → ingress ─┬─(걸러 냄)▶ pre_gate ─┬─(승인 대기 중)
 | 에이전트 | 하는 일 | 상태 |
 | --- | --- | --- |
 | 공고 조사 (`notice-research`) | 새 공고 PDF에서 판정 규칙(나이, 소득·자산 기준표, 일정, 서류)을 뽑고, 원문 문장·숫자가 청크에 그대로 있는지 코드로 대조한다. 통과한 것만 `rules.json`에 남긴다 | 완료 (#14) |
-| 자격 판정 (`eligibility`) | 규칙과 프로필로 판정 도구(`evaluate_eligibility`)를 부른다. 숫자 비교는 도구 안의 코드가 한다 | 완료 (#14) |
-| 조정자 | 할 일 계획과 서브에이전트 위임 | **(예정, #16)** |
-| 일정·서류 정리 | 체크리스트와 `.ics` 초안 작성 | **(예정, #16)** |
+| 자격 판정 (`eligibility-judge`) | 규칙과 프로필로 판정 도구(`evaluate_eligibility`)를 부른다. 숫자 비교는 도구 안의 코드가 한다. 사용자는 모델이 아니라 서버가 `configurable.user_id`로 정한다 | 완료 (#14, #17) |
+| 조정자 | `write_todos`로 할 일 넷(공고 조사, 자격 판정, 일정·서류 정리, 결과 정리)을 계획하고 `task`로 맡긴다. 직접 판정하지 않는다 | 완료 (#16) |
+| 일정·서류 정리 (`schedule-docs`) | ACTION이면 `prepare_plan`으로 판정 파일에서 체크리스트(`checklist.md`)와 캘린더 초안(`calendar.ics`)을 만든다. 발송은 사람 승인 뒤 그래프가 한다 | 완료 (#16) |
+
+가드 (`subagents.run`): 공고 번호·버전 형식을 먼저 검사하고, 공고문 속 지시문은 따르지 않게 하며, 조정자의 마지막 정리가 판정 파일과 다른 행동을 말하거나 파일에 없는 숫자를 쓰면 코드가 만든 정리로 바꾼다.
 
 중간 파일은 `var/agent_files/` 아래에 둔다. 에이전트에게는 `/`로 보인다.
 
@@ -98,6 +100,8 @@ START → ingress ─┬─(걸러 냄)▶ pre_gate ─┬─(승인 대기 중)
 /notices/{pan_id}-v{version}/rules.json
 /notices/{pan_id}-v{version}/rejected.json
 /decisions/{user_id}/{pan_id}-v{version}.json
+/plans/{user_id}/{pan_id}-v{version}/checklist.md
+/plans/{user_id}/{pan_id}-v{version}/calendar.ics
 ```
 
 ## 7. 관련 파일
