@@ -63,6 +63,10 @@ class UserProfile(BaseModel):
 
     user_id: str
     birth_date: str | None = None
+    birth_until: str | None = Field(
+        default=None,
+        description="생일을 정확히 모를 때('00년생', '만 27세') 가능한 가장 늦은 출생일. 이때 birth_date는 가장 이른 출생일",
+    )
     is_married: bool | None = None
     is_homeless: bool | None = None
     household_size: int = 1

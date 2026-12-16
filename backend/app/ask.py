@@ -16,7 +16,7 @@ from langsmith import traceable
 from pydantic import BaseModel, Field
 
 from .answer import answer_question
-from .contracts import Citation, Criterion, NoticeEvent, UserProfile
+from .contracts import Citation, Criterion, DocumentItem, NoticeEvent, UserProfile
 from .graph import MAX_RETRY, retrieve
 from .judge import Judgement, judge
 
@@ -152,20 +152,78 @@ def renumber(text: str, n_chunks: int) -> str:
     return re.sub(r"\[(\d+)\]", sub, text)
 
 
+def place_lines(event: dict, question: str) -> list[str]:
+    """질문에 구·시가 있으면 이 공고에서 그 구·시의 집 수를 붙인다 (#19). 판정은 지역을 묻지 않으므로 따로 답한다."""
+    from .houses import house_list_path, read_house_list
+    from .places import SIDO_OF, find_places, place_of
+
+    places = find_places(question)
+    if not places:
+        return []
+    ev = NoticeEvent(**event)
+    path = house_list_path(ev, False)
+    counts: dict[str, int] = {}
+    if path:
+        for h in read_house_list(path):
+            if (pl := place_of(h.address)) is not None:
+                counts[pl] = counts.get(pl, 0) + 1
+    top = ", ".join(
+        f"{k} {v}곳" for k, v in sorted(counts.items(), key=lambda x: -x[1])[:3]
+    )
+    lines = []
+    for pl in places:
+        if SIDO_OF.get(pl) != ev.region:
+            lines.append(
+                f"· {pl}: {SIDO_OF.get(pl, '')} 지역이라 이 공고({ev.region})에는 없어요."
+            )
+        elif not path:
+            lines.append(
+                f"· {pl}: 이 공고는 구·시별 주택 목록이 없어 공고문에서 단지를 확인해 주세요."
+            )
+        elif counts.get(pl):
+            lines.append(f"· {pl}: 이 공고에 {pl} 집이 {counts[pl]}곳 있어요.")
+        else:
+            lines.append(
+                f"· {pl}: 이 공고에는 {pl} 집이 없어요."
+                + (f" 집이 많은 곳: {top}" if top else "")
+            )
+    return lines
+
+
+def document_lines(j: Judgement, question: str) -> tuple[list[str], list[DocumentItem]]:
+    """질문에 '서류'가 있으면 내 조건에 맞춘 제출 서류를 붙인다."""
+    if "서류" not in question or not j.documents:
+        return [], []
+    pages = sorted({d.citation.page for d in j.documents if d.citation})
+    where = f" (공고문 {', '.join(map(str, pages))}쪽)" if pages else ""
+    return ["제출 서류: " + ", ".join(d.name for d in j.documents) + where], j.documents
+
+
 @traceable(run_type="chain", name="ask_question")
 def ask(event: dict, profile: dict, question: str) -> AskAnswer:
     question = question.strip()[:MAX_QUESTION]
     if is_eligibility(question):
         j = _judge(event, profile)
         text, used = eligibility_text(j, question)
+        docs, doc_items = document_lines(j, question)
+        extra = place_lines(event, question) + docs
+        if extra:
+            text = "\n".join([text, *extra])
+        cites = _cites(used)
+        for d in doc_items:
+            if d.citation and d.citation not in cites:
+                cites.append(d.citation)
         return AskAnswer(
             kind="eligibility",
             question=question,
             text=text,
-            citations=_cites(used),
+            citations=cites,
             action=j.action,
             eligible_rank=j.eligible_rank,
         )
+    # '구로구에 집 있어?'처럼 구·시만 묻는 말은 주택 목록으로 바로 답한다 (모델을 부르지 않음)
+    if places := place_lines(event, question):
+        return AskAnswer(kind="notice", question=question, text="\n".join(places))
     a = answer_question(event["pan_id"], question)
     return AskAnswer(
         kind="notice",

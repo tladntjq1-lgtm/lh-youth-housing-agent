@@ -115,6 +115,8 @@ export type StudentStatus = 'none' | 'university' | 'job_seeker'
 export interface UserProfile {
   user_id: string
   birth_date?: string | null
+  // 생일을 정확히 모를 때 가장 늦은 출생일 (birth_date는 가장 이른 출생일)
+  birth_until?: string | null
   is_married?: boolean | null
   is_homeless?: boolean | null
   household_size: number

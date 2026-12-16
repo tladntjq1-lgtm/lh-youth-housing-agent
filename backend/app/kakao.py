@@ -40,8 +40,8 @@ REGIONS = {
 }
 SHORT = {v: k for k, v in REGIONS.items()}
 
-EXAMPLE = "27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15"
-EXAMPLE_STUDENT = "대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15"
+EXAMPLE = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15"
+EXAMPLE_STUDENT = "05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15"
 
 # ---------- 한 줄 조건 읽기 ----------
 
@@ -95,10 +95,22 @@ class Parsed:
         return bool(self.said)
 
 
-def _birth_for_age(age: int, today: dt.date) -> str:
-    """만 나이가 오늘과 공고일(지난 몇 주) 모두에서 같도록 생일을 반년 전으로 잡는다."""
-    b = today - dt.timedelta(days=182)
-    return b.replace(year=b.year - age).isoformat()
+def _years_before(d: dt.date, n: int) -> dt.date:
+    try:
+        return d.replace(year=d.year - n)
+    except ValueError:  # 2/29
+        return d.replace(year=d.year - n, day=28)
+
+
+def _span_for_age(age: int, today: dt.date) -> tuple[str, str]:
+    """오늘 만 N세인 사람의 출생일 범위: (N+1)년 전 다음 날 ~ N년 전 오늘."""
+    lo = _years_before(today, age + 1) + dt.timedelta(days=1)
+    return lo.isoformat(), _years_before(today, age).isoformat()
+
+
+def _span_for_month(y: int, mo: int) -> tuple[str, str]:
+    nxt = dt.date(y + mo // 12, mo % 12 + 1, 1)
+    return dt.date(y, mo, 1).isoformat(), (nxt - dt.timedelta(days=1)).isoformat()
 
 
 def _year(y: str) -> int:
@@ -135,20 +147,37 @@ def parse(text: str, today: dt.date) -> Parsed:
             pass
         t = _cut(t, m)
 
-    # 생년월일, 나이
-    if m := re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", t):
+    # 생년월일, 나이. 생일을 다 모르면 가능한 출생일 범위(birth_date ~ birth_until)로 둔다.
+    full = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", t) or re.search(
+        r"(\d{2}|\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*생?", t
+    )
+    if m := full:
         try:
-            prof["birth_date"] = dt.date(*map(int, m.groups())).isoformat()
-            said.append(f"{m.group(1)}년생")
+            b = dt.date(_year(m.group(1)), int(m.group(2)), int(m.group(3)))
+            prof["birth_date"] = b.isoformat()
+            said.append(f"{b.year}년 {b.month}월 {b.day}일생")
         except ValueError:
             pass
         t = _cut(t, m)
+    elif m := re.search(r"(\d{2}|\d{4})\s*년\s*(\d{1,2})\s*월\s*생", t):
+        y, mo = _year(m.group(1)), int(m.group(2))
+        if 1 <= mo <= 12:
+            prof["birth_date"], prof["birth_until"] = _span_for_month(y, mo)
+            said.append(f"{y}년 {mo}월생")
+        t = _cut(t, m)
     elif m := re.search(r"(\d{2}|\d{4})\s*년생", t):
-        prof["birth_date"] = dt.date(_year(m.group(1)), 7, 1).isoformat()
-        said.append(f"{_year(m.group(1))}년생")
+        y = _year(m.group(1))
+        prof["birth_date"], prof["birth_until"] = f"{y}-01-01", f"{y}-12-31"
+        said.append(f"{y}년생")
+        t = _cut(t, m)
     elif m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세|살)", t):
-        prof["birth_date"] = _birth_for_age(int(m.group(1)), ref)
-        said.append(f"{m.group(1)}세")
+        age = int(m.group(1))
+        prof["birth_date"], prof["birth_until"] = _span_for_age(age, ref)
+        y0, y1 = prof["birth_date"][:4], prof["birth_until"][:4]
+        said.append(
+            f"만 {age}세({y0}~{y1}년생)" if y0 != y1 else f"만 {age}세({y0}년생)"
+        )
+        t = _cut(t, m)
 
     # 예·아니오 항목. '무주택x', '무주택 아님', '미혼 X'처럼 뒤에 붙은 부정을 먼저 본다.
     def yes_no(pat: str) -> bool | None:
@@ -261,7 +290,7 @@ def parse(text: str, today: dt.date) -> Parsed:
 
     missing = []
     if "birth_date" not in prof and "student_status" not in prof:
-        missing.append("나이")
+        missing.append("나이(예: 99년생)")
     for key, name in (
         ("is_married", "혼인 여부"),
         ("is_homeless", "무주택 여부"),
@@ -281,6 +310,7 @@ HELP = (
     "공고문 쪽수와 함께 알려 드려요.\n\n"
     f"예) {EXAMPLE}\n\n"
     "· 금액은 만 원 단위로 써요 (250 = 250만 원)\n"
+    "· 나이는 '99년생', '1999.03.05'처럼 쓰면 정확해요 ('27세'는 만 나이로 봐요)\n"
     "· 대학생·취준생이면 '대학생'을 넣어요\n"
     "· 부모 정보(2순위): 부모 2인 부모 소득 500 부모 자산 20000\n"
     "· 마감된 공고를 보려면 '기준 12/15'처럼 날짜를 붙여요\n\n"
@@ -305,6 +335,9 @@ def _pages(decision) -> str:
     pages = sorted({c.citation.page for c in decision.eligibility if c.citation})
     return f"공고문 {', '.join(map(str, pages[:3]))}쪽" if pages else ""
 
+
+# 공고문을 확인해 판정·안내하는 시·도 (다른 곳은 공고를 넣기 전까지 다루지 않는다)
+COVERED = ("서울특별시", "경기도")
 
 MARK = {"pass": "✓", "fail": "✗", "unknown": "?"}
 
@@ -346,6 +379,11 @@ def answer(p: Parsed, site: str) -> str:
     if p.missing:
         lines.append(f"빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
     lines.append(f"기준일 {p.today.month}/{p.today.day}")
+    other = [SHORT[r] for r in p.profile.get("wanted_regions", []) if r not in COVERED]
+    if other:
+        lines.append(
+            f"※ {'·'.join(other)} 공고는 아직 다루지 않아요. 지금은 서울·경기 공고만 봐요."
+        )
 
     if not ok and not hold:
         if all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
