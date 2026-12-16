@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  askQuestion,
   getExamples,
   getHistory,
   getScenarios,
@@ -10,6 +11,7 @@ import {
 } from './api'
 import type {
   Action,
+  AskAnswer,
   Decision,
   Example,
   Expect,
@@ -243,6 +245,10 @@ export default function App() {
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [scenarios, setScenarios] = useState<Scenario[]>([])
   const [replay, setReplay] = useState<{ scenario: Scenario; lines: ReplayLine[] } | null>(null)
+  const [questions, setQuestions] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [qa, setQa] = useState<{ profile: string; q: string; a?: AskAnswer; error?: string }[]>([])
 
   useEffect(() => {
     getExamples()
@@ -250,6 +256,7 @@ export default function App() {
         setEvents(x.events)
         setProfiles(x.profiles)
         if (x.events[0]) setEventId(x.events[0].id)
+        setQuestions(x.questions ?? [])
       })
       .catch((e: Error) => setError(e.message))
     getScenarios()
@@ -329,6 +336,22 @@ export default function App() {
       setError((e as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  // 자격 질문 (#26): 고른 공고와 프로필로 묻는다. 새 답이 위로 온다.
+  async function ask(q: string) {
+    const question = q.trim()
+    if (!question || !eventId || asking) return
+    setAsking(true)
+    setDraft('')
+    try {
+      const a = await askQuestion(eventId, profileId, question)
+      setQa((list) => [{ profile: profileId, q: question, a }, ...list])
+    } catch (e) {
+      setQa((list) => [{ profile: profileId, q: question, error: (e as Error).message }, ...list])
+    } finally {
+      setAsking(false)
     }
   }
 
@@ -548,6 +571,73 @@ export default function App() {
               )}
             </section>
           )}
+
+          <section className="card ask">
+            <h3>이 공고에 물어보기</h3>
+            <p className="muted small">
+              고른 공고와 프로필({profileId})로 답해요. "나 해당돼?" 같은 자격 질문은 판정 코드가,
+              서류·일정 같은 공고 질문은 공고문 원문을 인용해 답해요. 판정 기록은 남지 않아요.
+            </p>
+            <div className="buttons">
+              {questions.map((q) => (
+                <button
+                  key={q}
+                  className="secondary small-btn"
+                  onClick={() => ask(q)}
+                  disabled={asking || busy}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <form
+              className="ask-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                ask(draft)
+              }}
+            >
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={200}
+                placeholder="예: 나 이 공고 해당돼?"
+                aria-label="질문"
+                disabled={asking}
+              />
+              <button type="submit" disabled={asking || busy || !draft.trim()}>
+                {asking ? '답 찾는 중' : '묻기'}
+              </button>
+            </form>
+            <ol className="qa">
+              {qa.map((item, i) => (
+                <li key={qa.length - i}>
+                  <p className="q">
+                    <span className="muted small">{item.profile}</span> {item.q}
+                  </p>
+                  {item.error && <p className="error-text">{item.error}</p>}
+                  {item.a && (
+                    <>
+                      <p className="a">{item.a.text}</p>
+                      <p className="muted small">
+                        {item.a.kind === 'eligibility'
+                          ? `판정 코드로 답함${item.a.action ? ` · ${item.a.action}` : ''}`
+                          : `공고문 인용 답변${item.a.model ? ` · ${item.a.model}` : ''}`}
+                      </p>
+                      {item.a.citations.map((c, k) => (
+                        <details key={k}>
+                          <summary>
+                            {item.a?.kind === 'notice' ? `[${k + 1}] ` : ''}근거: 공고문 {c.page}쪽
+                          </summary>
+                          <blockquote>{c.quote}</blockquote>
+                        </details>
+                      ))}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
 
           {history.length > 0 && (
             <section className="card">
