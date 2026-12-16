@@ -269,6 +269,16 @@ def _pages(decision) -> str:
     return f"공고문 {', '.join(map(str, pages[:3]))}쪽" if pages else ""
 
 
+MARK = {"pass": "✓", "fail": "✗", "unknown": "?"}
+
+
+def _ranks(decision) -> str:
+    """'순위 1✗ 2? 3✓'. 순위 결과가 없으면 빈 문자열."""
+    if not decision.rank_checks:
+        return ""
+    return "순위 " + " ".join(f"{c.rank}{MARK[c.result]}" for c in decision.rank_checks)
+
+
 def answer(p: Parsed, site: str) -> str:
     from .contracts import UserProfile
     from .open_notices import judge_open_notices
@@ -310,6 +320,8 @@ def answer(p: Parsed, site: str) -> str:
             lines.append(
                 f"  {d.eligible_rank}순위{via} · {_when(r.apply_end)}{rent} · {_pages(d)}"
             )
+            if ranks := _ranks(d):
+                lines.append(f"  {ranks}")
     if hold:
         lines.append(f"\n❔ 확인이 더 필요해요 ({len(hold)})")
         for r in hold:
@@ -322,7 +334,21 @@ def answer(p: Parsed, site: str) -> str:
                     else "공고 확인"
                 )
             lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
+            checks = {c.rank: c for c in r.decision.rank_checks}
+            if (
+                r.rules_source != "none"
+                and checks.get(3)
+                and checks[3].result == "fail"
+                and checks[2].result == "unknown"
+                and not profile.parents.included
+            ):
+                need = (
+                    "본인 소득·자산이 3순위 기준을 넘어요. 2순위(부모와 합산)로 볼 수 있으니 "
+                    "'부모 2인 부모 소득 300 부모 자산 10000'처럼 알려 주세요"
+                )
             lines.append(f"  필요: {need}")
+            if ranks := _ranks(r.decision):
+                lines.append(f"  {ranks}")
     if hidden:
         lines.append(f"\n🔕 넘긴 공고 {len(hidden)}건")
         for r in hidden[:3]:

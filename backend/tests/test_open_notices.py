@@ -99,7 +99,7 @@ def test_hidden_list_shows_closed_and_region_reasons():
     by_pan = {r.pan_id: r for r in results}
     seoul, north = by_pan[SEOUL], by_pan["2015122300021154"]
     assert not seoul.shown and seoul.filtered_reason == "신청 마감 (2026-12-16)"
-    assert not north.shown and north.filtered_reason == "자격 기준에 맞지 않음: 지역"
+    assert not north.shown and north.filtered_reason == "희망 지역 밖"
     # 보이는 공고가 먼저, 숨긴 공고는 뒤
     assert [r.shown for r in results] == sorted(
         (r.shown for r in results), reverse=True
@@ -142,3 +142,55 @@ def test_unresearched_notice_outside_wanted_region_is_silent():
     assert [c.criterion for c in d.eligibility] == ["지역"]
     p.wanted_regions = []
     assert decide(event, p, None).action == "HOLD"
+
+
+def seoul(p: dict):
+    [r] = [
+        x
+        for x in judge_open_notices(p, today=TODAY, include_hidden=True)
+        if x.pan_id == SEOUL
+    ]
+    return r.decision
+
+
+def test_rank_checks_show_every_rank():
+    """순위마다 결과와 이유를 남긴다. 화면이 '왜 이 순위인지'를 보여 준다 (#19)."""
+    d = seoul(profile("guest-a"))
+    assert [(c.rank, c.result) for c in d.rank_checks] == [
+        (1, "fail"),
+        (2, "unknown"),
+        (3, "pass"),
+    ]
+    assert "부모" in d.rank_checks[1].note
+    assert d.rank_checks[2].page == 3 and d.eligible_rank == 3
+
+
+def three_person_family(parent_income: int) -> dict:
+    p = profile("guest-a")
+    p["monthly_income"] = 6_500_000  # 3순위 본인 기준(4,576,036원) 초과
+    p["parents"] = {
+        "included": True,
+        "household_size": 2,
+        "monthly_income": parent_income,
+        "total_assets": 0,
+        "car_value": 0,
+        "is_homeless": True,
+    }
+    return p
+
+
+def test_three_person_family_gets_rank2_when_combined_income_fits():
+    d = seoul(three_person_family(1_000_000))  # 합산 750만 ≤ 3인 816만
+    assert d.action == "ACTION" and d.eligible_rank == 2
+    r2 = d.rank_checks[1]
+    assert r2.result == "pass" and "3인 가구" in r2.title
+    assert d.rank_checks[2].result == "fail"
+
+
+def test_three_person_family_fails_when_combined_income_too_high():
+    d = seoul(three_person_family(2_000_000))  # 합산 850만 > 3인 816만
+    assert d.action == "SILENT" and d.eligible_rank is None
+    r2 = d.rank_checks[1]
+    assert r2.result == "fail"
+    income = next(c for c in r2.criteria if c.criterion == "소득")
+    assert "8,500,000" in income.user_value and "8,168,429" in income.rule

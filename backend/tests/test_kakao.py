@@ -83,9 +83,9 @@ def test_negated_student_and_welfare_are_not_set():
 
 
 def test_not_homeless_is_silent():
-    text = skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")["template"][
-        "outputs"
-    ][0]["simpleText"]["text"]
+    text = skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
     assert "유주택" in text and "신청할 수 있어요" not in text
     assert "무주택" in text  # 넘긴 이유
 
@@ -178,3 +178,41 @@ def test_skill_rejects_long_message():
 def test_skill_bad_body_still_answers():
     r = TestClient(app).post("/kakao/skill", json={"nothing": 1})
     assert r.status_code == 200 and r.json()["version"] == "2.0"
+
+
+def test_skill_shows_ranks_and_asks_parents_when_over_rank3():
+    text = skill("27세 미혼 무주택 월소득 650 자산 3000 차 0 서울 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
+    assert "확인이 더 필요해요" in text
+    assert "순위 1✗ 2? 3✗" in text
+    assert "부모 소득" in text
+
+
+def test_skill_family_gets_rank2():
+    text = skill(
+        "27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 "
+        "부모 차 0 서울 기준 12/15"
+    )["template"]["outputs"][0]["simpleText"]["text"]
+    assert "신청할 수 있어요 (1)" in text and "2순위" in text
+    assert "순위 1✗ 2✓ 3✗" in text
+
+
+def test_skill_region_reason_is_wanted_region():
+    text = skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
+    assert "희망 지역 밖" in text
+
+
+def test_parse_conditions_api():
+    r = TestClient(app).post(
+        "/api/parse-conditions",
+        json={"text": "27세 미혼 무주택x 월소득 250 서울 기준 12/15"},
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["today"] == "2026-12-15"
+    assert body["profile"]["is_homeless"] is False
+    assert body["profile"]["monthly_income"] == 2_500_000
+    assert body["profile"]["wanted_regions"] == ["서울특별시"]
+    assert "자산" in body["missing"]

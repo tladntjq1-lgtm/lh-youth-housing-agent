@@ -229,6 +229,7 @@ def judge_node(state: AgentState) -> dict:
         reason=j.reason,
         eligible_rank=j.eligible_rank,
         eligibility=j.criteria,
+        rank_checks=j.rank_checks,
         documents=j.documents,
         schedule=j.schedule,
         missing_info=j.missing_info,

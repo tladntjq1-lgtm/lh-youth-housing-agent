@@ -154,6 +154,7 @@ def decide(event: NoticeEvent, profile: UserProfile, notice: dict | None) -> Dec
         reason=j.reason,
         eligible_rank=j.eligible_rank,
         eligibility=j.criteria,
+        rank_checks=j.rank_checks,
         documents=j.documents,
         schedule=j.schedule,
         missing_info=j.missing_info,

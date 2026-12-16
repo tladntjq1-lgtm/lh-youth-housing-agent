@@ -263,6 +263,27 @@ def search_notices(req: SearchRequest) -> dict:
     return {"today": today.isoformat(), "notices": [r.model_dump() for r in results]}
 
 
+class ParseRequest(BaseModel):
+    text: str = Field(max_length=300)
+
+
+@app.post("/api/parse-conditions")
+def parse_conditions(req: ParseRequest) -> dict:
+    """한 줄 조건을 읽어 프로필로 돌려준다 (#19). 카카오와 같은 읽기 규칙. 저장하지 않는다."""
+    from . import kakao
+    from .open_notices import KST
+
+    parsed = kakao.parse(req.text, dt.datetime.now(KST).date())
+    profile = UserProfile(**parsed.profile).model_dump()
+    profile["user_id"] = "search"
+    return {
+        "profile": profile,
+        "said": parsed.said,
+        "missing": parsed.missing,
+        "today": parsed.today.isoformat(),
+    }
+
+
 @app.post("/kakao/skill")
 def kakao_skill(body: dict, request: Request) -> dict:
     """카카오톡 챗봇 스킬 (#48). 한 줄 조건 → 조건 검색과 같은 판정. 모델을 부르지 않아 5초 안에 답한다.

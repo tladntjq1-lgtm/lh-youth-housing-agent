@@ -151,10 +151,15 @@ def judge_open_notices(
         if closed:
             reason = f"신청 마감 ({event.apply_end[:10]})"
         elif decision.action == "SILENT":
+            # 희망 지역·신청 이력은 자격이 아니라 사용자가 고른 것이라 따로 쓴다.
+            # '(지역)'만 쓰면 "사는 곳 때문에 안 된다"로 읽힐 수 있다.
             failed = [c.criterion for c in decision.eligibility if c.result == "fail"]
-            reason = "자격 기준에 맞지 않음" + (
-                f": {', '.join(failed)}" if failed else ""
-            )
+            own = {"지역": "희망 지역 밖", "신청이력": "이미 신청한 공고"}
+            elig = [c for c in failed if c not in own]
+            parts = (["자격 기준에 맞지 않음: " + ", ".join(elig)] if elig else []) + [
+                own[c] for c in failed if c in own
+            ]
+            reason = " · ".join(parts) or "자격 기준에 맞지 않음"
         elif rent.known and rent.affordable == 0:
             reason = "월세·보증금 상한 이하인 주택이 없음"
         if reason and not include_hidden:

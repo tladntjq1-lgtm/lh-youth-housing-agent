@@ -15,6 +15,7 @@ from .contracts import (
     Criterion,
     DocumentItem,
     NoticeEvent,
+    RankCheck,
     ScheduleItem,
     UserProfile,
 )
@@ -37,6 +38,7 @@ class Judgement:
     reason: str
     documents: list[DocumentItem] = field(default_factory=list)
     schedule: list[ScheduleItem] = field(default_factory=list)
+    rank_checks: list[RankCheck] = field(default_factory=list)
 
 
 def _cmp(value: int | None, limit: int | None) -> str:
@@ -143,7 +145,8 @@ def judge(
         )
 
     # 4. 순위별 소득·자산·자동차
-    rank, rank_criteria = _rank(profile, rules, criterion, missing)
+    rank_checks: list[RankCheck] = []
+    rank, rank_criteria = _rank(profile, rules, criterion, missing, rank_checks)
     criteria.extend(rank_criteria)
 
     # 행동 결정
@@ -170,6 +173,7 @@ def judge(
         reason=template_reason(action, criteria, rank),
         documents=documents,
         schedule=schedule,
+        rank_checks=rank_checks,
     )
 
 
@@ -178,22 +182,15 @@ def _age(birth: str, ref: str) -> int:
     return r.year - b.year - ((r.month, r.day) < (b.month, b.day))
 
 
-def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
-    """가장 높은 순위를 찾는다. 돌려주는 값: (순위 또는 None, 소득·자산·자동차 항목)."""
-    # 1순위: 수급자 등
-    r1 = rules["rank1"]
-    if profile.welfare_status in r1["welfare_status"]:
-        return 1, [
-            criterion(
-                "소득",
-                "pass",
-                f"{profile.welfare_status} (증명서 필요)",
-                "1순위: 수급자 등 자격 확인",
-                r1["page"],
-                r1["quote"],
-            )
-        ]
-
+def _rank(
+    profile: UserProfile,
+    rules: dict,
+    criterion,
+    missing: list[str],
+    checks: list[RankCheck],
+):
+    """가장 높은 순위를 찾는다. 돌려주는 값: (순위 또는 None, 소득·자산·자동차 항목).
+    checks에는 고른 순위와 상관없이 1·2·3순위마다 결과와 이유를 남긴다 (#19)."""
     candidates = []  # (순위, {항목: (결과, 사용자 값, 규칙, 인용)})
 
     # 2순위: 본인 + 부모 합산
@@ -275,6 +272,92 @@ def _rank(profile: UserProfile, rules: dict, criterion, missing: list[str]):
         ),
     }
     candidates.append((3, res3, r3["page"], []))
+
+    # 순위마다 결과 (화면 설명용). 근거 찾기는 고른 순위에서만 하므로 여기서는 쪽만 남긴다.
+    def overall(res: dict) -> str:
+        results = [v[0] for v in res.values()]
+        return (
+            "fail"
+            if "fail" in results
+            else "unknown"
+            if "unknown" in results
+            else "pass"
+        )
+
+    def plain(res: dict) -> list[Criterion]:
+        return [
+            Criterion(criterion=name, result=v[0], user_value=v[1], rule=v[2])
+            for name, v in res.items()
+        ]
+
+    r1 = rules["rank1"]
+    welfare = {
+        "basic_livelihood": "수급자",
+        "near_poverty": "차상위",
+        "single_parent": "한부모",
+    }.get(profile.welfare_status, "해당 없음")
+    rank1_ok = profile.welfare_status in r1["welfare_status"]
+    checks.append(
+        RankCheck(
+            rank=1,
+            result="pass" if rank1_ok else "fail",
+            title="1순위 수급자·차상위·한부모 가구",
+            page=r1["page"],
+            criteria=[
+                Criterion(
+                    criterion="소득",
+                    result="pass" if rank1_ok else "fail",
+                    user_value=welfare,
+                    rule="1순위: 수급자·차상위·한부모 가구",
+                )
+            ],
+            note=None
+            if rank1_ok
+            else "수급자·차상위·한부모 가구가 아니면 2·3순위로 봐요",
+        )
+    )
+    has_parents = p.included and p.household_size is not None
+    size2 = profile.household_size + (p.household_size or 0)
+    checks.append(
+        RankCheck(
+            rank=2,
+            result=overall(res2),
+            title=(
+                f"2순위 본인+부모 {size2}인 가구 합산"
+                if has_parents
+                else "2순위 본인+부모 합산"
+            ),
+            page=r2["page"],
+            criteria=plain(res2),
+            note=(
+                "부모 가구원 수·월소득·자산을 넣으면 볼 수 있어요"
+                if not has_parents
+                else (missing_rank2[0] if missing_rank2 else None)
+            ),
+        )
+    )
+    checks.append(
+        RankCheck(
+            rank=3,
+            result=overall(res3),
+            title="3순위 본인 소득·자산",
+            page=r3["page"],
+            criteria=plain(res3),
+        )
+    )
+
+    # 1순위: 수급자 등
+    if rank1_ok:
+        return 1, [
+            criterion(
+                "소득",
+                "pass",
+                f"{profile.welfare_status} (증명서 필요)",
+                "1순위: 수급자 등 자격 확인",
+                r1["page"],
+                r1["quote"],
+            )
+        ]
 
     def to_criteria(res: dict, page: int) -> list[Criterion]:
         return [criterion(name, *v[:3], page, v[3]) for name, v in res.items()]

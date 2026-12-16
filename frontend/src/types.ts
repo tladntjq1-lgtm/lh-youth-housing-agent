@@ -19,6 +19,23 @@ export interface Criterion {
   citation?: Citation | null
 }
 
+// 순위 하나의 결과 (#19): 왜 이 순위인지, 다른 순위는 왜 안 되는지
+export interface RankCheck {
+  rank: number
+  result: Result
+  title: string
+  page?: number | null
+  criteria: Criterion[]
+  note?: string | null
+}
+
+export interface ParsedConditions {
+  profile: UserProfile
+  said: string[]
+  missing: string[]
+  today: string
+}
+
 export interface Decision {
   decision_id: string
   event_id: string
@@ -43,6 +60,7 @@ export interface Decision {
   trace_id?: string | null
   // 정정으로 글이 바뀐 공고문 쪽 (#17)
   changed_pages?: number[]
+  rank_checks?: RankCheck[]
 }
 
 export interface OutboxItem {

@@ -573,3 +573,55 @@ main[hidden] {
   color: var(--hold);
   background: var(--hold-bg);
 }
+
+/* 한 줄로 말하기와 순위별 확인 (#19) */
+.one-line textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #c9d2dc;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+.heard {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f2f6fa;
+}
+.heard p {
+  margin: 2px 0;
+}
+.rank-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+.rank-list > li {
+  padding: 6px 8px;
+  margin: 4px 0;
+  border-radius: 8px;
+  border-left: 4px solid #c9d2dc;
+  background: #fafbfc;
+}
+.rank-list > li.pass {
+  border-left-color: var(--action, #2e7d32);
+}
+.rank-list > li.fail {
+  border-left-color: var(--silent, #9e9e9e);
+}
+.rank-list > li.unknown {
+  border-left-color: var(--hold, #f9a825);
+}
+.rank-list > li.chosen {
+  background: #eef7ee;
+}
+.rank-list > li .chip {
+  margin-left: 6px;
+}
+.rank-list ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}

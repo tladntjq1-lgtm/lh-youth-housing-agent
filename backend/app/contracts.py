@@ -100,6 +100,17 @@ class Criterion(BaseModel):
     citation: Citation | None = None
 
 
+class RankCheck(BaseModel):
+    """순위 하나의 결과 (#19). 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다."""
+
+    rank: int
+    result: Result
+    title: str = Field(description="예: '2순위 본인+부모 3인 가구 합산'")
+    page: int | None = Field(default=None, description="이 순위 기준이 있는 공고문 쪽")
+    criteria: list[Criterion] = Field(default_factory=list)
+    note: str | None = Field(default=None, description="더 알려 주면 볼 수 있는 것 등")
+
+
 class DocumentItem(BaseModel):
     name: str
     citation: Citation | None = None
@@ -138,6 +149,9 @@ class Decision(BaseModel):
     decided_at: str
     model: str | None = None
     trace_id: str | None = None
+    rank_checks: list[RankCheck] = Field(
+        default_factory=list, description="1·2·3순위마다 결과와 이유 (#19)"
+    )
     changed_pages: list[int] = Field(
         default_factory=list, description="정정으로 글이 바뀐 공고문 쪽 (#17)"
     )
