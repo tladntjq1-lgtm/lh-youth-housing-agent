@@ -1,11 +1,24 @@
 import { useEffect, useState } from 'react'
-import { getExamples, resetThread, runEvent, sendApproval, threadIdFor } from './api'
+import {
+  getExamples,
+  getHistory,
+  getScenarios,
+  resetThread,
+  runEvent,
+  sendApproval,
+  threadIdFor,
+} from './api'
 import type {
+  Action,
   Decision,
   Example,
+  Expect,
+  HistoryItem,
   NoticeEvent,
   OutboxItem,
   Result,
+  Scenario,
+  ScenarioStep,
   StreamEvent,
   UserProfile,
 } from './types'
@@ -17,6 +30,15 @@ const ACTION_LABEL = {
 } as const
 
 const RESULT_LABEL: Record<Result, string> = { pass: '충족', fail: '미충족', unknown: '확인 필요' }
+const APPROVAL_LABEL: Record<string, string> = {
+  none: '승인 필요 없음',
+  pending: '승인 대기',
+  approved: '승인해서 발송',
+  rejected: '거절해서 발송 안 함',
+  invalidated: '정정으로 무효 (발송 안 함)',
+}
+// 재생할 때 단계 사이에 쉬는 시간. 발표에서 화면이 바뀌는 걸 볼 수 있게.
+const PAUSE_MS = 1500
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
 
 function won(n?: number | null) {
@@ -29,6 +51,55 @@ function when(iso?: string | null) {
   const hh = String(d.getHours()).padStart(2, '0')
   const mm = String(d.getMinutes()).padStart(2, '0')
   return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]}) ${hh}:${mm}`
+}
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms))
+}
+
+// 재생 한 단계에서 실제로 일어난 일. scenarios.json의 expect와 비교한다.
+interface Got {
+  action: Action | null
+  waiting: string | null
+  searched: boolean
+  outbox: number
+  invalidated: number
+}
+
+interface ReplayLine {
+  text: string
+  ok: boolean
+  misses: string[]
+}
+
+function compare(expect: Expect | undefined, got: Got): string[] {
+  const misses: string[] = []
+  if (!expect) return misses
+  if (expect.action !== undefined && expect.action !== got.action)
+    misses.push(`판정 ${expect.action} 기대, 실제 ${got.action ?? '없음'}`)
+  if (expect.waiting !== undefined && expect.waiting !== (got.waiting !== null))
+    misses.push(expect.waiting ? '승인 대기가 없음' : '승인 대기가 남음')
+  if (expect.searched !== undefined && expect.searched !== got.searched)
+    misses.push(expect.searched ? '검색을 안 함' : '검색을 함')
+  if (expect.outbox !== undefined && expect.outbox !== got.outbox)
+    misses.push(`발송 ${expect.outbox}건 기대, 실제 ${got.outbox}건`)
+  if (expect.invalidated !== undefined && expect.invalidated !== got.invalidated)
+    misses.push(`무효 ${expect.invalidated}건 기대, 실제 ${got.invalidated}건`)
+  return misses
+}
+
+function describe(step: ScenarioStep, got: Got, events: Example<NoticeEvent>[]): string {
+  if (step.type === 'approval') {
+    const what = step.value === 'approved' ? '승인' : '거절'
+    return `${what} → 발송 ${got.outbox}건`
+  }
+  const ev = events.find((e) => e.id === step.event_id)?.data
+  const kind = ev?.event_type === 'correction' ? `정정 공고(v${ev.version})` : '공고'
+  let text = `${step.profile_id}에게 ${kind} 도착 → ${got.action ?? '판정 없음'}`
+  if (!got.searched) text += ', 검색 안 함'
+  if (got.invalidated) text += `, 이전 승인 ${got.invalidated}건 무효`
+  if (got.waiting) text += ', 승인 대기'
+  return text
 }
 
 function ProfileSummary({ p }: { p: UserProfile }) {
@@ -169,6 +240,9 @@ export default function App() {
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [history, setHistory] = useState<HistoryItem[]>([])
+  const [scenarios, setScenarios] = useState<Scenario[]>([])
+  const [replay, setReplay] = useState<{ scenario: Scenario; lines: ReplayLine[] } | null>(null)
 
   useEffect(() => {
     getExamples()
@@ -178,6 +252,9 @@ export default function App() {
         if (x.events[0]) setEventId(x.events[0].id)
       })
       .catch((e: Error) => setError(e.message))
+    getScenarios()
+      .then(setScenarios)
+      .catch(() => setScenarios([]))
   }, [])
 
   const event = events.find((e) => e.id === eventId)?.data
@@ -196,18 +273,46 @@ export default function App() {
     if (e.type === 'error') setError(e.message)
   }
 
-  async function send(fresh: boolean) {
-    if (!eventId || busy) return
-    setBusy(true)
-    setError(null)
+  function clearResult() {
     setSteps([])
     setDecision(null)
     setWaiting(null)
     setApproval(null)
     setOutbox([])
+    setHistory([])
+  }
+
+  // 화면을 갱신하면서, 이번 실행에서 일어난 일을 모아 돌려준다
+  async function tracked(
+    call: (cb: (e: StreamEvent) => void) => Promise<void>,
+    tid: string,
+  ): Promise<Got> {
+    const got: Got = { action: null, waiting: null, searched: false, outbox: 0, invalidated: 0 }
+    let failed: string | null = null
+    await call((e) => {
+      onEvent(e)
+      if (e.type === 'step' && e.node === 'retrieve') got.searched = true
+      if (e.type === 'decision') got.action = e.decision.action
+      if (e.type === 'approval_required') got.waiting = e.thread_id
+      if (e.type === 'done') got.outbox = e.outbox.length
+      if (e.type === 'error') failed = e.message
+    })
+    if (failed) throw new Error(failed)
+    const h = await getHistory(tid)
+    setHistory(h)
+    got.invalidated = h.filter((x) => x.approval === 'invalidated').length
+    return got
+  }
+
+  async function send(fresh: boolean) {
+    if (!eventId || busy) return
+    setBusy(true)
+    setError(null)
+    setReplay(null)
+    clearResult()
     try {
       if (fresh) await resetThread(threadId)
-      await runEvent(eventId, profileId, onEvent)
+      await tracked((cb) => runEvent(eventId, profileId, cb), threadId)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -219,7 +324,52 @@ export default function App() {
     if (!waiting || busy) return
     setBusy(true)
     try {
-      await sendApproval(waiting, a, onEvent)
+      await tracked((cb) => sendApproval(waiting, a, cb), waiting)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function threadOf(step: { event_id: string; profile_id: string }) {
+    const ev = events.find((e) => e.id === step.event_id)?.data
+    const pr = profiles.find((p) => p.id === step.profile_id)?.data
+    if (!ev || !pr) throw new Error(`예제가 없어요: ${step.event_id}, ${step.profile_id}`)
+    return threadIdFor(pr.user_id, ev.pan_id)
+  }
+
+  // 예제 재생 (#22): 시나리오의 단계를 차례로 실행하고, 단계마다 기대와 맞는지 표시한다
+  async function play(sc: Scenario) {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    clearResult()
+    const lines: ReplayLine[] = []
+    setReplay({ scenario: sc, lines })
+    try {
+      const runs = sc.steps.filter((s) => s.type === 'run')
+      for (const tid of new Set(runs.map(threadOf))) await resetThread(tid)
+      let pending: string | null = null
+      for (const [i, step] of sc.steps.entries()) {
+        if (i > 0) await sleep(PAUSE_MS)
+        let got: Got
+        if (step.type === 'run') {
+          clearResult()
+          setEventId(step.event_id)
+          setProfileId(step.profile_id)
+          const tid = threadOf(step)
+          got = await tracked((cb) => runEvent(step.event_id, step.profile_id, cb), tid)
+        } else {
+          if (!pending) throw new Error('승인을 기다리는 판정이 없어요')
+          const tid: string = pending
+          got = await tracked((cb) => sendApproval(tid, step.value, cb), tid)
+        }
+        pending = got.waiting
+        const misses = compare(step.expect, got)
+        lines.push({ text: describe(step, got, events), ok: misses.length === 0, misses })
+        setReplay({ scenario: sc, lines: [...lines] })
+      }
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -239,11 +389,74 @@ export default function App() {
 
       <main>
         <aside>
+          {scenarios.length > 0 && (
+            <section className="card">
+              <h3>시연 재생</h3>
+              <p className="muted small">
+                버튼을 누르면 시나리오의 단계를 차례로 실행해요. 승인·거절도 재생이 대신 눌러요.
+              </p>
+              <div className="scenario-buttons">
+                {scenarios.map((s) => (
+                  <button
+                    key={s.id}
+                    className={replay?.scenario.id === s.id ? '' : 'secondary'}
+                    onClick={() => play(s)}
+                    disabled={busy}
+                    title={s.summary}
+                  >
+                    {s.id} {s.name}
+                  </button>
+                ))}
+              </div>
+              {replay && (
+                <div className="replay">
+                  <p>
+                    <strong>
+                      {replay.scenario.id} {replay.scenario.name}
+                    </strong>{' '}
+                    {replay.scenario.summary}
+                  </p>
+                  <p className="say">말할 점: {replay.scenario.say}</p>
+                  <ol>
+                    {replay.lines.map((l, i) => (
+                      <li key={i} className={l.ok ? 'ok' : 'miss'}>
+                        {l.ok ? '✓' : '✗'} {l.text}
+                        {l.misses.length > 0 && (
+                          <span className="small"> ({l.misses.join(', ')})</span>
+                        )}
+                      </li>
+                    ))}
+                    {busy && replay.lines.length < replay.scenario.steps.length && (
+                      <li className="muted">
+                        {replay.lines.length + 1}/{replay.scenario.steps.length} 실행 중
+                      </li>
+                    )}
+                  </ol>
+                </div>
+              )}
+            </section>
+          )}
+
           <section className="card">
             <h3>1. 공고</h3>
+            {events.length > 1 && (
+              <select value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={busy}>
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.data.region} {e.data.supply_type}
+                    {e.data.event_type === 'correction' ? ` · 정정 v${e.data.version} (시연용)` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             {event ? (
               <>
-                <p className="title">{event.title}</p>
+                <p className="title">
+                  {event.event_type === 'correction' && (
+                    <span className="badge hold">정정 v{event.version}</span>
+                  )}{' '}
+                  {event.title}
+                </p>
                 <p className="muted">
                   {event.region} · {event.supply_type} · 접수 {event.apply_start} ~ {event.apply_end}
                 </p>
@@ -333,6 +546,20 @@ export default function App() {
                   ))}
                 </ul>
               )}
+            </section>
+          )}
+
+          {history.length > 0 && (
+            <section className="card">
+              <h3>이 공고의 판정 기록</h3>
+              <ul className="history">
+                {history.map((h, i) => (
+                  <li key={i}>
+                    v{h.version} · {h.action ?? '-'} · {APPROVAL_LABEL[h.approval] ?? h.approval}
+                    <span className="muted small"> {when(h.at)}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
         </div>

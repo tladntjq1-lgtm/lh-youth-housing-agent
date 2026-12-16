@@ -63,6 +63,7 @@ export interface Example<T> {
 
 export interface NoticeEvent {
   event_id: string
+  event_type: 'new' | 'correction' | 'duplicate'
   pan_id: string
   title: string
   region: string
@@ -84,4 +85,34 @@ export interface UserProfile {
   car_value?: number | null
   parents: { included: boolean; monthly_income?: number | null; household_size?: number | null }
   wanted_regions: string[]
+}
+
+export interface HistoryItem {
+  version: number
+  decision_id?: string | null
+  action?: Action | null
+  approval: string
+  outbox_ids: string[]
+  at: string
+}
+
+// 예제 재생 (#22). data/manual/scenarios.json
+export interface Expect {
+  action?: Action
+  waiting?: boolean
+  searched?: boolean
+  outbox?: number
+  invalidated?: number
+}
+
+export type ScenarioStep =
+  | { type: 'run'; event_id: string; profile_id: string; expect?: Expect }
+  | { type: 'approval'; value: 'approved' | 'rejected'; expect?: Expect }
+
+export interface Scenario {
+  id: string
+  name: string
+  summary: string
+  say: string
+  steps: ScenarioStep[]
 }

@@ -183,14 +183,15 @@ def explain(state: AgentState) -> dict:
         )
         prompt = (
             "너는 LH 청년 임대 공고 알림 비서다. 아래 판정 결과를 사용자에게 두 문장 이내 한국어로 설명해라.\n"
-            "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라.\n"
+            "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라. 마크다운 기호(**, # 등)는 쓰지 마라.\n"
             f"공고: {state['event']['title']}\n판정: {decision.action}"
             + (f" ({decision.eligible_rank}순위)" if decision.eligible_rank else "")
             + f"\n항목:\n{lines}\n부족한 정보: {', '.join(decision.missing_info) or '없음'}"
         )
         try:
             msg = llm.invoke(prompt)
-            text = str(msg.content).strip()
+            # 화면은 글자 그대로 보여 주므로 굵게 표시(**)가 섞여 오면 뺀다
+            text = str(msg.content).replace("**", "").strip()
             if text:
                 decision.reason = text
                 decision.model = resolve("fast")[0]
