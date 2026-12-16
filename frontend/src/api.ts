@@ -3,9 +3,9 @@ import type {
   Example,
   HistoryItem,
   NoticeEvent,
-  OpenNotice,
   ParsedConditions,
   Scenario,
+  SearchResult,
   StreamEvent,
   UserProfile,
 } from './types'
@@ -86,11 +86,17 @@ export async function askQuestion(
   eventId: string,
   profileId: string,
   question: string,
+  profile?: UserProfile | null,
 ): Promise<AskAnswer> {
   const res = await fetch('/api/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
-    body: JSON.stringify({ event_id: eventId, profile_id: profileId, question }),
+    body: JSON.stringify({
+      event_id: eventId,
+      profile_id: profileId,
+      question,
+      profile: profile ?? null,
+    }),
   })
   if (!res.ok) throw new Error(await failMessage(res))
   return res.json()
@@ -120,8 +126,18 @@ async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => v
   }
 }
 
-export function runEvent(eventId: string, profileId: string, onEvent: (e: StreamEvent) => void) {
-  return stream('/api/runs', { event_id: eventId, profile_id: profileId }, onEvent)
+// profile을 주면 예제 대신 직접 넣은 조건으로 판정한다 (#19)
+export function runEvent(
+  eventId: string,
+  profileId: string,
+  onEvent: (e: StreamEvent) => void,
+  profile?: UserProfile | null,
+) {
+  return stream(
+    '/api/runs',
+    { event_id: eventId, profile_id: profileId, profile: profile ?? null },
+    onEvent,
+  )
 }
 
 export function sendApproval(
@@ -136,7 +152,7 @@ export function sendApproval(
 export async function searchNotices(
   profile: Omit<UserProfile, 'user_id'>,
   today: string,
-): Promise<{ today: string; notices: OpenNotice[] }> {
+): Promise<SearchResult> {
   const res = await fetch('/api/open-notices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

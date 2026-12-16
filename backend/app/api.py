@@ -20,7 +20,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .contracts import ParentsInfo, UserProfile
@@ -157,11 +157,16 @@ def _stream_response(gen: Iterator[str]) -> StreamingResponse:
 class RunRequest(BaseModel):
     event_id: str = "evt-2015122300021160-v1"
     profile_id: str = "guest-a"
+    profile: dict | None = Field(
+        default=None,
+        description="직접 넣은 조건 (있으면 profile_id 대신). 이 스레드 판정 기록에만 남는다",
+    )
 
 
 class AskRequest(BaseModel):
     event_id: str = "evt-2015122300021160-v1"
     profile_id: str = "guest-a"
+    profile: dict | None = None
     question: str = Field(min_length=1, max_length=200)
 
 
@@ -185,6 +190,7 @@ class SearchProfile(UserProfile):
     car_value: int | None = MONEY
     parents: SearchParents = Field(default_factory=SearchParents)
     wanted_regions: list[str] = Field(default_factory=list, max_length=20)
+    wanted_places: list[str] = Field(default_factory=list, max_length=60)
     max_monthly_rent: int | None = MONEY
     max_deposit: int | None = MONEY
     applied_pan_ids: list[str] = Field(default_factory=list, max_length=50)
@@ -260,7 +266,14 @@ def search_notices(req: SearchRequest) -> dict:
     results = judge_open_notices(
         profile, today=today, include_hidden=req.include_hidden
     )
-    return {"today": today.isoformat(), "notices": [r.model_dump() for r in results]}
+    from .other_notices import others_for
+
+    others = others_for(profile, results, today)
+    return {
+        "today": today.isoformat(),
+        "notices": [r.model_dump() for r in results],
+        "others": [o.model_dump() for o in others],
+    }
 
 
 class ParseRequest(BaseModel):
@@ -297,13 +310,25 @@ def kakao_skill(body: dict, request: Request) -> dict:
     return kakao.handle(body, site, dt.datetime.now(KST).date())
 
 
+def _profile_of(req) -> dict:
+    """예제 프로필 또는 직접 넣은 조건 (#19). 직접 넣은 조건은 검사하고 user_id를 'me'로 둔다."""
+    if req.profile is None:
+        return _load("profiles", req.profile_id)
+    try:
+        data = SearchProfile(**{**req.profile, "user_id": "me"}).model_dump()
+    except ValidationError as exc:
+        raise HTTPException(422, "조건 형식이 맞지 않아요") from exc
+    data["user_id"] = "me"
+    return data
+
+
 @app.post("/api/runs")
 def run(
     req: RunRequest, request: Request, x_guest_id: str | None = Header(default=None)
 ) -> StreamingResponse:
     guest = _guest(x_guest_id)
     event = _load_event(req.event_id)
-    profile = _load("profiles", req.profile_id)
+    profile = _profile_of(req)
     _count(request, guest)
     if guest:
         profile["user_id"] = f"{guest}{GUEST_SEP}{profile['user_id']}"
@@ -320,7 +345,7 @@ def ask_question(
 
     guest = _guest(x_guest_id)
     event = _load_event(req.event_id)
-    profile = _load("profiles", req.profile_id)
+    profile = _profile_of(req)
     if not req.question.strip():
         raise HTTPException(422, "질문을 적어 주세요")
     _count(request, guest)

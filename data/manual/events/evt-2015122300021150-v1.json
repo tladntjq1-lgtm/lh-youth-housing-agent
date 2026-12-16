@@ -1,0 +1,48 @@
+{
+  "event_id": "evt-2015122300021150-v1",
+  "event_type": "new",
+  "pan_id": "2015122300021150",
+  "title": "[경기북부] 2026년 기숙사형 청년주택 예비입주자 모집공고 (구리시, 남성전용)",
+  "agency": "LH",
+  "region_code": "41",
+  "region": "경기도",
+  "upp_type_code": "13",
+  "type_code": "26",
+  "supply_type": "매입임대",
+  "target_group": "청년",
+  "status": "공고중",
+  "published_at": "2026-12-10",
+  "apply_start": null,
+  "apply_end": "2026-12-23",
+  "version": 1,
+  "previous_version": null,
+  "content_hash": "sha256:cc8b0bfe784ab363dac211c2e38f2363f976597ae07a413afaca39b986f26b27",
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021150&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026",
+  "attachments": [
+    {
+      "file_id": "69851493",
+      "name": "(261210)경기북부기숙사형청년주택예비입주자모집공고문.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69851493"
+    },
+    {
+      "file_id": "69851501",
+      "name": "(261210)경기북부기숙사형청년주택예비입주자모집공고문.pdf",
+      "kind": "notice_pdf",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69851501"
+    },
+    {
+      "file_id": "69851507",
+      "name": "(261210)경기북부기숙사형매입임대주택공급대상주택목록.xlsx",
+      "kind": "house_list",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69851507"
+    },
+    {
+      "file_id": "69851511",
+      "name": "기숙사형청년주택_QnA.hwpx",
+      "kind": "other",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69851511"
+    }
+  ],
+  "received_at": "2026-12-16T16:59:19+09:00"
+}

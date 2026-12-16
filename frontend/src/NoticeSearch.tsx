@@ -1,12 +1,17 @@
-// 조건 검색 (#19). 내 조건을 넣으면 공고 전체를 판정해 해당 / 확인 필요 / 조용히 넘긴 공고로 나눠 보여 준다.
-// 조용히 넘긴 공고(자격 미달, 마감, 월세·보증금 초과)도 이유와 함께 보여 줘서, 틀린 SILENT를 사용자가 알아챌 수 있게 한다 (fix-later 4).
-import { useState } from 'react'
+// 내 조건으로 찾기 (#19). 조건을 한 줄로 말하거나 입력칸에 넣으면 열린 공고를 모두 판정해
+// 신청 가능 / 확인 필요 / 넘긴 공고 / 직접 확인할 공고(판정하지 않는 유형)로 나눠 보여 준다.
+// 넘긴 공고도 이유와 함께 보여 줘서, 틀린 판정을 사용자가 알아챌 수 있게 한다 (fix-later 4).
+import { useState, type ReactNode } from 'react'
 import { parseConditions, searchNotices } from './api'
+import { PLACES, sidoOf } from './places'
 import type {
   Criterion,
   Example,
+  Fit,
   OpenNotice,
+  OtherNotice,
   RankCheck,
+  SearchResult,
   StudentStatus,
   UserProfile,
   WelfareStatus,
@@ -14,14 +19,14 @@ import type {
 
 const REGIONS = [
   '서울특별시',
+  '경기도',
+  '인천광역시',
   '부산광역시',
   '대구광역시',
-  '인천광역시',
   '광주광역시',
   '대전광역시',
   '울산광역시',
   '세종특별자치시',
-  '경기도',
   '강원특별자치도',
   '충청북도',
   '충청남도',
@@ -31,6 +36,7 @@ const REGIONS = [
   '경상남도',
   '제주특별자치도',
 ]
+const SHORT = (r: string) => r.replace(/특별자치도|특별자치시|특별시|광역시|도$/, '')
 
 const WELFARE: Record<WelfareStatus, string> = {
   none: '해당 없음',
@@ -62,7 +68,9 @@ interface Form {
   p_car: string
   p_homeless: boolean
   current_region: string
+  current_place: string
   wanted: string[]
+  places: string[]
   rent: string
   deposit: string
 }
@@ -83,8 +91,10 @@ const EMPTY: Form = {
   p_assets: '',
   p_car: '',
   p_homeless: true,
-  current_region: '서울특별시',
+  current_region: '',
+  current_place: '',
   wanted: [],
+  places: [],
   rent: '',
   deposit: '',
 }
@@ -120,8 +130,10 @@ function fromProfile(p: UserProfile): Form {
     p_assets: man(p.parents.total_assets),
     p_car: man(p.parents.car_value),
     p_homeless: p.parents.is_homeless !== false,
-    current_region: p.current_region ?? '서울특별시',
+    current_region: p.current_region ?? '',
+    current_place: p.current_place ?? '',
     wanted: [...p.wanted_regions],
+    places: [...(p.wanted_places ?? [])],
     rent: man(p.max_monthly_rent),
     deposit: man(p.max_deposit),
   }
@@ -149,7 +161,9 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
         }
       : { included: false },
     current_region: f.current_region || null,
+    current_place: f.current_place || null,
     wanted_regions: f.wanted,
+    wanted_places: f.places,
     max_monthly_rent: won(f.rent),
     max_deposit: won(f.deposit),
   }
@@ -164,132 +178,296 @@ function wonText(n: number) {
   return `${n.toLocaleString('ko-KR')}원`
 }
 
-function CriterionLine({ c }: { c: Criterion }) {
+function dday(end: string | null | undefined, today: string): string {
+  if (!end) return ''
+  const days = Math.round((Date.parse(end.slice(0, 10)) - Date.parse(today)) / 86400000)
+  const date = `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}`
+  if (days < 0) return `${date} 마감됨`
+  return days === 0 ? `${date} 오늘 마감` : `${date} 마감 (D-${days})`
+}
+
+const MARK = { pass: '✓', fail: '✗', unknown: '?' } as const
+const BADGE = { ACTION: '신청 가능', HOLD: '확인 필요', SILENT: '넘김' } as const
+const FIT_TONE: Record<Fit, string> = { 가능: 'pass', 확인: 'unknown', 어려움: 'fail' }
+
+// ---------- 작은 조각 ----------
+
+function Fold({
+  title,
+  badge,
+  open = false,
+  children,
+  className = '',
+}: {
+  title: ReactNode
+  badge?: ReactNode
+  open?: boolean
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <li>
-      <span className={`chip ${c.result}`}>{c.criterion}</span> 내 조건 {c.user_value} / 공고 기준{' '}
-      {c.rule}
-      {c.citation && <span className="muted"> (공고문 {c.citation.page}쪽)</span>}
+    <details className={`fold ${className}`} open={open}>
+      <summary>
+        <span className="fold-title">{title}</span>
+        {badge != null && <span className="fold-badge">{badge}</span>}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  )
+}
+
+function CriterionRow({ c }: { c: Criterion }) {
+  return (
+    <li className="crit">
+      <span className={`chip ${c.result}`}>
+        {MARK[c.result]} {c.criterion}
+      </span>
+      <span>
+        {c.user_value} <span className="muted">· 기준 {c.rule}</span>
+        {c.citation && <span className="pg">{c.citation.page}쪽</span>}
+      </span>
     </li>
   )
 }
 
-const MARK = { pass: '✓', fail: '✗', unknown: '?' } as const
-
-// 순위마다 결과와 이유 (#19). 고른 순위를 표시하고, 다른 순위가 왜 안 되는지 보여 준다.
+// 순위(또는 행복주택 계층)마다 결과와 이유. 고른 것을 표시하고, 다른 것은 왜 안 되는지 보여 준다.
 function RankChecks({ checks, chosen }: { checks: RankCheck[]; chosen?: number | null }) {
-  if (checks.length === 0) return null
+  const happy = checks.some((c) => c.group)
+  const picked = (c: RankCheck) =>
+    happy ? c.result === 'pass' && checks.find((x) => x.result === 'pass') === c : c.rank === chosen
   return (
-    <ul className="rank-list small">
-      {checks.map((c) => (
-        <li key={c.rank} className={`rank ${c.result}${c.rank === chosen ? ' chosen' : ''}`}>
-          <strong>
-            {MARK[c.result]} {c.title}
-          </strong>
-          {c.rank === chosen && <span className="chip pass">이 순위로 신청</span>}
-          {c.page != null && <span className="muted"> (공고문 {c.page}쪽)</span>}
-          <ul>
-            {c.criteria.map((x) => (
-              <li key={x.criterion}>
-                <span className={`chip ${x.result}`}>{x.criterion}</span> 내 조건 {x.user_value} /
-                기준 {x.rule}
-              </li>
-            ))}
-          </ul>
-          {c.note && <p className="muted">{c.note}</p>}
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="muted small">
+        {happy
+          ? '행복주택은 계층(대학생·청년)별로 소득·자산 기준이 달라요. 순위는 사는 곳으로 정해요.'
+          : '2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.'}
+      </p>
+      <ul className="rank-list">
+        {checks.map((c) => (
+          <li key={c.group ?? c.rank} className={`rank ${c.result}${picked(c) ? ' chosen' : ''}`}>
+            <div className="rank-head">
+              <strong>
+                {MARK[c.result]} {c.title}
+              </strong>
+              {picked(c) && <span className="chip pass">이걸로 신청</span>}
+              {c.page != null && <span className="pg">{c.page}쪽</span>}
+            </div>
+            <ul>
+              {c.criteria.map((x) => (
+                <CriterionRow key={x.criterion} c={x} />
+              ))}
+            </ul>
+            {c.note && <p className="note">{c.note}</p>}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
-function NoticeItem({ n }: { n: OpenNotice }) {
+function rankLabel(n: OpenNotice): string | null {
+  const d = n.decision
+  const group = d.rank_checks?.find((c) => c.group && c.result === 'pass')?.group
+  if (group)
+    return d.eligible_rank ? `${group} ${d.eligible_rank}순위` : `${group} · 순위는 사는 곳 따라`
+  return d.eligible_rank ? `${d.eligible_rank}순위` : null
+}
+
+function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
   const d = n.decision
   const tone = n.action === 'ACTION' ? 'action' : n.action === 'HOLD' ? 'hold' : 'silent'
   const failed = d.eligibility.filter((c) => c.result === 'fail')
+  const rank = rankLabel(n)
+  const places = n.rent.places ?? []
+  const byPlace = Object.entries(n.rent.by_place ?? {})
   return (
-    <li className={`notice-item ${tone}`}>
-      <div className="notice-head">
-        <span className={`badge ${tone}`}>{n.action}</span>
-        <strong>{n.title}</strong>
+    <li className={`ncard ${tone}`}>
+      <div className="ncard-head">
+        <span className={`badge ${tone}`}>{n.shown ? BADGE[n.action] : '넘김'}</span>
+        <div>
+          <strong className="ncard-title">{n.title}</strong>
+          <div className="facts">
+            <span>{SHORT(n.region)}</span>
+            <span>{n.supply_type}</span>
+            {n.apply_end && <span>{dday(n.apply_end, today)}</span>}
+            {rank && n.action === 'ACTION' && <span className="fact-strong">{rank}</span>}
+            {n.rent.known && (
+              <span>
+                {places.length > 0
+                  ? `${places.join('·')} 집 ${n.rent.in_places ?? 0}곳`
+                  : `집 ${n.rent.total}곳`}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
-      <p className="muted small">
-        {n.region} · {n.supply_type}
-        {n.apply_end ? ` · ${n.apply_end.slice(0, 10)} 마감` : ''}
-        {d.eligible_rank ? ` · ${d.eligible_rank}순위로 신청 가능` : ''}
-        {n.rules_source === 'none' ? ' · 공고 조사 전' : ''}
-      </p>
-      {n.filtered_reason && <p className="hidden-reason">숨긴 이유: {n.filtered_reason}</p>}
-      {failed.length > 0 && (
-        <ul className="fail-list small">
+
+      {n.filtered_reason && <p className="why-hidden">{n.filtered_reason}</p>}
+      {!n.shown && failed.length > 0 && (
+        <ul className="crit-list">
           {failed.map((c) => (
-            <CriterionLine key={c.criterion} c={c} />
+            <CriterionRow key={c.criterion} c={c} />
           ))}
         </ul>
       )}
       {n.action === 'HOLD' && d.missing_info.length > 0 && (
-        <p className="small">더 필요한 정보: {d.missing_info.join(', ')}</p>
+        <p className="need">더 알려 주세요: {d.missing_info.join(', ')}</p>
       )}
-      {(d.rank_checks?.length ?? 0) > 0 && (
-        <details className="small" open={n.action !== 'SILENT'}>
-          <summary>순위별 확인 (1·2·3순위)</summary>
-          <p className="muted">
-            2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.
-          </p>
-          <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
-        </details>
-      )}
-      {n.rent.known ? (
-        <details className="small">
-          <summary>
-            월세·보증금 상한 이하 주택 {n.rent.affordable}곳 / 전체 {n.rent.total}곳
-          </summary>
-          {n.rent.cheapest.length > 0 ? (
-            <ul>
-              {n.rent.cheapest.map((h) => (
-                <li key={`${h.address}-${h.unit}`}>
-                  {h.address} {h.unit} ({h.house_type}
-                  {h.area ? `, ${h.area}㎡` : ''}) · 보증금 {wonText(h.deposit)} · 월{' '}
-                  {wonText(h.monthly_rent)}
+
+      <div className="folds">
+        {(d.rank_checks?.length ?? 0) > 0 && (
+          <Fold
+            title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인 (1·2·3순위)'}
+          >
+            <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
+          </Fold>
+        )}
+        {d.documents.length > 0 && (
+          <Fold title="필요 서류" badge={`${d.documents.length}개`}>
+            <ul className="plain">
+              {d.documents.map((x) => (
+                <li key={x.name}>
+                  {x.name}
+                  {x.citation && <span className="pg">{x.citation.page}쪽</span>}
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="muted">상한 이하인 주택이 없어요.</p>
-          )}
-        </details>
-      ) : (
-        <p className="muted small">임대조건(공급주택목록)을 아직 모르는 공고예요.</p>
+          </Fold>
+        )}
+        {d.schedule.length > 0 && (
+          <Fold title="일정">
+            <ul className="plain">
+              {d.schedule.map((s) => (
+                <li key={s.name}>
+                  <strong>{s.name}</strong>{' '}
+                  <span className="muted">
+                    {s.start?.slice(0, 16).replace('T', ' ')}
+                    {s.end ? ` ~ ${s.end.slice(5, 16).replace('T', ' ')}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+        {n.rent.known && (
+          <Fold
+            title="집 목록"
+            badge={`조건 맞는 집 ${n.rent.affordable}곳 / 전체 ${n.rent.total}곳`}
+          >
+            {byPlace.length > 0 && (
+              <div className="place-chips">
+                {byPlace.map(([p, k]) => (
+                  <span key={p} className={`pchip${places.includes(p) ? ' on' : ''}`}>
+                    {p} {k}
+                  </span>
+                ))}
+              </div>
+            )}
+            {n.rent.cheapest.length > 0 ? (
+              <ul className="plain">
+                {n.rent.cheapest.map((h) => (
+                  <li key={`${h.address}-${h.unit}`}>
+                    {h.address} {h.unit}{' '}
+                    <span className="muted">
+                      ({h.house_type}
+                      {h.area ? `, ${h.area}㎡` : ''}
+                      {h.gender && h.gender !== '남여공용' ? `, ${h.gender}` : ''}) · 보증금{' '}
+                      {wonText(h.deposit)} · 월 {wonText(h.monthly_rent)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">조건에 맞는 집이 없어요.</p>
+            )}
+          </Fold>
+        )}
+      </div>
+      {n.detail_url && (
+        <a className="source" href={n.detail_url} target="_blank" rel="noreferrer">
+          LH 공고 원문 보기 ↗
+        </a>
       )}
     </li>
   )
 }
 
-function Group({ title, note, items }: { title: string; note: string; items: OpenNotice[] }) {
+function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
   return (
-    <section className="card">
-      <h3>
-        {title} <span className="muted">{items.length}건</span>
-      </h3>
-      <p className="muted small">{note}</p>
-      {items.length > 0 ? (
-        <ul className="notice-list">
-          {items.map((n) => (
-            <NoticeItem key={`${n.pan_id}-${n.version}`} n={n} />
+    <li className="ncard other">
+      <div className="ncard-head">
+        <span className="badge other">직접 확인</span>
+        <div>
+          <strong className="ncard-title">{o.title}</strong>
+          <div className="facts">
+            <span>{SHORT(o.region)}</span>
+            <span>{o.supply_type}</span>
+            {o.apply_end && <span>{dday(o.apply_end, today)}</span>}
+          </div>
+        </div>
+      </div>
+      <div className="fit">
+        <span className={`chip ${FIT_TONE[o.guide.youth]}`}>미혼 청년 {o.guide.youth}</span>
+        <span className={`chip ${FIT_TONE[o.guide.student]}`}>대학생 {o.guide.student}</span>
+        <span className="muted small">{o.guide.who}</span>
+      </div>
+      <Fold title="공고문에서 확인할 곳">
+        <ol className="plain">
+          {o.guide.check.map((c) => (
+            <li key={c}>{c}</li>
           ))}
-        </ul>
-      ) : (
-        <p className="muted small">없음</p>
+        </ol>
+      </Fold>
+      {o.detail_url && (
+        <a className="source" href={o.detail_url} target="_blank" rel="noreferrer">
+          LH 공고 원문 보기 ↗
+        </a>
       )}
-    </section>
+    </li>
   )
 }
 
-const ONE_LINE_EXAMPLES = [
-  '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 월세 30',
-  '27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
-  '대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울',
+function Section({
+  title,
+  note,
+  count: n,
+  tone,
+  open,
+  children,
+}: {
+  title: string
+  note: string
+  count: number
+  tone: string
+  open: boolean
+  children: ReactNode
+}) {
+  return (
+    <details className={`section card ${tone}`} open={open}>
+      <summary>
+        <h3>{title}</h3>
+        <span className={`count ${tone}`}>{n}건</span>
+      </summary>
+      <p className="muted small">{note}</p>
+      {n > 0 ? children : <p className="muted small">없음</p>}
+    </details>
+  )
+}
+
+const ONE_LINE_EXAMPLES: [string, string][] = [
+  ['27세 청년', '27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
+  [
+    '3인 가족 2순위',
+    '27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
+  ],
+  [
+    '대학생',
+    '대학생 21살 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
+  ],
+  ['종로구만', '27세 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
 ]
+
+// ---------- 화면 ----------
 
 export default function NoticeSearch({
   profiles,
@@ -302,7 +480,7 @@ export default function NoticeSearch({
   const [line, setLine] = useState('')
   const [heard, setHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
   const [today, setToday] = useState(seoulToday())
-  const [result, setResult] = useState<{ today: string; notices: OpenNotice[] } | null>(null)
+  const [result, setResult] = useState<SearchResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -310,11 +488,19 @@ export default function NoticeSearch({
     setForm((f) => ({ ...f, [key]: value }))
   }
 
-  function toggleRegion(r: string) {
-    setForm((f) => ({
-      ...f,
-      wanted: f.wanted.includes(r) ? f.wanted.filter((x) => x !== r) : [...f.wanted, r],
-    }))
+  function toggle(key: 'wanted' | 'places', v: string) {
+    setForm((f) => {
+      const list = f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v]
+      const next = { ...f, [key]: list }
+      // 구·시를 고르면 그 시·도도 희망 지역에 넣는다
+      const sido = key === 'places' ? sidoOf(v) : undefined
+      if (sido && list.includes(v) && !next.wanted.includes(sido))
+        next.wanted = [...next.wanted, sido]
+      // 시·도를 빼면 그 안의 구·시도 뺀다
+      if (key === 'wanted' && !list.includes(v))
+        next.places = f.places.filter((p) => sidoOf(p) !== v)
+      return next
+    })
   }
 
   async function search(f: Form = form, day: string = today) {
@@ -329,7 +515,7 @@ export default function NoticeSearch({
     }
   }
 
-  // 한 줄로 말하기: 서버가 읽은 조건으로 아래 입력칸을 채우고 바로 찾는다
+  // 한 줄로 말하기: 서버가 읽은 조건으로 입력칸을 채우고 바로 찾는다
   async function understand(text: string = line) {
     if (!text.trim()) return
     setBusy(true)
@@ -354,16 +540,19 @@ export default function NoticeSearch({
   function loadExample(p: UserProfile) {
     const f = fromProfile(p)
     setForm(f)
+    setHeard(null)
     void search(f)
   }
 
   const notices = result?.notices ?? []
+  const others = result?.others ?? []
   const yes = notices.filter((n) => n.shown && n.action === 'ACTION')
   const check = notices.filter((n) => n.shown && n.action !== 'ACTION')
-  const hidden = notices.filter((n) => !n.shown)
+  const skipped = notices.filter((n) => !n.shown)
+  const day = result?.today ?? today
 
   const num = (key: keyof Form, label: string, unit: string, hint?: string) => (
-    <label>
+    <label className="field">
       <span>{label}</span>
       <span className="with-unit">
         <input
@@ -379,15 +568,13 @@ export default function NoticeSearch({
     </label>
   )
 
+  const placeSido = form.wanted.filter((r) => PLACES[r])
+
   return (
-    <main hidden={off}>
+    <main hidden={off} className="search">
       <aside>
         <section className="card one-line">
           <h3>한 줄로 말하기</h3>
-          <p className="muted small">
-            내 상황을 한 줄로 쓰면 알아듣고 아래 칸을 채운 뒤 바로 찾아요. 금액은 만 원 단위예요.
-            '무주택x', '미혼 아님'처럼 써도 돼요. 저장하지 않아요.
-          </p>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -399,28 +586,32 @@ export default function NoticeSearch({
               maxLength={300}
               value={line}
               onChange={(e) => setLine(e.target.value)}
-              placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기"
+              placeholder="예: 27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 구로구 경기"
             />
             <button type="submit" className="wide" disabled={busy || !line.trim()}>
               {busy ? '찾는 중…' : '알아듣고 찾기'}
             </button>
           </form>
-          <div className="buttons">
-            {ONE_LINE_EXAMPLES.map((ex, i) => (
+          <div className="examples">
+            {ONE_LINE_EXAMPLES.map(([label, ex]) => (
               <button
-                key={ex}
+                key={label}
                 type="button"
                 className="secondary small-btn"
                 title={ex}
+                disabled={busy}
                 onClick={() => {
                   setLine(ex)
                   void understand(ex)
                 }}
               >
-                {['기본 예', '3인 가족 2순위', '대학생'][i]}
+                {label}
               </button>
             ))}
           </div>
+          <p className="muted small">
+            금액은 만 원 단위예요. '무주택x', '서울 거주', '구로구'처럼 써도 돼요. 저장하지 않아요.
+          </p>
           {heard && (
             <div className="heard small">
               {heard.said.length === 0 ? (
@@ -430,12 +621,12 @@ export default function NoticeSearch({
               ) : (
                 <>
                   <p>
-                    <strong>알아들은 조건:</strong> {heard.said.join(', ')}
+                    <strong>알아들은 조건</strong> {heard.said.join(', ')}
                   </p>
                   {heard.missing.length > 0 && (
-                    <p>
-                      <strong>빠진 조건:</strong> {heard.missing.join(', ')}. 아래 칸에서 채우거나
-                      고쳐 주세요 (혼인·무주택은 기본값 미혼·무주택으로 넣었어요).
+                    <p className="need">
+                      <strong>빠진 조건</strong> {heard.missing.join(', ')} → 아래 칸에서 채워
+                      주세요
                     </p>
                   )}
                 </>
@@ -444,21 +635,25 @@ export default function NoticeSearch({
           )}
         </section>
 
-        <section className="card">
-          <h3>내 조건</h3>
-          <p className="muted small">예제 프로필을 불러오거나 직접 넣어요. 저장하지 않아요.</p>
-          <div className="buttons">
-            {profiles.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="secondary small-btn"
-                title={p.note ?? ''}
-                onClick={() => loadExample(p.data)}
-              >
-                {p.id}
-              </button>
-            ))}
+        <section className="card conditions">
+          <div className="card-head">
+            <h3>내 조건</h3>
+            <select
+              className="example-select"
+              value=""
+              onChange={(e) => {
+                const p = profiles.find((x) => x.id === e.target.value)
+                if (p) loadExample(p.data)
+              }}
+              aria-label="예제 프로필 불러오기"
+            >
+              <option value="">예제 불러오기</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id} title={p.note ?? ''}>
+                  {p.id}
+                </option>
+              ))}
+            </select>
           </div>
 
           <form
@@ -468,126 +663,197 @@ export default function NoticeSearch({
               void search()
             }}
           >
-            <label>
-              <span>생년월일</span>
-              <input
-                type="date"
-                value={form.birth_date}
-                onChange={(e) => set('birth_date', e.target.value)}
-              />
-            </label>
-            <div className="checks">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!form.is_married}
-                  onChange={(e) => set('is_married', !e.target.checked)}
-                />{' '}
-                미혼
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.is_homeless}
-                  onChange={(e) => set('is_homeless', e.target.checked)}
-                />{' '}
-                무주택
-              </label>
-            </div>
-            {num('household_size', '가구원 수', '명')}
-            {num('income', '본인 월소득', '만원', '예: 300')}
-            {num('assets', '총자산', '만원')}
-            {num('car', '자동차', '만원')}
-            <label>
-              <span>수급·차상위</span>
-              <select
-                value={form.welfare_status}
-                onChange={(e) => set('welfare_status', e.target.value as WelfareStatus)}
-              >
-                {Object.entries(WELFARE).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>학생·취준</span>
-              <select
-                value={form.student_status}
-                onChange={(e) => set('student_status', e.target.value as StudentStatus)}
-              >
-                {Object.entries(STUDENT).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="wide">
-              <input
-                type="checkbox"
-                checked={form.parents}
-                onChange={(e) => set('parents', e.target.checked)}
-              />{' '}
-              부모 정보 넣기 (2순위 판정에 필요)
-            </label>
-            {form.parents && (
-              <fieldset>
-                {num('p_size', '부모 쪽 가구원', '명', '본인 제외')}
-                {num('p_income', '부모 월소득', '만원')}
-                {num('p_assets', '부모 총자산', '만원')}
-                {num('p_car', '부모 자동차', '만원')}
-                <label>
+            <Fold title="기본" open>
+              <div className="fgrid">
+                <label className="field">
+                  <span>생년월일</span>
                   <input
-                    type="checkbox"
-                    checked={form.p_homeless}
-                    onChange={(e) => set('p_homeless', e.target.checked)}
-                  />{' '}
-                  부모도 무주택
+                    type="date"
+                    value={form.birth_date}
+                    onChange={(e) => set('birth_date', e.target.value)}
+                  />
                 </label>
-              </fieldset>
-            )}
+                <label className="field">
+                  <span>학생·취준</span>
+                  <select
+                    value={form.student_status}
+                    onChange={(e) => set('student_status', e.target.value as StudentStatus)}
+                  >
+                    {Object.entries(STUDENT).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="toggles wide">
+                  <button
+                    type="button"
+                    className={`toggle${!form.is_married ? ' on' : ''}`}
+                    onClick={() => set('is_married', !form.is_married)}
+                  >
+                    {form.is_married ? '기혼' : '미혼'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`toggle${form.is_homeless ? ' on' : ''}`}
+                    onClick={() => set('is_homeless', !form.is_homeless)}
+                  >
+                    {form.is_homeless ? '무주택' : '집 있음'}
+                  </button>
+                </div>
+                {num('household_size', '가구원 수', '명')}
+              </div>
+            </Fold>
 
-            <label>
-              <span>사는 곳</span>
-              <select
-                value={form.current_region}
-                onChange={(e) => set('current_region', e.target.value)}
-              >
-                {REGIONS.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-            <div className="wide">
-              <span className="muted small">희망 지역 (고르지 않으면 전체)</span>
-              <div className="region-grid">
-                {REGIONS.map((r) => (
-                  <label key={r} className="small">
+            <Fold title="소득·자산" open>
+              <div className="fgrid">
+                {num('income', '본인 월소득', '만원', '예: 250')}
+                {num('assets', '총자산', '만원', '예: 3000')}
+                {num('car', '자동차', '만원', '없으면 0')}
+                <label className="field">
+                  <span>수급·차상위</span>
+                  <select
+                    value={form.welfare_status}
+                    onChange={(e) => set('welfare_status', e.target.value as WelfareStatus)}
+                  >
+                    {Object.entries(WELFARE).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </Fold>
+
+            <Fold
+              title="부모 정보"
+              badge={form.parents ? '넣음' : '2순위·대학생 계층에 필요'}
+              open={form.parents}
+            >
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={form.parents}
+                  onChange={(e) => set('parents', e.target.checked)}
+                />
+                부모 정보 넣기
+              </label>
+              {form.parents && (
+                <div className="fgrid">
+                  {num('p_size', '부모 쪽 가구원', '명', '본인 제외')}
+                  {num('p_income', '부모 월소득', '만원')}
+                  {num('p_assets', '부모 총자산', '만원')}
+                  {num('p_car', '부모 자동차', '만원')}
+                  <label className="check wide">
                     <input
                       type="checkbox"
-                      checked={form.wanted.includes(r)}
-                      onChange={() => toggleRegion(r)}
-                    />{' '}
-                    {r.replace(/특별자치도|특별자치시|특별시|광역시|도$/, '')}
+                      checked={form.p_homeless}
+                      onChange={(e) => set('p_homeless', e.target.checked)}
+                    />
+                    부모도 무주택
                   </label>
-                ))}
+                </div>
+              )}
+            </Fold>
+
+            <Fold title="지역" open badge={form.places.length ? form.places.join('·') : undefined}>
+              <div className="fgrid">
+                <label className="field">
+                  <span>사는 곳</span>
+                  <select
+                    value={form.current_region}
+                    onChange={(e) => {
+                      set('current_region', e.target.value)
+                      set('current_place', '')
+                    }}
+                  >
+                    <option value="">모름</option>
+                    {REGIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>사는 구·시</span>
+                  <select
+                    value={form.current_place}
+                    disabled={!PLACES[form.current_region]}
+                    onChange={(e) => set('current_place', e.target.value)}
+                  >
+                    <option value="">모름</option>
+                    {(PLACES[form.current_region] ?? []).map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
-            </div>
-            {num('rent', '월세 상한', '만원', '예: 30')}
-            {num('deposit', '보증금 상한', '만원')}
-            <label>
-              <span>기준 날짜</span>
-              <input type="date" value={today} onChange={(e) => setToday(e.target.value)} />
-            </label>
-            <p className="muted small wide">
-              기준 날짜에 마감이 지난 공고는 '조용히 넘긴 공고'에 마감으로 나와요. 시연할 때는
-              날짜를 공고 기간 안으로 바꿔요.
-            </p>
-            <button type="submit" className="wide" disabled={busy}>
-              {busy ? '판정 중…' : '공고 찾기'}
+              <p className="label">희망 시·도 (고르지 않으면 전체)</p>
+              <div className="chips">
+                {REGIONS.slice(0, 3).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`pchip${form.wanted.includes(r) ? ' on' : ''}`}
+                    onClick={() => toggle('wanted', r)}
+                  >
+                    {SHORT(r)}
+                  </button>
+                ))}
+                <details className="more">
+                  <summary>그 밖</summary>
+                  <div className="chips">
+                    {REGIONS.slice(3).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        className={`pchip${form.wanted.includes(r) ? ' on' : ''}`}
+                        onClick={() => toggle('wanted', r)}
+                      >
+                        {SHORT(r)}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              {placeSido.map((sido) => (
+                <div key={sido}>
+                  <p className="label">
+                    {SHORT(sido)} 안에서 구·시 고르기{' '}
+                    <span className="muted">(안 고르면 {SHORT(sido)} 전체)</span>
+                  </p>
+                  <div className="chips place-grid">
+                    {PLACES[sido].map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        className={`pchip small${form.places.includes(p) ? ' on' : ''}`}
+                        onClick={() => toggle('places', p)}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </Fold>
+
+            <Fold title="월세·보증금, 기준 날짜">
+              <div className="fgrid">
+                {num('rent', '월세 상한', '만원', '예: 30')}
+                {num('deposit', '보증금 상한', '만원')}
+                <label className="field wide">
+                  <span>기준 날짜 (이날 기준으로 마감을 봐요)</span>
+                  <input type="date" value={today} onChange={(e) => setToday(e.target.value)} />
+                </label>
+              </div>
+            </Fold>
+
+            <button type="submit" className="wide submit" disabled={busy}>
+              {busy ? '판정 중…' : '이 조건으로 공고 찾기'}
             </button>
           </form>
         </section>
@@ -597,30 +863,74 @@ export default function NoticeSearch({
         {error && <div className="card error">{error}</div>}
         {!result && !error && (
           <div className="card empty">
-            조건을 넣고 '공고 찾기'를 누르면 공고마다 판정 결과가 나와요. 모델을 부르지 않아 빨라요.
+            <h3>내가 신청할 수 있는 공고를 찾아 드려요</h3>
+            <p className="muted">
+              왼쪽에 조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
+              공고문 쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
+            </p>
           </div>
         )}
         {result && (
           <>
-            <p className="muted small">
-              {result.today} 기준 공고 {notices.length}건 판정 (판정은 코드가 하고 근거는 공고문
-              쪽수로 보여요)
-            </p>
-            <Group
+            <div className="summary card">
+              <span className="muted small">{day} 기준</span>
+              <span className="count action">신청 가능 {yes.length}</span>
+              <span className="count hold">확인 필요 {check.length}</span>
+              <span className="count silent">넘김 {skipped.length}</span>
+              <span className="count other">직접 확인 {others.length}</span>
+            </div>
+            <Section
               title="신청할 수 있어요"
-              note="자격 기준과 월세·보증금 상한을 모두 통과한 공고예요."
-              items={yes}
-            />
-            <Group
+              note="자격 기준(과 월세·보증금 상한)을 모두 통과한 공고예요. 순위 근거·서류·일정을 펼쳐 보세요."
+              count={yes.length}
+              tone="action"
+              open
+            >
+              <ul className="ncards">
+                {yes.map((n) => (
+                  <NoticeCard key={`${n.pan_id}-${n.version}`} n={n} today={day} />
+                ))}
+              </ul>
+            </Section>
+            <Section
               title="확인이 더 필요해요"
-              note="정보가 부족하거나 공고 조사 전이라 판단을 보류한 공고예요."
-              items={check}
-            />
-            <Group
-              title="조용히 넘긴 공고"
-              note="알림을 보내지 않은 공고와 그 이유예요. 이유가 이상하면 조건을 다시 확인해 보세요."
-              items={hidden}
-            />
+              note="정보가 부족해 판단을 미룬 공고예요. 빠진 조건을 넣으면 바로 다시 볼 수 있어요."
+              count={check.length}
+              tone="hold"
+              open={check.length > 0}
+            >
+              <ul className="ncards">
+                {check.map((n) => (
+                  <NoticeCard key={`${n.pan_id}-${n.version}`} n={n} today={day} />
+                ))}
+              </ul>
+            </Section>
+            <Section
+              title="직접 확인할 공고"
+              note="장기전세·국민임대처럼 아직 판정하지 않는 유형이에요. 대상과 공고문에서 볼 곳을 정리했어요."
+              count={others.length}
+              tone="other"
+              open={false}
+            >
+              <ul className="ncards">
+                {others.map((o) => (
+                  <OtherCard key={o.pan_id} o={o} today={day} />
+                ))}
+              </ul>
+            </Section>
+            <Section
+              title="넘긴 공고"
+              note="자격이 안 되거나, 마감됐거나, 고른 지역에 집이 없는 공고와 그 이유예요."
+              count={skipped.length}
+              tone="silent"
+              open={false}
+            >
+              <ul className="ncards">
+                {skipped.map((n) => (
+                  <NoticeCard key={`${n.pan_id}-${n.version}`} n={n} today={day} />
+                ))}
+              </ul>
+            </Section>
           </>
         )}
       </div>

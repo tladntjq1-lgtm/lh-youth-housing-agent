@@ -18,6 +18,7 @@ from . import houses as hs
 from .agents import tools as agent_tools
 from .config import MANUAL_DIR, VAR_DIR
 from .contracts import Action, Decision, NoticeEvent, UserProfile
+from .places import SIDO_OF, place_of
 
 KST = dt.timezone(dt.timedelta(hours=9))
 ORDER = {"ACTION": 0, "HOLD": 1, "SILENT": 2}
@@ -37,6 +38,16 @@ class RentSummary(BaseModel):
     known: bool = Field(description="공급주택목록이 있어 임대조건을 알 수 있나")
     total: int = 0
     affordable: int = 0
+    by_place: dict[str, int] = Field(
+        default_factory=dict, description="구·시별 집 수 (많은 순)"
+    )
+    places: list[str] = Field(
+        default_factory=list,
+        description="이 공고에서 고른 희망 구·시 (없으면 시·도 전체)",
+    )
+    in_places: int | None = Field(
+        default=None, description="희망 구·시 안의 집 수. 구·시를 안 골랐으면 None"
+    )
     cheapest: list[HouseOut] = Field(default_factory=list)
 
 
@@ -47,6 +58,7 @@ class NoticeResult(BaseModel):
     region: str
     supply_type: str
     apply_end: str | None
+    detail_url: str | None = None
     rules_source: str = Field(description="agent / manual / none")
     action: Action
     shown: bool = Field(description="필터를 통과해 화면에 보여 줄 공고인가")
@@ -75,14 +87,17 @@ def rules_for(event: NoticeEvent, prepare: bool = False) -> tuple[dict | None, s
     if agent_tools.fs_path(rp).exists():
         return agent_tools.read_json(rp), "agent"
     manual = MANUAL_DIR / "notices" / f"{event.pan_id}.json"
-    if manual.exists() and event.version == 1:
+    if manual.exists():
         from .notices import load_notice, notice_chunks
 
-        notice = {
-            **load_notice(event.pan_id),
-            "evidence_chunks": notice_chunks(event.pan_id, 1),
-        }
-        return notice, "manual"
+        loaded = load_notice(event.pan_id)
+        # 사람이 정리한 규칙은 정리한 버전에만 쓴다 (정정공고는 바뀐 공고문으로 다시 정리)
+        if loaded.get("version", 1) == event.version:
+            notice = {
+                **loaded,
+                "evidence_chunks": notice_chunks(event.pan_id, event.version),
+            }
+            return notice, "manual"
     if prepare:
         from .agents import subagents
 
@@ -124,15 +139,27 @@ def judge_open_notices(
 
         rent = RentSummary(known=False)
         house_list = hs.houses_for(event)
+        # 이 공고의 시·도 안에서 고른 구·시. 없으면 시·도 전체를 본다.
+        places = [x for x in p.wanted_places if SIDO_OF.get(x) == event.region]
         if house_list is not None:
-            ok = hs.affordable(
-                house_list, decision.eligible_rank, deposit_cap, rent_cap
+            counts: dict[str, int] = {}
+            for h in house_list:
+                key = place_of(h.address) or "기타"
+                counts[key] = counts.get(key, 0) + 1
+            pool = (
+                [h for h in house_list if place_of(h.address) in places]
+                if places
+                else house_list
             )
+            ok = hs.affordable(pool, decision.eligible_rank, deposit_cap, rent_cap)
             ok.sort(key=lambda h: h.rent_for(decision.eligible_rank)[1])
             rent = RentSummary(
                 known=True,
                 total=len(house_list),
                 affordable=len(ok),
+                by_place=dict(sorted(counts.items(), key=lambda kv: -kv[1])),
+                places=places,
+                in_places=len(pool) if places else None,
                 cheapest=[
                     HouseOut(
                         address=h.address,
@@ -160,8 +187,12 @@ def judge_open_notices(
                 own[c] for c in failed if c in own
             ]
             reason = " · ".join(parts) or "자격 기준에 맞지 않음"
+        elif rent.known and rent.in_places == 0:
+            reason = f"희망 구·시({', '.join(places)})에 집이 없음"
         elif rent.known and rent.affordable == 0:
-            reason = "월세·보증금 상한 이하인 주택이 없음"
+            reason = "월세·보증금 상한 이하인 주택이 없음" + (
+                f" ({', '.join(places)})" if places else ""
+            )
         if reason and not include_hidden:
             continue
         results.append(
@@ -172,6 +203,7 @@ def judge_open_notices(
                 region=event.region,
                 supply_type=event.supply_type,
                 apply_end=event.apply_end,
+                detail_url=event.detail_url,
                 rules_source=source,
                 action=decision.action,
                 shown=reason is None,

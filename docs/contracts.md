@@ -174,6 +174,8 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
 - `SILENT`이면 `proposed_action`은 `null`이다. `ACTION`이면 `{"type": "calendar_ics", "status": "pending_approval"}`로 시작한다.
 - `model`, `trace_id`는 실험 비교(#36)와 LangSmith 추적에 쓴다.
+- `rank_checks`의 `group`: 행복주택은 순위 대신 계층(대학생 계층·청년 계층)별로 결과를 남기고, `rank`는 사는 곳 순위(1~3, 모르면 0)다.
+- `UserProfile.current_place`, `wanted_places`: 사는 구·시와 희망 구·시 (서울 25개 구, 경기 31개 시·군). 희망 구·시를 고른 시·도는 그 구·시의 집만 센다.
 - `rank_checks`: 1·2·3순위마다 `{rank, result, title, page, criteria, note}` (#19). 고른 순위와 상관없이 셋 다 남겨 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다. 2순위 제목에 본인+부모 합산 가구원 수가 들어간다.
 - `changed_pages`: 정정으로 글이 바뀐 공고문 쪽(공백 무시 비교, #17). 새 공고나 비교할 본문이 없으면 `[]`. 화면은 이 쪽을 근거로 한 항목에 '정정' 표시를 한다.
 

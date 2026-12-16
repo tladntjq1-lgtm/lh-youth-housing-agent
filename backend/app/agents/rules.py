@@ -350,5 +350,10 @@ REQUIRED_RULES = (
 )
 
 
+HAPPY_RULES = ("groups", "residence_rank", "unmarried", "homeless")
+
+
 def missing_rules(notice: dict) -> list[str]:
-    return [k for k in REQUIRED_RULES if k not in notice["rules"]]
+    rules = notice["rules"]
+    need = HAPPY_RULES if rules.get("kind") == "happy_housing" else REQUIRED_RULES
+    return [k for k in need if k not in rules]

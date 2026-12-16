@@ -1,0 +1,232 @@
+"""판정하지 않는 공고와 '공고문 어디를 확인하라' 안내 (#19).
+
+판정 규칙을 정리한 공고(청년 매입임대, 기숙사형, 부천 행복주택)가 아닌 서울·경기 공고를 목록에 보여 준다.
+자격은 유형마다 틀이 달라 판정하지 않고, 유형별로 누가 대상인지와 공고문에서 확인할 곳을 알려 준다.
+
+- 목록은 data/manual/other_notices.json 스냅숏이다. 공개 서버에는 공공데이터 키가 없어서 적재할 때 만든다.
+  새로 만들기: cd backend && ..\\.venv\\Scripts\\python -m app.other_notices
+- 안내는 유형별 일반 규칙이다. 공고마다 다를 수 있으니 항상 '공고문 확인'과 함께 보여 준다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+
+from pydantic import BaseModel, Field
+
+from .config import MANUAL_DIR
+from .places import find_places
+
+SNAPSHOT = MANUAL_DIR / "other_notices.json"
+SKIP_TYPES = {"가정어린이집", "상가", "토지", "분양주택"}
+
+
+class Guide(BaseModel):
+    who: str = Field(description="대체로 누가 신청할 수 있나")
+    youth: str = Field(description="미혼 청년 1인: 가능 / 확인 / 어려움")
+    student: str = Field(description="대학생: 가능 / 확인 / 어려움")
+    check: list[str] = Field(description="공고문에서 확인할 곳")
+
+
+GUIDES: dict[str, Guide] = {
+    "행복주택": Guide(
+        who="대학생·청년·신혼부부·고령자·주거급여수급자 계층별로 뽑아요",
+        youth="가능",
+        student="가능",
+        check=[
+            "'신청자격 및 입주자 선정방법' 장에서 내 계층(대학생/청년)의 소득·자산 표",
+            "계층별 '순위': 사는 곳(해당 시·연접지역이면 1순위)",
+            "단지별 공급 호수와 형(전용면적), 임대조건 표",
+        ],
+    ),
+    "장기전세": Guide(
+        who="무주택세대구성원. 전용면적별로 소득·자산 기준이 달라요",
+        youth="확인",
+        student="어려움",
+        check=[
+            "'신청자격' 장: 무주택세대구성원 요건과 거주지 요건",
+            "'소득 및 자산 기준' 표: 내 가구원 수 칸의 월평균소득 상한",
+            "청약통장 가입 기간·납입 횟수(순위 기준)",
+        ],
+    ),
+    "국민임대": Guide(
+        who="무주택세대구성원. 월평균소득 70% 이하(1·2인 가구는 가산)",
+        youth="확인",
+        student="어려움",
+        check=[
+            "'신청자격' 장의 소득 기준 표에서 1인 가구 금액",
+            "총자산·자동차 기준",
+            "전용면적별 청약통장 요건과 거주지 순위",
+        ],
+    ),
+    "영구임대": Guide(
+        who="수급자·차상위·국가유공자·한부모 등 우선 대상",
+        youth="어려움",
+        student="어려움",
+        check=[
+            "'신청자격' 장에서 내가 해당하는 대상(수급자 등) 항목",
+            "소득·자산 기준",
+        ],
+    ),
+    "공공임대": Guide(
+        who="무주택세대구성원. 청약통장이 필요하고 일정 기간 뒤 분양전환되는 주택이 많아요",
+        youth="확인",
+        student="어려움",
+        check=[
+            "'신청자격'과 청약통장 순위 기준",
+            "소득·자산 기준(특별공급·일반공급이 달라요)",
+        ],
+    ),
+    "집주인임대": Guide(
+        who="청년·신혼부부·고령자 등 공급유형별 자격",
+        youth="확인",
+        student="확인",
+        check=[
+            "'공급대상 및 신청자격' 장에서 청년형 요건",
+            "소득·자산 기준과 임대조건 표",
+        ],
+    ),
+    "매입임대": Guide(
+        who="공고 이름에 대상이 있어요(청년·신혼·신생아·일반 등)",
+        youth="확인",
+        student="확인",
+        check=[
+            "'입주자격' 장의 대상(청년/신혼부부 등)과 순위",
+            "소득·자산 기준 표",
+            "공급주택목록(엑셀)의 주소와 임대조건",
+        ],
+    ),
+}
+DEFAULT = Guide(
+    who="공고마다 달라요",
+    youth="확인",
+    student="확인",
+    check=["'신청자격' 장", "소득·자산 기준 표"],
+)
+
+
+def guide_for(supply_type: str, title: str) -> Guide:
+    g = GUIDES.get(supply_type, DEFAULT)
+    if supply_type == "매입임대" and ("신혼" in title or "신생아" in title):
+        return Guide(
+            who="혼인 7년 이내·예비신혼부부·신생아 가구",
+            youth="어려움",
+            student="어려움",
+            check=["'입주자격' 장의 혼인·출산 요건", "소득·자산 기준 표"],
+        )
+    if supply_type == "매입임대" and "든든전세" in title:
+        return Guide(
+            who="무주택세대구성원(소득 제한 없이 전세형으로 공급하는 경우가 많아요)",
+            youth="확인",
+            student="어려움",
+            check=["'신청자격' 장", "전세보증금과 계약 조건"],
+        )
+    return g
+
+
+class OtherNotice(BaseModel):
+    pan_id: str
+    title: str
+    region: str
+    supply_type: str
+    apply_end: str | None
+    detail_url: str | None
+    places: list[str] = Field(
+        default_factory=list, description="공고 이름에 나온 구·시"
+    )
+    guide: Guide
+
+
+def others_for(profile, judged: list, today: dt.date) -> list[OtherNotice]:
+    """판정한 공고(judged: NoticeResult 목록)를 빼고, 프로필의 희망 지역으로 거른 다른 공고."""
+    return load_other_notices(
+        today,
+        skip_pan_ids={r.pan_id for r in judged},
+        skip_titles={_base(r.title) for r in judged},
+        regions=profile.wanted_regions or None,
+        places=profile.wanted_places or None,
+    )
+
+
+def load_other_notices(
+    today: dt.date,
+    skip_pan_ids: set[str] = frozenset(),
+    skip_titles: set[str] = frozenset(),
+    regions: list[str] | None = None,
+    places: list[str] | None = None,
+) -> list[OtherNotice]:
+    """열린(마감 전) 판정 안 하는 공고. 희망 시·도와 구·시로 거른다 (공고 이름에 구·시가 있을 때만)."""
+    if not SNAPSHOT.exists():
+        return []
+    rows = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["notices"]
+    # 정정공고가 있으면 원 공고 대신 정정공고만 남긴다
+    latest: dict[str, dict] = {}
+    for r in rows:
+        key = _base(r["title"])
+        if key not in latest or r["title"].startswith("[정정공고]"):
+            latest[key] = r
+    out = []
+    for r in latest.values():
+        if r["pan_id"] in skip_pan_ids or _base(r["title"]) in skip_titles:
+            continue
+        if r["apply_end"] and r["apply_end"] < today.isoformat():
+            continue
+        if regions and r["region"] not in regions:
+            continue
+        found = find_places(r["title"])
+        if places and found and not set(found) & set(places):
+            continue
+        out.append(
+            OtherNotice(
+                **r, places=found, guide=guide_for(r["supply_type"], r["title"])
+            )
+        )
+    return sorted(out, key=lambda o: o.apply_end or "9999")
+
+
+def _base(title: str) -> str:
+    return " ".join(title.replace("[정정공고]", "").split())
+
+
+def refresh() -> int:
+    """LH 공고 목록 API로 스냅숏을 다시 만든다 (적재하는 PC에서)."""
+    from dotenv import load_dotenv
+
+    from .ingest import lh
+
+    load_dotenv(MANUAL_DIR.parents[1] / ".env")
+    rows = lh.list_notices(os.environ["DATA_GO_KR_SERVICE_KEY"].strip())
+    notices = []
+    for row in rows:
+        f = lh.row_fields(row)
+        if (
+            row.get("AIS_TP_CD_NM") in SKIP_TYPES
+            or row.get("UPP_AIS_TP_NM") in SKIP_TYPES
+        ):
+            continue
+        notices.append(
+            {
+                "pan_id": row["PAN_ID"],
+                "title": f["title"],
+                "region": f["region"],
+                "supply_type": f["supply_type"],
+                "apply_end": f["apply_end"],
+                "detail_url": f.get("detail_url"),
+            }
+        )
+    SNAPSHOT.write_text(
+        json.dumps(
+            {"made_at": dt.date.today().isoformat(), "notices": notices},
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return len(notices)
+
+
+if __name__ == "__main__":
+    print(f"공고 {refresh()}건을 {SNAPSHOT}에 저장했어요.")

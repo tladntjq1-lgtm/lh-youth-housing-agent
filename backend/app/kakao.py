@@ -12,6 +12,8 @@ import logging
 import re
 from dataclasses import dataclass, field
 
+from .places import SIDO_OF, find_places
+
 log = logging.getLogger(__name__)
 
 MAX_LEN = 300  # 조건 한 줄이면 충분하다
@@ -214,10 +216,45 @@ def parse(text: str, today: dt.date) -> Parsed:
                 continue
             said.append(("부모 " if parent else "") + f"{name} {man(target[key])}")
 
+    # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
+    home = re.search(
+        r"(?:사는\s*곳\s*:?\s*([가-힣]+))|([가-힣]+?)(?:에서|에)?\s*(?:거주|살아|살고|사는|삽니다|살아요)",
+        t,
+    )
+    if home:
+        word = home.group(1) or home.group(2)
+        at = find_places(word)
+        sido = next(
+            (full for short, full in REGIONS.items() if word.startswith(short)), None
+        )
+        if at or sido:
+            prof["current_region"] = SIDO_OF[at[0]] if at else sido
+            if at:
+                prof["current_place"] = at[0]
+            said.append(f"사는 곳 {at[0] if at else SHORT[sido]}")
+            t = t[: home.start()] + " " + t[home.end() :]
+
+    places = find_places(t)
     regions = [full for short, full in REGIONS.items() if short in t]
+    if "광주시" in places and "광주광역시" not in t and "광주 " not in t + " ":
+        regions = [r for r in regions if r != "광주광역시"]  # 경기 광주시
+    for place in places:
+        if SIDO_OF[place] not in regions:
+            regions.append(SIDO_OF[place])
     if regions:
         prof["wanted_regions"] = regions
-        said.append("·".join(SHORT[r] for r in regions))
+        if places:
+            prof["wanted_places"] = places
+        said.append(
+            "·".join(
+                places
+                + [
+                    SHORT[r]
+                    for r in regions
+                    if not any(SIDO_OF[p] == r for p in places)
+                ]
+            )
+        )
 
     if prof["parents"]:
         prof["parents"]["included"] = True
@@ -276,7 +313,23 @@ def _ranks(decision) -> str:
     """'순위 1✗ 2? 3✓'. 순위 결과가 없으면 빈 문자열."""
     if not decision.rank_checks:
         return ""
+    if decision.rank_checks[0].group:  # 행복주택: 계층별
+        return "계층 " + " ".join(
+            f"{c.group.replace(' 계층', '')}{MARK[c.result]}"
+            for c in decision.rank_checks
+        )
     return "순위 " + " ".join(f"{c.rank}{MARK[c.result]}" for c in decision.rank_checks)
+
+
+def _rank_label(decision) -> str:
+    """'3순위', 행복주택은 '청년 계층 1순위' 또는 '청년 계층 (순위는 사는 곳 따라)'."""
+    group = next(
+        (c.group for c in decision.rank_checks if c.group and c.result == "pass"), None
+    )
+    if group:
+        rank = decision.eligible_rank
+        return f"{group} {rank}순위" if rank else f"{group} (순위는 사는 곳 따라)"
+    return f"{decision.eligible_rank}순위"
 
 
 def answer(p: Parsed, site: str) -> str:
@@ -318,7 +371,7 @@ def answer(p: Parsed, site: str) -> str:
                 )
             lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
             lines.append(
-                f"  {d.eligible_rank}순위{via} · {_when(r.apply_end)}{rent} · {_pages(d)}"
+                f"  {_rank_label(d)}{via} · {_when(r.apply_end)}{rent} · {_pages(d)}"
             )
             if ranks := _ranks(d):
                 lines.append(f"  {ranks}")
@@ -356,6 +409,17 @@ def answer(p: Parsed, site: str) -> str:
             lines.append(
                 f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)} ({why})"
             )
+    from .other_notices import others_for
+
+    others = [
+        o for o in others_for(profile, results, p.today) if o.guide.youth != "어려움"
+    ]
+    if others:
+        kinds = "·".join(dict.fromkeys(o.supply_type for o in others))
+        lines.append(
+            f"\n📋 직접 확인할 공고 {len(others)}건 ({kinds}). "
+            "아직 판정하지 않는 유형이라 공고문에서 볼 곳을 웹에 정리해 뒀어요."
+        )
     lines.append(f"\n자세히: {site}")
 
     text = "\n".join(lines)

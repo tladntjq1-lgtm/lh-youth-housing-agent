@@ -22,6 +22,7 @@ export interface Criterion {
 // 순위 하나의 결과 (#19): 왜 이 순위인지, 다른 순위는 왜 안 되는지
 export interface RankCheck {
   rank: number
+  group?: string | null // 행복주택 계층 (예: 청년 계층)
   result: Result
   title: string
   page?: number | null
@@ -124,7 +125,9 @@ export interface UserProfile {
   student_status?: StudentStatus
   parents: ParentsInfo
   current_region?: string | null
+  current_place?: string | null
   wanted_regions: string[]
+  wanted_places?: string[]
   max_monthly_rent?: number | null
   max_deposit?: number | null
 }
@@ -147,12 +150,40 @@ export interface OpenNotice {
   region: string
   supply_type: string
   apply_end?: string | null
+  detail_url?: string | null
   rules_source: 'agent' | 'manual' | 'none'
   action: Action
   shown: boolean
   filtered_reason?: string | null
   decision: Decision
-  rent: { known: boolean; total: number; affordable: number; cheapest: House[] }
+  rent: {
+    known: boolean
+    total: number
+    affordable: number
+    cheapest: House[]
+    by_place?: Record<string, number>
+    places?: string[]
+    in_places?: number | null
+  }
+}
+
+// 판정하지 않는 공고와 '공고문 어디를 확인하라' 안내 (#19). backend/app/other_notices.py
+export type Fit = '가능' | '확인' | '어려움'
+export interface OtherNotice {
+  pan_id: string
+  title: string
+  region: string
+  supply_type: string
+  apply_end?: string | null
+  detail_url?: string | null
+  places: string[]
+  guide: { who: string; youth: Fit; student: Fit; check: string[] }
+}
+
+export interface SearchResult {
+  today: string
+  notices: OpenNotice[]
+  others?: OtherNotice[]
 }
 
 export interface HistoryItem {
