@@ -104,7 +104,8 @@ def judge_open_notices(
 
     월세·보증금 상한은 인자로 주면 그 값을, 없으면 프로필의 max_monthly_rent, max_deposit을 쓴다.
     화면에 보이는 것(shown): SILENT가 아니고, 임대조건을 알면 상한 이하 주택이 1개 이상인 공고.
-    include_hidden=True면 숨긴 공고도 이유와 함께 돌려준다 (기준선 평가, 디버깅용).
+    include_hidden=True면 숨긴 공고(마감, 자격 미달, 월세·보증금 초과)도 이유와 함께 돌려준다.
+    조건 검색 화면(#19)은 이것으로 "조용히 넘긴 공고"를 보여 준다. 틀린 SILENT를 사용자가 알아챌 수 있게.
     """
     p = profile if isinstance(profile, UserProfile) else UserProfile(**profile)
     today = today or dt.datetime.now(KST).date()
@@ -113,7 +114,8 @@ def judge_open_notices(
 
     results = []
     for event in latest_events():
-        if not is_open(event, today):
+        closed = not is_open(event, today)
+        if closed and not include_hidden:
             continue
         notice, source = rules_for(event, prepare=prepare)
         decision = agent_tools.decide(event, p, notice)
@@ -146,8 +148,13 @@ def judge_open_notices(
             )
 
         reason = None
-        if decision.action == "SILENT":
-            reason = "자격 기준에 맞지 않음"
+        if closed:
+            reason = f"신청 마감 ({event.apply_end[:10]})"
+        elif decision.action == "SILENT":
+            failed = [c.criterion for c in decision.eligibility if c.result == "fail"]
+            reason = "자격 기준에 맞지 않음" + (
+                f": {', '.join(failed)}" if failed else ""
+            )
         elif rent.known and rent.affordable == 0:
             reason = "월세·보증금 상한 이하인 주택이 없음"
         if reason and not include_hidden:

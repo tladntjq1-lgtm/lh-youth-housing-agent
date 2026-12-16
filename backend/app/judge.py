@@ -45,6 +45,30 @@ def _cmp(value: int | None, limit: int | None) -> str:
     return "pass" if value <= limit else "fail"
 
 
+def precheck(event: NoticeEvent, profile: UserProfile) -> list[Criterion]:
+    """공고 규칙 없이 알 수 있는 미해당 (희망 지역 밖, 이미 신청함). 공고 조사 전이어도 쓴다 (#19)."""
+    out = []
+    if profile.wanted_regions and event.region not in profile.wanted_regions:
+        out.append(
+            Criterion(
+                criterion="지역",
+                result="fail",
+                user_value=", ".join(profile.wanted_regions),
+                rule=f"공고 지역 {event.region}",
+            )
+        )
+    if event.pan_id in profile.applied_pan_ids:
+        out.append(
+            Criterion(
+                criterion="신청이력",
+                result="fail",
+                user_value="이미 신청함",
+                rule="같은 공고는 다시 알리지 않음",
+            )
+        )
+    return out
+
+
 def judge(
     event: NoticeEvent,
     profile: UserProfile,
@@ -77,24 +101,7 @@ def judge(
     criteria: list[Criterion] = []
 
     # 0. 사전 확인: 희망 지역, 신청 이력 (통과하면 목록에 넣지 않는다)
-    if profile.wanted_regions and event.region not in profile.wanted_regions:
-        criteria.append(
-            Criterion(
-                criterion="지역",
-                result="fail",
-                user_value=", ".join(profile.wanted_regions),
-                rule=f"공고 지역 {event.region}",
-            )
-        )
-    if event.pan_id in profile.applied_pan_ids:
-        criteria.append(
-            Criterion(
-                criterion="신청이력",
-                result="fail",
-                user_value="이미 신청함",
-                rule="같은 공고는 다시 알리지 않음",
-            )
-        )
+    criteria.extend(precheck(event, profile))
 
     # 1. 나이 (공고일 기준), 대학생·취업준비생은 나이 조건 대신
     r = rules["birth_date_range"]

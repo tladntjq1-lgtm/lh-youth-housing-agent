@@ -85,10 +85,25 @@ def test_ineligible_and_closed_notices_are_hidden():
         )
         if x.pan_id == SEOUL
     ]
-    assert r.action == "SILENT" and r.filtered_reason == "자격 기준에 맞지 않음"
+    assert r.action == "SILENT" and r.filtered_reason == "자격 기준에 맞지 않음: 소득"
     # 서울 공고는 12/16 마감, 경기북부 공고는 12/23 마감
     late = judge_open_notices(profile("guest-a"), today=dt.date(2026, 12, 17))
     assert SEOUL not in {x.pan_id for x in late}
+
+
+def test_hidden_list_shows_closed_and_region_reasons():
+    """조용히 넘긴 공고도 이유와 함께 볼 수 있다 (fix-later 4, #19)."""
+    p = profile("guest-a")
+    p["wanted_regions"] = ["서울특별시"]
+    results = judge_open_notices(p, today=dt.date(2026, 12, 17), include_hidden=True)
+    by_pan = {r.pan_id: r for r in results}
+    seoul, north = by_pan[SEOUL], by_pan["2015122300021154"]
+    assert not seoul.shown and seoul.filtered_reason == "신청 마감 (2026-12-16)"
+    assert not north.shown and north.filtered_reason == "자격 기준에 맞지 않음: 지역"
+    # 보이는 공고가 먼저, 숨긴 공고는 뒤
+    assert [r.shown for r in results] == sorted(
+        (r.shown for r in results), reverse=True
+    )
 
 
 def test_missing_parent_info_is_hold():
@@ -107,3 +122,23 @@ def test_evaluation_metrics_without_model(monkeypatch):
     case = next(c for c in cases if c["case_id"] == "S05-01b")
     row = evaluation.run_case(case, evaluation.baseline_search)
     assert row["match"] and row["got"] == "SILENT" and row["tokens"] == 0
+
+
+def test_unresearched_notice_outside_wanted_region_is_silent():
+    """공고 조사 전이어도 희망 지역 밖이면 보류가 아니라 미해당이다 (#19)."""
+    from app.agents.tools import decide
+    from app.contracts import NoticeEvent, UserProfile
+
+    event = NoticeEvent(
+        **json.loads(
+            (ROOT / "data/manual/events/evt-2015122300021154-v1.json").read_text(
+                encoding="utf-8"
+            )
+        )
+    )
+    p = UserProfile(**{**profile("guest-a"), "wanted_regions": ["서울특별시"]})
+    d = decide(event, p, None)
+    assert d.action == "SILENT"
+    assert [c.criterion for c in d.eligibility] == ["지역"]
+    p.wanted_regions = []
+    assert decide(event, p, None).action == "HOLD"

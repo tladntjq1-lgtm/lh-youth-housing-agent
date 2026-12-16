@@ -14,7 +14,7 @@ from pathlib import Path
 
 import openpyxl
 
-from .config import VAR_DIR
+from .config import MANUAL_DIR, VAR_DIR
 from .contracts import NoticeEvent
 
 FILES_DIR = VAR_DIR / "files"
@@ -118,6 +118,10 @@ def house_list_path(event: NoticeEvent, download: bool = False) -> Path | None:
                 / event.pan_id
                 / f"{att.file_id}{Path(att.name).suffix.lower()}"
             )
+    # 적재 파일이 없으면(배포 서버) 저장소에 넣어 둔 예제 공고의 주택목록을 쓴다 (#19)
+    sample = MANUAL_DIR / "houses" / f"{event.pan_id}.xlsx"
+    if event.version == 1 and sample.exists():
+        return sample
     return None
 
 

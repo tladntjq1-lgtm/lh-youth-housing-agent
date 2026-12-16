@@ -10,7 +10,7 @@ from langchain_core.tools import tool
 
 from ..config import MANUAL_DIR, VAR_DIR
 from ..contracts import Decision, NoticeEvent, ProposedAction, UserProfile
-from ..judge import judge
+from ..judge import judge, precheck, template_reason
 from ..notices import notice_chunks, search_notice
 from .rules import NoticeRules, check_rules, missing_rules
 
@@ -127,6 +127,14 @@ def decide(event: NoticeEvent, profile: UserProfile, notice: dict | None) -> Dec
         ["공고 조사 결과(rules.json) 없음"] if notice is None else missing_rules(notice)
     )
     if lacking:
+        # 규칙이 없어도 희망 지역 밖이거나 이미 신청한 공고는 보류가 아니라 미해당이다 (#19)
+        if failed := precheck(event, profile):
+            return Decision(
+                **base,
+                action="SILENT",
+                reason=template_reason("SILENT", failed, None),
+                eligibility=failed,
+            )
         return Decision(
             **base,
             action="HOLD",

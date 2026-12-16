@@ -9,6 +9,7 @@ import {
   sendApproval,
   threadIdFor,
 } from './api'
+import NoticeSearch from './NoticeSearch'
 import type {
   Action,
   AskAnswer,
@@ -248,6 +249,7 @@ export default function App() {
   const [questions, setQuestions] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState(false)
+  const [tab, setTab] = useState<'alert' | 'search'>('alert')
   const [qa, setQa] = useState<{ profile: string; q: string; a?: AskAnswer; error?: string }[]>([])
 
   useEffect(() => {
@@ -408,9 +410,27 @@ export default function App() {
           새 공고가 오면 공고문 근거를 인용해 내 자격을 판정하고, 할 일이 있을 때만 알려요.
           판정은 예제 데이터와 가짜 프로필로 돌아가요.
         </p>
+        <nav className="tabs">
+          <button
+            type="button"
+            className={tab === 'alert' ? '' : 'secondary'}
+            onClick={() => setTab('alert')}
+          >
+            새 공고 알림
+          </button>
+          <button
+            type="button"
+            className={tab === 'search' ? '' : 'secondary'}
+            onClick={() => setTab('search')}
+          >
+            조건 검색
+          </button>
+        </nav>
       </header>
 
-      <main>
+      {tab === 'search' && <NoticeSearch profiles={profiles} />}
+      {/* 탭을 바꿔도 알림 화면의 상태(재생, 승인 대기)가 남도록 숨기기만 한다 */}
+      <main hidden={tab !== 'alert'}>
         <aside>
           {scenarios.length > 0 && (
             <section className="card">

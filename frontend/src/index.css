@@ -429,3 +429,138 @@ blockquote {
   color: var(--fail);
   margin: 0;
 }
+
+/* 조건 검색 (#19) */
+main[hidden] {
+  display: none;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.search-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.search-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.search-form label > span:first-child {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.search-form input[type='number'],
+.search-form input[type='date'] {
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.search-form .wide,
+.search-form fieldset {
+  grid-column: 1 / -1;
+}
+
+.search-form .checks {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+
+.search-form .checks label,
+.search-form label.wide,
+.search-form fieldset > label:last-child,
+.region-grid label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.search-form fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  margin: 0;
+}
+
+.with-unit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.with-unit em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.region-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 8px;
+  margin-top: 4px;
+}
+
+.notice-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.notice-item {
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--silent);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.notice-item.action {
+  border-left-color: var(--action);
+}
+
+.notice-item.hold {
+  border-left-color: var(--hold);
+}
+
+.notice-item p {
+  margin: 4px 0;
+}
+
+.notice-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hidden-reason {
+  color: var(--fail);
+  font-size: 14px;
+}
+
+.fail-list {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.fail-list li {
+  margin: 2px 0;
+}

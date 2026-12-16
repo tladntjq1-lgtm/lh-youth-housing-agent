@@ -11,6 +11,7 @@ backend 폴더에서: ..\\.venv\\Scripts\\python -m uvicorn app.api:app --reload
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
 import re
@@ -22,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
+from .contracts import ParentsInfo, UserProfile
 from .graph import build_graph, config_for, default_checkpointer, resume, start
 from .limits import LimitExceeded, RateLimiter, client_ip
 
@@ -163,6 +165,39 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=200)
 
 
+MONEY = Field(default=None, ge=0, le=100_000_000_000)
+
+
+class SearchParents(ParentsInfo):
+    household_size: int | None = Field(default=None, ge=1, le=10)
+    monthly_income: int | None = MONEY
+    total_assets: int | None = MONEY
+    car_value: int | None = MONEY
+
+
+class SearchProfile(UserProfile):
+    """조건 검색(#19) 화면에서 직접 넣은 프로필. 저장하지 않고 이번 판정에만 쓴다."""
+
+    user_id: str = "search"
+    household_size: int = Field(default=1, ge=1, le=10)
+    monthly_income: int | None = MONEY
+    total_assets: int | None = MONEY
+    car_value: int | None = MONEY
+    parents: SearchParents = Field(default_factory=SearchParents)
+    wanted_regions: list[str] = Field(default_factory=list, max_length=20)
+    max_monthly_rent: int | None = MONEY
+    max_deposit: int | None = MONEY
+    applied_pan_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class SearchRequest(BaseModel):
+    profile: SearchProfile
+    include_hidden: bool = True
+    today: dt.date | None = Field(
+        default=None, description="이 날짜 기준으로 마감을 본다. 없으면 오늘 (시연용)"
+    )
+
+
 class ApprovalRequest(BaseModel):
     approval: Literal["approved", "rejected"]
 
@@ -212,6 +247,20 @@ def open_notices(
         include_hidden=include_hidden,
     )
     return {"profile_id": profile_id, "notices": [r.model_dump() for r in results]}
+
+
+@app.post("/api/open-notices")
+def search_notices(req: SearchRequest) -> dict:
+    """조건 검색 (#19). 화면에서 넣은 프로필로 공고 전체를 판정한다. 모델을 부르지 않아 횟수에 세지 않는다.
+    숨긴 공고(마감, 자격 미달, 월세·보증금 초과)도 이유와 함께 돌려준다 (fix-later 4)."""
+    from .open_notices import KST, judge_open_notices
+
+    today = req.today or dt.datetime.now(KST).date()
+    profile = UserProfile(**{**req.profile.model_dump(), "user_id": "search"})
+    results = judge_open_notices(
+        profile, today=today, include_hidden=req.include_hidden
+    )
+    return {"today": today.isoformat(), "notices": [r.model_dump() for r in results]}
 
 
 @app.post("/api/runs")
