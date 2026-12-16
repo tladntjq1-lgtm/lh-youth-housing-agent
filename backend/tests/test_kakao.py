@@ -1,0 +1,146 @@
+"""카카오톡 챗봇 스킬 (#48). 한 줄 조건 읽기와 5초 안 응답 형식."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import kakao
+from app.api import app
+
+TODAY = dt.date(2026, 12, 16)
+
+
+def age_on(birth: str, day: dt.date) -> int:
+    b = dt.date.fromisoformat(birth)
+    return day.year - b.year - ((day.month, day.day) < (b.month, b.day))
+
+
+def test_reads_one_line_conditions():
+    p = kakao.parse("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기", TODAY)
+    prof = p.profile
+    assert age_on(prof["birth_date"], dt.date(2026, 12, 3)) == 27
+    assert age_on(prof["birth_date"], TODAY) == 27
+    assert prof["is_married"] is False and prof["is_homeless"] is True
+    assert prof["monthly_income"] == 2_500_000
+    assert prof["total_assets"] == 30_000_000
+    assert prof["car_value"] == 0
+    assert prof["wanted_regions"] == ["서울특별시", "경기도"]
+    assert p.missing == [] and p.today == TODAY
+
+
+@pytest.mark.parametrize(
+    "text,field,value",
+    [
+        ("월 소득 250만원", "monthly_income", 2_500_000),
+        ("소득 2,500,000원", "monthly_income", 2_500_000),
+        ("자산 3천만원", "total_assets", 30_000_000),
+        ("자산 2억 5천", "total_assets", 250_000_000),
+        ("자산 2억 5000", "total_assets", 250_000_000),
+        ("자동차 1,500만 원", "car_value", 15_000_000),
+        ("차없음", "car_value", 0),
+        ("차 없음", "car_value", 0),
+        ("3인 가구", "household_size", 3),
+        ("가구원 2명", "household_size", 2),
+        ("월세 30 보증금 2000", "max_monthly_rent", 300_000),
+        ("월세 30 보증금 2000", "max_deposit", 20_000_000),
+        ("대학생", "student_status", "university"),
+        ("취준생", "student_status", "job_seeker"),
+        ("차상위", "welfare_status", "near_poverty"),
+        ("1999-05-01", "birth_date", "1999-05-01"),
+    ],
+)
+def test_reads_each_condition(text, field, value):
+    assert kakao.parse(text, TODAY).profile[field] == value
+
+
+def test_near_poverty_is_not_car():
+    p = kakao.parse("차상위 자산 100", TODAY).profile
+    assert p["welfare_status"] == "near_poverty" and p.get("car_value") is None
+
+
+def test_parents_go_to_parents():
+    p = kakao.parse("소득 200 부모 2인 부모 소득 500 부모 자산 20000", TODAY).profile
+    assert p["monthly_income"] == 2_000_000
+    assert p["parents"]["included"] is True
+    assert p["parents"]["household_size"] == 2
+    assert p["parents"]["monthly_income"] == 5_000_000
+    assert p["parents"]["total_assets"] == 200_000_000
+
+
+def test_birth_year_and_reference_date():
+    p = kakao.parse("99년생 기준 12/15", TODAY)
+    assert p.profile["birth_date"].startswith("1999-")
+    assert p.today == dt.date(2026, 12, 15)
+    assert kakao.parse("2026-12-15 기준", TODAY).today == dt.date(2026, 12, 15)
+    assert kakao.parse("12월 15일 기준", TODAY).today == dt.date(2026, 12, 15)
+
+
+def test_lists_missing_conditions():
+    p = kakao.parse("27세 서울", TODAY)
+    assert p.missing == ["혼인 여부", "무주택 여부", "월소득", "자산", "자동차"]
+    assert kakao.parse("대학생 미혼 무주택 소득 0 자산 0 차 0", TODAY).missing == []
+
+
+def test_nothing_understood():
+    assert not kakao.parse("안녕하세요", TODAY).understood
+
+
+def skill(text: str) -> dict:
+    body = {
+        "intent": {"id": "x", "name": "폴백 블록"},
+        "userRequest": {
+            "utterance": text,
+            "user": {"id": "kakao-user-1", "type": "botUserKey"},
+        },
+        "bot": {"id": "bot", "name": "LH 공고 비서 봇"},
+        "action": {"id": "a", "name": "lh-skill", "params": {}, "detailParams": {}},
+    }
+    r = TestClient(app).post("/kakao/skill", json=body)
+    assert r.status_code == 200
+    out = r.json()
+    assert out["version"] == "2.0"
+    tpl = out["template"]
+    assert 1 <= len(tpl["outputs"]) <= 3
+    assert len(tpl.get("quickReplies", [])) <= 10
+    assert all(len(q["label"]) <= 14 for q in tpl.get("quickReplies", []))
+    text_out = tpl["outputs"][0]["simpleText"]["text"]
+    assert len(text_out) <= 1000
+    return out
+
+
+def test_skill_answers_condition_search():
+    text = skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
+    assert "신청할 수 있어요 (2)" in text
+    assert "3순위" in text and "공고문" in text
+    assert "마감 12/23" in text and "0시" not in text
+
+
+def test_skill_college_student():
+    text = skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")[
+        "template"
+    ]["outputs"][0]["simpleText"]["text"]
+    assert "신청할 수 있어요 (1)" in text
+    assert "대학생" in text
+
+
+def test_skill_help_and_examples():
+    out = skill("안녕")
+    text = out["template"]["outputs"][0]["simpleText"]["text"]
+    assert "한 줄" in text and "저장하지 않아요" in text
+    labels = [q["label"] for q in out["template"]["quickReplies"]]
+    assert "예시로 해보기" in labels
+
+
+def test_skill_rejects_long_message():
+    text = skill("소득 250 " * 60)["template"]["outputs"][0]["simpleText"]["text"]
+    assert "짧게" in text
+
+
+def test_skill_bad_body_still_answers():
+    r = TestClient(app).post("/kakao/skill", json={"nothing": 1})
+    assert r.status_code == 200 and r.json()["version"] == "2.0"
