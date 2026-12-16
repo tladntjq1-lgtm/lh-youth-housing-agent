@@ -3,6 +3,8 @@
 모델이 채운 값은 그대로 믿지 않는다.
 1) quote가 그 공고의 청크 안에 실제로 있어야 한다 (공백 무시).
 2) 숫자·날짜는 자기 quote 안에 적혀 있어야 한다 (4576036 → "4,576,036", 345000000 → "34,500만원").
+4) 판정 기준일은 공고일(이벤트의 published_at)과 같아야 한다 (fix-later 3). 다르면 공고일로 바꾼다.
+   단, 나이 범위가 그 날짜로 계산돼 있으면(만 19세 = 기준일의 19년 전 같은 날 이전 출생) 그대로 둔다.
 3) 숫자가 맞는 칸에 있어야 한다 (fix-later 2): "(2인)" 바로 뒤의 숫자가 2인 가구 값인지, "총자산"과
    "자동차"를 바꿔 넣지 않았는지, 2순위 규칙을 "3순위" 문장에서 가져오지 않았는지.
 통과하지 못한 항목은 버리고 rejected에 이유를 남긴다. 버린 항목은 판정에서 unknown이 되어 HOLD로 간다.
@@ -10,6 +12,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from typing import Literal
 
@@ -171,6 +174,24 @@ def date_in(iso: str, text: str) -> bool:
     return f"{int(m)}.{d}" in t or f"{int(m)}.{int(d)}" in t or f"{y}.{m}.{d}" in t
 
 
+def reference_date_ok(
+    ref: str, published_at: str | None, birth_to: str | None
+) -> tuple[str, str | None]:
+    """(쓸 기준일, 바꾼 이유). 바꾸지 않으면 이유는 None."""
+    try:
+        dt.date.fromisoformat(ref)
+    except ValueError:
+        if published_at:
+            return published_at, f"기준일 형식이 틀림 → 공고일 {published_at}로 바꿈"
+        return ref, None
+    if not published_at or ref == published_at:
+        return ref, None
+    # 나이 범위의 끝(만 19세가 되는 생일)과 월·일이 같으면 공고문이 그 날을 기준으로 삼은 것이다
+    if birth_to and birth_to[5:10] == ref[5:10]:
+        return ref, None
+    return published_at, f"기준일이 공고일과 다름 → 공고일 {published_at}로 바꿈"
+
+
 class Checked:
     """검증 결과. notice는 judge()가 읽는 형식 (data/manual과 같다)."""
 
@@ -205,8 +226,14 @@ class Checked:
         return c.page
 
 
-def check_rules(pan_id: str, version: int, rules: NoticeRules, chunks: list[dict]):
-    """돌려주는 값: (judge용 notice dict, 버린 항목 목록)."""
+def check_rules(
+    pan_id: str,
+    version: int,
+    rules: NoticeRules,
+    chunks: list[dict],
+    published_at: str | None = None,
+):
+    """돌려주는 값: (judge용 notice dict, 버린 항목 목록). published_at은 이벤트의 공고일."""
     ck = Checked(pan_id, chunks)
     out: dict = {"reference_date": rules.reference_date}
 
@@ -221,6 +248,13 @@ def check_rules(pan_id: str, version: int, rules: NoticeRules, chunks: list[dict
                 "page": p,
                 "quote": a.quote,
             }
+    birth_to = out.get("birth_date_range", {}).get("to")
+    ref, why = reference_date_ok(rules.reference_date, published_at, birth_to)
+    out["reference_date"] = ref
+    if why:
+        ck.rejected.append(
+            {"field": "reference_date", "reason": why, "quote": rules.reference_date}
+        )
     for key in ("unmarried", "homeless"):
         q = getattr(rules, key)
         if q and (p := ck.page(key, q.quote)):
