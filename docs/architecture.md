@@ -24,7 +24,7 @@
 ## 2. 그래프 노드
 
 ```
-START → ingress ─┬─(중복)──▶ duplicate ─┬─(승인 대기 중)──▶ approval
+START → ingress ─┬─(걸러 냄)▶ pre_gate ─┬─(승인 대기 중)──▶ approval
                  │                       └───────────────────▶ record
                  └─(새 공고·정정)─▶ retrieve ▶ judge ─┬─(근거 부족, 2회 미만)▶ retry ▶ retrieve
                                                      └─▶ explain ─┬─(ACTION)▶ approval ─┬─(승인)▶ outbox ▶ record
@@ -35,7 +35,7 @@ START → ingress ─┬─(중복)──▶ duplicate ─┬─(승인 대기 �
 | 노드 | 하는 일 | 모델 호출 |
 | --- | --- | --- |
 | `ingress` | 이벤트 종류를 가른다. 같은 `content_hash`를 본 적 있으면 중복, 이전 기록이 있으면 정정, 아니면 새 공고. 정정이면 승인 대기 중이던 이전 판정을 `invalidated`로 기록한다 | 없음 |
-| `duplicate` | 중복은 검색 없이 SILENT. 승인 대기 중이면 기다리던 판정으로 다시 승인을 묻는다 (S02) | 없음 |
+| `pre_gate` | 중복·옛 버전·해결됨(마감 뒤 도착)·비실질 정정은 검색 없이 SILENT (S02, 수업 S3-1). 승인 대기 중이면 기다리던 판정으로 다시 승인을 묻는다. 실질 정정이면 바뀐 쪽을 `changed_pages`로 넘긴다 (#17) | 없음 |
 | `retrieve` | 섹션별 질문 7개로 공고 청크를 찾는다. 처음엔 섹션마다 3개, 다시 찾을 때는 3개씩 늘리고 섹션 제한을 푼다 | 임베딩 |
 | `judge` | 숫자·날짜 비교는 **코드**가 한다(`app/judge.py`). 근거 청크가 없으면 그 항목은 `unknown` → HOLD | 없음 |
 | `retry` | HOLD 이유가 "근거 부족"이면 `retry_count`를 올리고 다시 찾는다. **최대 2회** (S04) | 없음 |
@@ -49,7 +49,7 @@ START → ingress ─┬─(중복)──▶ duplicate ─┬─(승인 대기 �
 | 결과 | 조건 |
 | --- | --- |
 | **ACTION** | 기본 자격(나이·미혼·무주택)을 통과하고 1·2·3순위 중 하나를 근거와 함께 충족 |
-| **SILENT** | 기본 자격이나 모든 순위 기준에서 근거와 함께 탈락, 희망 지역 밖, 이미 신청한 공고, 중복 |
+| **SILENT** | 기본 자격이나 모든 순위 기준에서 근거와 함께 탈락, 희망 지역 밖, 이미 신청한 공고, pre_gate(중복·옛 버전·해결됨·비실질) |
 | **HOLD** | 판정에 필요한 사용자 정보가 없음(예: 부모 소득), 또는 다시 찾기 2회 뒤에도 근거 청크가 없음 |
 
 원칙: **근거(원문 인용)가 없는 ACTION은 없다.** 확실하지 않으면 HOLD로 사람에게 넘긴다.
@@ -61,7 +61,7 @@ START → ingress ─┬─(중복)──▶ duplicate ─┬─(승인 대기 �
 | 필드 | 누가 쓰나 | 뜻 |
 | --- | --- | --- |
 | `event`, `profile` | 입력 | 공고 이벤트, 사용자 프로필 |
-| `route` | ingress | `new` / `correction` / `duplicate` |
+| `route`, `gate`, `changed_pages` | ingress | `new` / `correction` / pre_gate 이유, 정정으로 바뀐 쪽 |
 | `retrieved`, `retry_count` | retrieve, retry | 찾은 청크, 다시 찾은 횟수 |
 | `decision` | judge, explain | 판정(Decision) |
 | `approval` | explain, approval | `none` / `pending` / `approved` / `rejected` |

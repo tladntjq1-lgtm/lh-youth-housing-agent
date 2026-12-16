@@ -41,6 +41,8 @@ export interface Decision {
   decided_at: string
   model?: string | null
   trace_id?: string | null
+  // 정정으로 글이 바뀐 공고문 쪽 (#17)
+  changed_pages?: number[]
 }
 
 export interface OutboxItem {

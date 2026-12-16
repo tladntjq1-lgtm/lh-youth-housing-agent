@@ -138,6 +138,9 @@ class Decision(BaseModel):
     decided_at: str
     model: str | None = None
     trace_id: str | None = None
+    changed_pages: list[int] = Field(
+        default_factory=list, description="정정으로 글이 바뀐 공고문 쪽 (#17)"
+    )
 
 
 class OutboxItem(BaseModel):

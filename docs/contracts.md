@@ -174,6 +174,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
 - `SILENT`이면 `proposed_action`은 `null`이다. `ACTION`이면 `{"type": "calendar_ics", "status": "pending_approval"}`로 시작한다.
 - `model`, `trace_id`는 실험 비교(#36)와 LangSmith 추적에 쓴다.
+- `changed_pages`: 정정으로 글이 바뀐 공고문 쪽(공백 무시 비교, #17). 새 공고나 비교할 본문이 없으면 `[]`. 화면은 이 쪽을 근거로 한 항목에 '정정' 표시를 한다.
 
 ## 5. 그래프 상태 `AgentState`
 
@@ -184,7 +185,9 @@ LangGraph 상태다. 이벤트 1건 × 사용자 1명이 그래프 실행 1번�
 | `event` | `NoticeEvent` | 입력 | 지금 처리하는 이벤트 |
 | `profile` | `UserProfile` | 입력 | 사용자 조건 |
 | `history` | `list[HistoryItem]` | 그래프 | 이 스레드의 이전 판정·승인 기록 (아래) |
-| `route` | `new` / `duplicate` / `correction` | 입구 노드 | 분기 결과 |
+| `route` | `new` / `correction` / `duplicate` / `old_version` / `resolved` / `non_substantive` | 입구 노드 | 분기 결과. 뒤의 넷은 pre_gate로 간다 |
+| `gate` | 위 넷 중 하나 또는 `null` | 입구 노드 | pre_gate가 걸러 낸 이유 |
+| `changed_pages` | `list[int]` 또는 `null` | 입구 노드 | 정정 전후로 바뀐 쪽. 비교할 수 없으면 `null` |
 | `retrieved` | `list[RetrievedChunk]` | 검색 | 청크 메타데이터 + `text`, `score` |
 | `retry_count` | int | 판정 | 재검색 횟수, 상한 2 |
 | `decision` | `Decision` | 판정 | 최종 판정 |
@@ -197,7 +200,7 @@ LangGraph 상태다. 이벤트 1건 × 사용자 1명이 그래프 실행 1번�
 흐름과 규칙
 
 ```
-입구(중복·정정 판별) ─duplicate→ SILENT 종료 (검색·모델 호출 0번)
+입구 → pre_gate (중복·옛 버전·해결됨·비실질) → SILENT 종료 (검색·모델 호출 0번)
    │new / correction(이전 pending 승인은 invalidated)
 검색 → 판정 ─unknown & retry_count<2→ 재검색
    │
@@ -210,6 +213,12 @@ LangGraph 상태다. 이벤트 1건 × 사용자 1명이 그래프 실행 1번�
 
 - 승인 대기는 `interrupt`로 멈추고, 화면의 승인·거절은 `Command(resume={"approval": "approved" | "rejected"})`로 재개한다. 서버가 재시작해도 체크포인트로 대기가 유지된다(S07).
 - 정정이 오면 이전 버전의 `pending` 승인은 `invalidated`가 되고, 그 승인으로는 발송하지 않는다(S03). 이미 `approved`로 발송된 항목은 지우지 않고, 새 판정이 ACTION이면 새 승인을 받아 새 항목을 만든다.
+- pre_gate (수업 3교시 S3-1). 순서대로 하나라도 맞으면 검색 없이 SILENT:
+  - 중복: 같은 `content_hash`를 본 적 있음 (S02)
+  - 옛 버전: 이 스레드에서 더 새 버전을 이미 처리함 (늦게 도착한 옛 이벤트)
+  - 해결됨: `received_at`이 신청 마감(`apply_end`) 뒤 (마감 뒤에 온 공고·정정은 알릴 일이 없음)
+  - 비실질: 정정인데 이전 버전과 공고문 본문이 쪽마다 같음 (첨부 이름·상태만 바뀜). 그 버전 본문이 적재돼 있지 않으면 비교하지 않고 정정으로 다룬다
+  - 승인 대기 중에 중복·옛 버전·비실질이 오면 기다리던 승인을 그대로 둔다. 해결됨은 기다리던 승인을 무효로 한다.
 - 그래프 밖에서 상태를 고치지 않는다. 바꾸려면 노드를 추가한다.
 
 ## 6. 모의 발송함 `OutboxItem`

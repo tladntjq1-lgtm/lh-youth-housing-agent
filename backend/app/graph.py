@@ -1,6 +1,7 @@
 """얇은 전체 흐름 그래프 (#32). 상태와 분기는 contracts.md 5절을 따른다.
 
-입구(중복·정정) → 검색 → 판정 → 설명 → (ACTION이면) 정리 → 승인 대기(interrupt) → 발송함 → 기록
+입구(새 공고·정정) → pre_gate(중복·비실질·옛 버전·해결됨이면 검색 없이 SILENT)
+→ 검색 → 판정 → 설명 → (ACTION이면) 승인 대기(interrupt) → 발송함 → 기록
 장충만의 그래프 설계(#6)가 나오면 이 파일의 노드를 그쪽으로 옮기거나 바꾼다.
 """
 
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sqlite3
 from datetime import datetime
 from typing import Any, TypedDict
@@ -19,7 +21,7 @@ from .config import CHECKPOINT_DB
 from .contracts import Decision, HistoryItem, NoticeEvent, ProposedAction, UserProfile
 from .judge import judge
 from .llm import get_llm, resolve
-from .notices import search_notice
+from .notices import search_notice, version_text
 from .numcheck import unknown_numbers
 from .outbox import send_to_outbox
 
@@ -49,6 +51,8 @@ class AgentState(TypedDict, total=False):
     outbox: list[dict]
     steps: list[str]
     seen_hashes: list[str]
+    gate: str | None
+    changed_pages: list[int] | None
 
 
 def now() -> str:
@@ -62,6 +66,56 @@ def thread_id_for(user_id: str, pan_id: str) -> str:
 # ---------- 노드 ----------
 
 
+# pre_gate가 걸러 낸 이유 (수업 3교시 S3-1). 검색·판정·모델 호출 없이 SILENT로 끝낸다.
+GATE_REASONS = {
+    "duplicate": "이미 처리한 공고와 같은 내용이라 알리지 않음 (중복)",
+    "old_version": "이미 더 새 버전(v{latest})을 처리해서, 늦게 온 옛 버전(v{version})은 알리지 않음",
+    "resolved": "신청 마감({apply_end}) 뒤에 도착한 공고라 알리지 않음 (해결됨)",
+    "non_substantive": "정정 공고지만 공고문 본문이 이전 버전(v{prev})과 같아 알리지 않음 (비실질 정정)",
+}
+
+
+def _squash_text(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def changed_pages(pan_id: str, prev: int, cur: int, text_of=None) -> list[int] | None:
+    """두 버전 공고문에서 글이 바뀐 쪽 (공백 무시). 어느 한쪽 본문이 없으면 None (비교할 수 없음)."""
+    text_of = text_of or version_text
+    try:
+        a, b = text_of(pan_id, prev), text_of(pan_id, cur)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("정정 전후 본문을 읽지 못해 비교하지 않습니다: %s", exc)
+        return None
+    if a is None or b is None:
+        return None
+    return sorted(
+        p
+        for p in set(a) | set(b)
+        if _squash_text(a.get(p, "")) != _squash_text(b.get(p, ""))
+    )
+
+
+def _gate(
+    event: NoticeEvent, history: list[HistoryItem], seen: list[str], prev: dict | None
+):
+    """(걸러 낸 이유 또는 None, 정정으로 바뀐 쪽). 순서: 중복 → 옛 버전 → 해결됨 → 비실질."""
+    if event.event_type == "duplicate" or event.content_hash in seen:
+        return "duplicate", None
+    versions = [h.version for h in history] + ([prev["version"]] if prev else [])
+    if versions and event.version < max(versions):
+        return "old_version", None
+    arrived = (event.received_at or now())[:10]
+    if event.apply_end and arrived > event.apply_end[:10]:
+        return "resolved", None
+    if versions and event.version > max(versions):
+        pages = changed_pages(event.pan_id, max(versions), event.version)
+        if pages == []:
+            return "non_substantive", None
+        return None, pages
+    return None, None
+
+
 def ingress(state: AgentState) -> dict:
     event = NoticeEvent(**state["event"])
     history = [HistoryItem(**h) for h in state.get("history") or []]
@@ -69,13 +123,17 @@ def ingress(state: AgentState) -> dict:
     prev = state.get("decision")
     pending = state.get("approval") == "pending" and prev is not None
 
+    gate, pages = _gate(event, history, seen, prev)
+    if gate and pending and gate != "resolved":
+        # 중복·옛 버전·비실질 정정은 기다리던 승인을 그대로 둔다. 검색·모델 호출 없이 같은 승인 요청으로 돌아간다.
+        if gate == "non_substantive":
+            seen.append(event.content_hash)
+        return {"route": gate, "gate": gate, "steps": ["ingress"], "seen_hashes": seen}
+
     # 같은 pan_id(= 같은 스레드)에 같은 content_hash면 중복 (contracts.md 1절).
     # 해시는 처리를 시작할 때 남긴다. 승인을 기다리는 중에 같은 공고가 와도 중복으로 잡힌다.
-    if event.event_type == "duplicate" or event.content_hash in seen:
-        if pending:
-            # 승인 대기는 그대로 둔다. 검색·모델 호출 없이 같은 승인 요청으로 돌아간다.
-            return {"route": "duplicate", "steps": ["ingress"]}
-        route = "duplicate"
+    if gate:
+        route = gate
     elif history or pending:
         route = "correction"
     else:
@@ -84,7 +142,7 @@ def ingress(state: AgentState) -> dict:
         seen.append(event.content_hash)
 
     if route != "duplicate" and pending:
-        # 승인을 기다리던 이전 판정은 무효. 그 승인으로는 발송하지 않는다 (S03)
+        # 승인을 기다리던 이전 판정은 무효. 그 승인으로는 발송하지 않는다 (S03, 마감 뒤 도착도 같다)
         history.append(
             HistoryItem(
                 version=prev["version"],
@@ -97,6 +155,8 @@ def ingress(state: AgentState) -> dict:
 
     return {
         "route": route,
+        "gate": gate,
+        "changed_pages": pages,
         "history": [h.model_dump() for h in history],
         "retrieved": [],
         "retry_count": 0,
@@ -108,24 +168,32 @@ def ingress(state: AgentState) -> dict:
     }
 
 
-def duplicate(state: AgentState) -> dict:
-    """중복은 검색도 모델 호출도 하지 않고 SILENT (S02).
+def pre_gate(state: AgentState) -> dict:
+    """중복·비실질·옛 버전·해결됨은 검색도 모델 호출도 하지 않고 SILENT (S02, 수업 S3-1).
     승인 대기 중이면 새 판정을 만들지 않고 기다리던 판정으로 다시 승인을 묻는다."""
     if state.get("approval") == "pending" and state.get("decision"):
-        return {"decision": state["decision"], "steps": state["steps"] + ["duplicate"]}
+        return {"decision": state["decision"], "steps": state["steps"] + ["pre_gate"]}
     event = NoticeEvent(**state["event"])
     profile = UserProfile(**state["profile"])
+    gate = state.get("gate") or "duplicate"
+    versions = [h["version"] for h in state.get("history") or []]
+    reason = GATE_REASONS[gate].format(
+        latest=max(versions, default=event.version),
+        version=event.version,
+        apply_end=(event.apply_end or "")[:10],
+        prev=event.previous_version or max(versions, default=1),
+    )
     decision = Decision(
-        decision_id=f"dec-{event.pan_id}-v{event.version}-{profile.user_id}-dup",
+        decision_id=f"dec-{event.pan_id}-v{event.version}-{profile.user_id}-{gate}",
         event_id=event.event_id,
         pan_id=event.pan_id,
         version=event.version,
         user_id=profile.user_id,
         action="SILENT",
-        reason="이미 처리한 공고와 같은 내용이라 알리지 않음 (중복)",
+        reason=reason,
         decided_at=now(),
     )
-    return {"decision": decision.model_dump(), "steps": state["steps"] + ["duplicate"]}
+    return {"decision": decision.model_dump(), "steps": state["steps"] + ["pre_gate"]}
 
 
 def retrieve(state: AgentState) -> dict:
@@ -165,6 +233,7 @@ def judge_node(state: AgentState) -> dict:
         schedule=j.schedule,
         missing_info=j.missing_info,
         proposed_action=ProposedAction() if j.action == "ACTION" else None,
+        changed_pages=state.get("changed_pages") or [],
         decided_at=now(),
     )
     return {"decision": decision.model_dump(), "steps": state["steps"] + ["judge"]}
@@ -186,6 +255,11 @@ def explain(state: AgentState) -> dict:
             f"공고: {state['event']['title']}\n판정: {decision.action}"
             + (f" ({decision.eligible_rank}순위)" if decision.eligible_rank else "")
             + f"\n항목:\n{lines}\n부족한 정보: {', '.join(decision.missing_info) or '없음'}"
+            + (
+                f"\n정정으로 바뀐 공고문 쪽: {', '.join(map(str, decision.changed_pages))}"
+                if decision.changed_pages
+                else ""
+            )
         )
         prompt = (
             "너는 LH 청년 임대 공고 알림 비서다. 아래 판정 결과를 사용자에게 두 문장 이내 한국어로 설명해라.\n"
@@ -262,10 +336,10 @@ def record(state: AgentState) -> dict:
 
 
 def after_ingress(state: AgentState) -> str:
-    return "duplicate" if state["route"] == "duplicate" else "retrieve"
+    return "pre_gate" if state["route"] in GATE_REASONS else "retrieve"
 
 
-def after_duplicate(state: AgentState) -> str:
+def after_gate(state: AgentState) -> str:
     return "approval" if state.get("approval") == "pending" else "record"
 
 
@@ -299,7 +373,7 @@ def after_approval(state: AgentState) -> str:
 def build_graph(checkpointer=None):
     g = StateGraph(AgentState)
     g.add_node("ingress", ingress)
-    g.add_node("duplicate", duplicate)
+    g.add_node("pre_gate", pre_gate)
     g.add_node("retrieve", retrieve)
     g.add_node("judge", judge_node)
     g.add_node("retry", bump_retry)
@@ -309,8 +383,8 @@ def build_graph(checkpointer=None):
     g.add_node("record", record)
 
     g.add_edge(START, "ingress")
-    g.add_conditional_edges("ingress", after_ingress, ["duplicate", "retrieve"])
-    g.add_conditional_edges("duplicate", after_duplicate, ["approval", "record"])
+    g.add_conditional_edges("ingress", after_ingress, ["pre_gate", "retrieve"])
+    g.add_conditional_edges("pre_gate", after_gate, ["approval", "record"])
     g.add_edge("retrieve", "judge")
     g.add_conditional_edges(
         "judge", after_judge, {"retry": "retry", "explain": "explain"}

@@ -136,6 +136,9 @@ function ProfileSummary({ p }: { p: UserProfile }) {
 
 function DecisionCard({ d }: { d: Decision }) {
   const label = ACTION_LABEL[d.action]
+  const changed = new Set(d.changed_pages ?? [])
+  const fixed = (page?: number) =>
+    page != null && changed.has(page) ? <span className="chip unknown">정정</span> : null
   return (
     <section className={`card decision ${label.tone}`}>
       <div className="decision-head">
@@ -146,6 +149,12 @@ function DecisionCard({ d }: { d: Decision }) {
         </h2>
       </div>
       <p className="reason">{d.reason}</p>
+      {changed.size > 0 && (
+        <p className="changed small">
+          정정으로 바뀐 공고문 쪽: {[...changed].map((p) => `${p}쪽`).join(', ')}. 이 쪽을 근거로
+          한 항목에 '정정' 표시를 했어요.
+        </p>
+      )}
 
       {d.eligibility.length > 0 && (
         <table className="criteria">
@@ -161,7 +170,9 @@ function DecisionCard({ d }: { d: Decision }) {
           <tbody>
             {d.eligibility.map((c) => (
               <tr key={c.criterion}>
-                <td>{c.criterion}</td>
+                <td>
+                  {c.criterion} {fixed(c.citation?.page)}
+                </td>
                 <td>
                   <span className={`chip ${c.result}`}>{RESULT_LABEL[c.result]}</span>
                 </td>
@@ -202,7 +213,8 @@ function DecisionCard({ d }: { d: Decision }) {
               {d.documents.map((doc) => (
                 <li key={doc.name}>
                   <input type="checkbox" aria-label={doc.name} /> {doc.name}
-                  {doc.citation && <span className="muted"> · {doc.citation.page}쪽</span>}
+                  {doc.citation && <span className="muted"> · {doc.citation.page}쪽</span>}{' '}
+                  {fixed(doc.citation?.page)}
                 </li>
               ))}
             </ul>
@@ -212,7 +224,9 @@ function DecisionCard({ d }: { d: Decision }) {
             <ul className="schedule">
               {d.schedule.map((s) => (
                 <li key={s.name}>
-                  <strong>{s.name}</strong>
+                  <strong>
+                    {s.name} {fixed(s.citation?.page)}
+                  </strong>
                   <span>
                     {when(s.start)}
                     {s.end ? ` ~ ${when(s.end)}` : ''}

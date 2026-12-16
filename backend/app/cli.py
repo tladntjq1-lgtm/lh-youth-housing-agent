@@ -39,7 +39,7 @@ def show(stream) -> str | None:
         print(f"- {node}")
         if node == "explain" and update.get("decision"):
             print_decision(update["decision"])
-        if node == "duplicate":
+        if node == "pre_gate":
             print_decision(update["decision"])
         if node == "outbox":
             for item in update["outbox"]:

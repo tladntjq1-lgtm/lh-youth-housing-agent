@@ -39,14 +39,15 @@ RESEARCH_PROMPT = """너는 LH 청년 임대 공고문 조사원이다. 받은 �
 3. record_rules가 돌려준 rejected·missing을 보고, 고칠 수 있으면 다시 찾아 한 번 더 저장한다 (최대 2번).
 4. 마지막에 저장 경로와 남은 rejected·missing만 짧게 보고한다."""
 
-ELIGIBILITY_PROMPT = """너는 자격 판정 담당이다. 받은 pan_id, version, user_id로 evaluate_eligibility를 한 번 부른다.
+ELIGIBILITY_PROMPT = """너는 자격 판정 담당이다. 받은 pan_id, version으로 evaluate_eligibility를 한 번 부른다.
+누구를 판정할지는 서버가 정하므로 user_id를 넣지 않는다.
 숫자를 직접 비교하지 말고 도구 결과만 보고한다: 결과 파일 경로, action, 순위, fail·unknown인 항목과 쪽수, 부족한 정보."""
 
 COORDINATOR_PROMPT = """너는 LH 청년 임대 공고 알림 비서의 조정자다. 직접 판정하지 않고 계획하고 맡긴다.
 반드시 이 순서로 한다.
 1. 가장 먼저 write_todos를 불러 할 일 세 개를 적는다: "공고 조사", "자격 판정", "결과 정리".
 2. task로 notice-research에게 공고 조사를 맡긴다 (pan_id, version을 알려 준다). 끝나면 write_todos로 상태를 바꾼다.
-3. task로 eligibility-judge에게 자격 판정을 맡긴다 (pan_id, version, user_id를 알려 준다). 끝나면 상태를 바꾼다.
+3. task로 eligibility-judge에게 자격 판정을 맡긴다 (pan_id, version을 알려 준다. 사용자는 서버가 정한다). 끝나면 상태를 바꾼다.
 4. read_file로 판정 결과 파일을 읽고, action, 순위, 근거 쪽수를 두세 문장으로 정리해 답한다. 결과를 바꾸지 않는다."""
 
 RESEARCH: SubAgent = {
@@ -111,13 +112,20 @@ def run(pan_id: str, version: int, profile: dict, agent=None) -> dict:
     write_json(profile_path(profile["user_id"]), profile)
     agent = agent or build_agent()
     task = (
-        f"공고 pan_id={pan_id}, version={version}을 user_id={profile['user_id']}에 대해 판정해 줘. "
+        f"공고 pan_id={pan_id}, version={version}을 지금 사용자에 대해 판정해 줘. "
         f"공고 조사 결과는 {rules_path(pan_id, version)}, 판정 결과는 "
         f"{decision_path(profile['user_id'], pan_id, version)}에 저장돼."
     )
     out = agent.invoke(
         {"messages": [{"role": "user", "content": task}]},
-        {"recursion_limit": 80, "configurable": {"thread_id": str(uuid.uuid4())}},
+        {
+            "recursion_limit": 80,
+            # 판정 도구는 이 값으로 프로필을 읽는다. 모델은 user_id를 고를 수 없다.
+            "configurable": {
+                "thread_id": str(uuid.uuid4()),
+                "user_id": profile["user_id"],
+            },
+        },
     )
     from .tools import fs_path, read_json
 
