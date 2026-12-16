@@ -116,3 +116,14 @@ export interface Scenario {
   say: string
   steps: ScenarioStep[]
 }
+
+// 자격 질문 (#26). backend/app/ask.py AskAnswer
+export interface AskAnswer {
+  kind: 'eligibility' | 'notice'
+  question: string
+  text: string
+  citations: Citation[]
+  action?: Action | null
+  eligible_rank?: number | null
+  model?: string | null
+}

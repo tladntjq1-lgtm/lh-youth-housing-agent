@@ -19,7 +19,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .graph import build_graph, config_for, default_checkpointer, resume, start
@@ -157,6 +157,12 @@ class RunRequest(BaseModel):
     profile_id: str = "guest-a"
 
 
+class AskRequest(BaseModel):
+    event_id: str = "evt-2015122300021160-v1"
+    profile_id: str = "guest-a"
+    question: str = Field(min_length=1, max_length=200)
+
+
 class ApprovalRequest(BaseModel):
     approval: Literal["approved", "rejected"]
 
@@ -176,7 +182,9 @@ def examples() -> dict:
         _list("events") + _list("demo_events"),
         key=lambda e: e["data"]["pan_id"] != DEMO_PAN_ID,
     )
-    return {"events": events, "profiles": _list("profiles")}
+    from .ask import EXAMPLES
+
+    return {"events": events, "profiles": _list("profiles"), "questions": EXAMPLES}
 
 
 @app.get("/api/scenarios")
@@ -218,6 +226,22 @@ def run(
         profile["user_id"] = f"{guest}{GUEST_SEP}{profile['user_id']}"
     thread_id = f"{profile['user_id']}:{event['pan_id']}"
     return _stream_response(_events(start(graph, event, profile), thread_id))
+
+
+@app.post("/api/ask")
+def ask_question(
+    req: AskRequest, request: Request, x_guest_id: str | None = Header(default=None)
+) -> dict:
+    """자격 질문 (#26). 판정 기록·승인은 남기지 않는다. 검색(임베딩)을 하므로 횟수 제한에 센다."""
+    from .ask import ask
+
+    guest = _guest(x_guest_id)
+    event = _load_event(req.event_id)
+    profile = _load("profiles", req.profile_id)
+    if not req.question.strip():
+        raise HTTPException(422, "질문을 적어 주세요")
+    _count(request, guest)
+    return ask(event, profile, req.question).model_dump()
 
 
 @app.post("/api/threads/{thread_id}/approval")

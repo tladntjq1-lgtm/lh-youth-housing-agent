@@ -1,4 +1,5 @@
 import type {
+  AskAnswer,
   Example,
   HistoryItem,
   NoticeEvent,
@@ -38,6 +39,7 @@ export function threadIdFor(profileUserId: string, panId: string): string {
 export async function getExamples(): Promise<{
   events: Example<NoticeEvent>[]
   profiles: Example<UserProfile>[]
+  questions?: string[]
 }> {
   const res = await fetch('/api/examples')
   if (!res.ok) throw new Error(`예제를 못 불러왔어요 (${res.status})`)
@@ -64,6 +66,34 @@ export async function resetThread(threadId: string): Promise<void> {
   })
 }
 
+async function failMessage(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '')
+  let detail = text
+  try {
+    const body = JSON.parse(text) as { detail?: unknown }
+    if (typeof body.detail === 'string') detail = body.detail
+  } catch {
+    // JSON이 아니면 본문 그대로
+  }
+  // 횟수 제한(429)은 안내 문장만 보여 준다 (#22)
+  return res.status === 429 ? detail : `요청 실패 (${res.status}) ${detail}`
+}
+
+// 자격 질문 (#26). 판정 기록은 남기지 않고 답만 받는다.
+export async function askQuestion(
+  eventId: string,
+  profileId: string,
+  question: string,
+): Promise<AskAnswer> {
+  const res = await fetch('/api/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
+    body: JSON.stringify({ event_id: eventId, profile_id: profileId, question }),
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  return res.json()
+}
+
 // POST 응답의 SSE(data: ...) 줄을 하나씩 읽어 onEvent로 넘긴다
 async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void) {
   const res = await fetch(url, {
@@ -71,18 +101,7 @@ async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => v
     headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
     body: JSON.stringify(body),
   })
-  if (!res.ok || !res.body) {
-    const text = await res.text().catch(() => '')
-    let detail = text
-    try {
-      const body = JSON.parse(text) as { detail?: unknown }
-      if (typeof body.detail === 'string') detail = body.detail
-    } catch {
-      // JSON이 아니면 본문 그대로
-    }
-    // 횟수 제한(429)은 안내 문장만 보여 준다 (#22)
-    throw new Error(res.status === 429 ? detail : `요청 실패 (${res.status}) ${detail}`)
-  }
+  if (!res.ok || !res.body) throw new Error(await failMessage(res))
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
