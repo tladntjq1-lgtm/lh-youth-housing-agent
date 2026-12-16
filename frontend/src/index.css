@@ -338,3 +338,47 @@ blockquote {
 .criteria td:nth-child(2) {
   white-space: nowrap;
 }
+
+/* 시연 재생 (#22) */
+.scenario-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.scenario-buttons button {
+  padding: 6px 8px;
+  font-size: 14px;
+}
+
+.replay {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.replay p {
+  margin: 0 0 6px;
+}
+
+.replay .say {
+  color: var(--brand);
+}
+
+.replay ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.replay li.ok {
+  color: var(--action);
+}
+
+.replay li.miss {
+  color: var(--fail);
+}
+
+.history {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}

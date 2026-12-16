@@ -44,7 +44,7 @@ class RateLimiter:
         clock=time.time,
     ):
         self.per_guest = (
-            _int_env("RATE_LIMIT_PER_GUEST", 10) if per_guest is None else per_guest
+            _int_env("RATE_LIMIT_PER_GUEST", 20) if per_guest is None else per_guest
         )
         self.per_ip = _int_env("RATE_LIMIT_PER_IP", 30) if per_ip is None else per_ip
         self.window = (

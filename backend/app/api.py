@@ -69,6 +69,15 @@ def _load(kind: str, name: str) -> dict:
     return data
 
 
+def _load_event(event_id: str) -> dict:
+    """예제 이벤트, 없으면 시연 전용 이벤트(demo_events). 시연 전용은 조건 검색(#20)에 섞이지 않게
+    폴더를 나눴다. 예: S03 재생에 쓰는 가상 정정 v2."""
+    try:
+        return _load("events", event_id)
+    except HTTPException:
+        return _load("demo_events", event_id)
+
+
 def _list(kind: str) -> list[dict]:
     items = []
     for p in sorted((MANUAL_DIR / kind).glob("*.json")):
@@ -163,8 +172,18 @@ DEMO_PAN_ID = "2015122300021160"
 
 @app.get("/api/examples")
 def examples() -> dict:
-    events = sorted(_list("events"), key=lambda e: e["data"]["pan_id"] != DEMO_PAN_ID)
+    events = sorted(
+        _list("events") + _list("demo_events"),
+        key=lambda e: e["data"]["pan_id"] != DEMO_PAN_ID,
+    )
     return {"events": events, "profiles": _list("profiles")}
+
+
+@app.get("/api/scenarios")
+def scenarios() -> dict:
+    """예제 재생(#22). 화면이 steps를 차례로 /api/runs, 승인 API로 실행한다. 여기서는 세지 않는다."""
+    data = json.loads((MANUAL_DIR / "scenarios.json").read_text(encoding="utf-8"))
+    return {"scenarios": data["scenarios"]}
 
 
 @app.get("/api/open-notices")
@@ -192,7 +211,7 @@ def run(
     req: RunRequest, request: Request, x_guest_id: str | None = Header(default=None)
 ) -> StreamingResponse:
     guest = _guest(x_guest_id)
-    event = _load("events", req.event_id)
+    event = _load_event(req.event_id)
     profile = _load("profiles", req.profile_id)
     _count(request, guest)
     if guest:

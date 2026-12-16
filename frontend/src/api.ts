@@ -1,4 +1,11 @@
-import type { Example, NoticeEvent, StreamEvent, UserProfile } from './types'
+import type {
+  Example,
+  HistoryItem,
+  NoticeEvent,
+  Scenario,
+  StreamEvent,
+  UserProfile,
+} from './types'
 
 // 브라우저마다 게스트 ID를 하나 만들어 둔다 (#12). 새로고침해도 승인 대기를 이어 갈 수 있게 저장한다.
 // 서버는 이 ID로 스레드를 나눠서, 같은 예제 프로필을 여러 브라우저에서 써도 결과가 섞이지 않는다.
@@ -35,6 +42,19 @@ export async function getExamples(): Promise<{
   const res = await fetch('/api/examples')
   if (!res.ok) throw new Error(`예제를 못 불러왔어요 (${res.status})`)
   return res.json()
+}
+
+export async function getScenarios(): Promise<Scenario[]> {
+  const res = await fetch('/api/scenarios')
+  if (!res.ok) throw new Error(`시나리오를 못 불러왔어요 (${res.status})`)
+  return (await res.json()).scenarios
+}
+
+// 판정 기록 (정정으로 무효가 된 승인 등). 횟수 제한에 세지 않는다.
+export async function getHistory(threadId: string): Promise<HistoryItem[]> {
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}`, { headers: GUEST_HEADER })
+  if (!res.ok) return []
+  return (await res.json()).history ?? []
 }
 
 export async function resetThread(threadId: string): Promise<void> {

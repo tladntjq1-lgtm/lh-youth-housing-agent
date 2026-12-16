@@ -1,0 +1,37 @@
+{
+  "_note": "시연용 가상 정정(S03). 실제 정정 공고가 아니라 v1과 내용은 같고 버전과 해시만 바꿨다. 정정이 오면 이전 승인이 무효가 되는 흐름을 보여 주는 용도. 실제 정정 공고 적재는 #17.",
+  "event_id": "evt-2015122300021160-v2",
+  "event_type": "correction",
+  "pan_id": "2015122300021160",
+  "title": "[서울지역본부] 26년 4차 청년 매입임대주택 예비입주자 모집공고",
+  "agency": "LH",
+  "region_code": "11",
+  "region": "서울특별시",
+  "upp_type_code": "13",
+  "type_code": "26",
+  "supply_type": "매입임대",
+  "target_group": "청년",
+  "status": "접수중",
+  "published_at": "2026-12-03",
+  "apply_start": "2026-12-14",
+  "apply_end": "2026-12-16",
+  "version": 2,
+  "previous_version": 1,
+  "content_hash": "sha256:demo-s03-correction",
+  "detail_url": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021160&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026",
+  "attachments": [
+    {
+      "file_id": "69762607",
+      "name": "26년_4차_청년매입임대_모집공고문_서울.pdf",
+      "kind": "notice_pdf",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69762607"
+    },
+    {
+      "file_id": "69762643",
+      "name": "26년_4차_청년매입임대_공급주택목록_서울.xlsx",
+      "kind": "house_list",
+      "url": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69762643"
+    }
+  ],
+  "received_at": "2026-12-15T11:00:00+09:00"
+}

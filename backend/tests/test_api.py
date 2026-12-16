@@ -191,3 +191,73 @@ def test_limiter_window_ip_and_daily():
 def test_client_ip_uses_forwarded_for():
     assert client_ip("203.0.113.5, 10.0.0.1", "10.0.0.1") == "203.0.113.5"
     assert client_ip(None, "10.0.0.1") == "10.0.0.1"
+
+
+def play(client, scenario: dict, guest: str = "gscenario01") -> list[str]:
+    """화면(App.tsx)의 재생과 같은 순서로 시나리오를 돌리고, 기대와 다른 점을 돌려준다."""
+    h = {"X-Guest-Id": guest}
+    examples = client.get("/api/examples").json()
+    users = {p["id"]: p["data"]["user_id"] for p in examples["profiles"]}
+    pans = {e["id"]: e["data"]["pan_id"] for e in examples["events"]}
+    for s in scenario["steps"]:
+        if s["type"] == "run":
+            tid = f"{guest}~{users[s['profile_id']]}:{pans[s['event_id']]}"
+            assert client.delete(f"/api/threads/{tid}", headers=h).status_code == 200
+    problems, waiting = [], None
+    for i, s in enumerate(scenario["steps"], 1):
+        if s["type"] == "run":
+            body = {"event_id": s["event_id"], "profile_id": s["profile_id"]}
+            evs = events(client.post("/api/runs", json=body, headers=h))
+            tid = f"{guest}~{users[s['profile_id']]}:{pans[s['event_id']]}"
+        else:
+            evs = events(
+                client.post(
+                    f"/api/threads/{waiting}/approval",
+                    json={"approval": s["value"]},
+                    headers=h,
+                )
+            )
+            tid = waiting
+        got = {
+            "action": next(
+                (
+                    e["decision"]["action"]
+                    for e in reversed(evs)
+                    if e["type"] == "decision"
+                ),
+                None,
+            ),
+            "waiting": evs[-1]["type"] == "approval_required",
+            "searched": any(e.get("node") == "retrieve" for e in evs),
+            "outbox": next((len(e["outbox"]) for e in evs if e["type"] == "done"), 0),
+        }
+        history = client.get(f"/api/threads/{tid}", headers=h).json()["history"]
+        got["invalidated"] = sum(x["approval"] == "invalidated" for x in history)
+        waiting = evs[-1]["thread_id"] if got["waiting"] else None
+        for key, want in s.get("expect", {}).items():
+            if got[key] != want:
+                problems.append(
+                    f"{scenario['id']} {i}단계 {key}: 기대 {want}, 실제 {got[key]}"
+                )
+    return problems
+
+
+def test_scenarios_list_s01_to_s07(client):
+    data = client.get("/api/scenarios").json()["scenarios"]
+    assert [s["id"] for s in data] == [f"S0{n}" for n in range(1, 8)]
+    events_ = {e["id"] for e in client.get("/api/examples").json()["events"]}
+    for s in data:
+        assert s["name"] and s["summary"] and s["steps"]
+        assert s["steps"][0]["type"] == "run"
+        for step in s["steps"]:
+            if step["type"] == "run":
+                assert step["event_id"] in events_
+
+
+@pytest.mark.parametrize("sid", [f"S0{n}" for n in range(1, 8)])
+def test_scenario_replay_matches_expectations(client, sid):
+    """#22 완료 기준: 예제 재생으로 S01~S07 시연 가능."""
+    scenario = next(
+        s for s in client.get("/api/scenarios").json()["scenarios"] if s["id"] == sid
+    )
+    assert play(client, scenario) == []
