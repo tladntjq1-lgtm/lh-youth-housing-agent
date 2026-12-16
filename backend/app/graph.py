@@ -20,6 +20,7 @@ from .contracts import Decision, HistoryItem, NoticeEvent, ProposedAction, UserP
 from .judge import judge
 from .llm import get_llm, resolve
 from .notices import search_notice
+from .numcheck import unknown_numbers
 from .outbox import send_to_outbox
 
 log = logging.getLogger(__name__)
@@ -181,18 +182,25 @@ def explain(state: AgentState) -> dict:
             + (f" / 공고문 p{c.citation.page}" if c.citation else "")
             for c in decision.eligibility
         )
-        prompt = (
-            "너는 LH 청년 임대 공고 알림 비서다. 아래 판정 결과를 사용자에게 두 문장 이내 한국어로 설명해라.\n"
-            "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라. 마크다운 기호(**, # 등)는 쓰지 마라.\n"
+        facts = (
             f"공고: {state['event']['title']}\n판정: {decision.action}"
             + (f" ({decision.eligible_rank}순위)" if decision.eligible_rank else "")
             + f"\n항목:\n{lines}\n부족한 정보: {', '.join(decision.missing_info) or '없음'}"
+        )
+        prompt = (
+            "너는 LH 청년 임대 공고 알림 비서다. 아래 판정 결과를 사용자에게 두 문장 이내 한국어로 설명해라.\n"
+            "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라. 마크다운 기호(**, # 등)는 쓰지 마라.\n"
+            + facts
         )
         try:
             msg = llm.invoke(prompt)
             # 화면은 글자 그대로 보여 주므로 굵게 표시(**)가 섞여 오면 뺀다
             text = str(msg.content).replace("**", "").strip()
-            if text:
+            # 설명 속 숫자(금액, 쪽수, 나이)가 판정 결과에 없으면 모델 문장을 버리고 기본 문장을 쓴다
+            bad = unknown_numbers(text, facts)
+            if bad:
+                log.warning("설명에 판정에 없는 숫자 %s가 있어 기본 문장을 씁니다", bad)
+            elif text:
                 decision.reason = text
                 decision.model = resolve("fast")[0]
         except Exception as exc:  # noqa: BLE001

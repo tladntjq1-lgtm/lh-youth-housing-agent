@@ -3,6 +3,8 @@
 모델이 채운 값은 그대로 믿지 않는다.
 1) quote가 그 공고의 청크 안에 실제로 있어야 한다 (공백 무시).
 2) 숫자·날짜는 자기 quote 안에 적혀 있어야 한다 (4576036 → "4,576,036", 345000000 → "34,500만원").
+3) 숫자가 맞는 칸에 있어야 한다 (fix-later 2): "(2인)" 바로 뒤의 숫자가 2인 가구 값인지, "총자산"과
+   "자동차"를 바꿔 넣지 않았는지, 2순위 규칙을 "3순위" 문장에서 가져오지 않았는지.
 통과하지 못한 항목은 버리고 rejected에 이유를 남긴다. 버린 항목은 판정에서 unknown이 되어 HOLD로 간다.
 """
 
@@ -88,14 +90,78 @@ def _sq(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def number_in(n: int, text: str) -> bool:
-    t = _sq(text)
+def _forms(n: int) -> set[str]:
     forms = {f"{n:,}", str(n)}
     if n % 10000 == 0:
         forms |= {f"{n // 10000:,}만", f"{n // 10000}만"}
         if n % 100_000_000 == 0:
             forms.add(f"{n // 100_000_000}억")
-    return any(f in t for f in forms)
+    return forms
+
+
+def number_in(n: int, text: str) -> bool:
+    t = _sq(text)
+    return any(f in t for f in _forms(n))
+
+
+def _positions(n: int, t: str) -> list[int]:
+    """공백을 뺀 t에서 숫자 n이 시작하는 자리. 더 긴 숫자의 일부(14,576,036의 4,576,036)는 뺀다."""
+    out = []
+    for f in _forms(n):
+        for m in re.finditer(re.escape(f), t):
+            before = t[m.start() - 1] if m.start() else ""
+            if not (before.isdigit() or before == ","):
+                out.append(m.start())
+    return sorted(out)
+
+
+SLOT_WINDOW = (
+    15  # 숫자 바로 앞 몇 글자 안에서 칸 이름을 찾는다. "(2인)6,452,897"은 4글자
+)
+_HOUSEHOLD = re.compile(r"(\d+)인")
+_ASSET_KEYS = re.compile(r"총자산|자동차")
+_RANK = re.compile(r"(\d)순위")
+
+
+def _label_before(t: str, pos: int, pattern: re.Pattern) -> str | None:
+    found = pattern.findall(t[max(0, pos - SLOT_WINDOW) : pos])
+    return found[-1] if found else None
+
+
+def household_slots_ok(values: dict[str, int], text: str) -> bool:
+    """가구원수별 값이 그 가구원수 칸에 있나. "(1인) 4,576,036원, (2인) ..."이면 바로 앞의 "n인"을,
+    가구원수 표시가 없는 표 행이면 1인, 2인 … 순서대로 적혀 있는지를 본다."""
+    t = _sq(text)
+    first: dict[int, int] = {}
+    for k, v in values.items():
+        pos = _positions(v, t)
+        if not pos:
+            return False
+        labels = [_label_before(t, p, _HOUSEHOLD) for p in pos]
+        if any(labels) and str(int(k)) not in labels:
+            return False
+        first[int(k)] = pos[0]
+    order = [first[k] for k in sorted(first)]
+    if order != sorted(order):
+        return False
+    # 가구원수가 많을수록 소득 기준도 높다. 거꾸로면 칸이 바뀐 것이다.
+    by_size = [values[k] for k in sorted(values, key=int)]
+    return by_size == sorted(by_size)
+
+
+def slot_ok(n: int, key: str, text: str) -> bool:
+    """n 바로 앞의 항목 이름이 key("총자산" 또는 "자동차")인가. 항목 이름이 없는 형식이면 통과."""
+    t = _sq(text)
+    labels = [_label_before(t, p, _ASSET_KEYS) for p in _positions(n, t)]
+    if not any(labels):
+        return True
+    return key in labels
+
+
+def rank_ok(rank: int, text: str) -> bool:
+    """인용문에 "n순위" 표시가 있으면 첫 표시가 그 순위여야 한다 (2순위 규칙을 3순위 행에서 가져오면 안 됨)."""
+    found = _RANK.findall(_sq(text))
+    return not found or found[0] == str(rank)
 
 
 def date_in(iso: str, text: str) -> bool:
@@ -113,17 +179,26 @@ class Checked:
         self.rejected: list[dict] = []
         self.used: dict[str, dict] = {}
 
-    def page(self, field: str, quote: str, *values_ok: bool) -> int | None:
+    def page(
+        self,
+        field: str,
+        quote: str,
+        *values_ok: bool,
+        slots_ok: bool = True,
+        rank_ok: bool = True,
+    ) -> int | None:
         c = find_quote(self.pan_id, self.chunks, quote)
+        reason = None
         if c is None:
-            self.rejected.append(
-                {"field": field, "reason": "공고문에 없는 문장", "quote": quote}
-            )
-            return None
-        if not all(values_ok):
-            self.rejected.append(
-                {"field": field, "reason": "숫자·날짜가 인용문에 없음", "quote": quote}
-            )
+            reason = "공고문에 없는 문장"
+        elif not all(values_ok):
+            reason = "숫자·날짜가 인용문에 없음"
+        elif not slots_ok:
+            reason = "숫자가 다른 칸에 있음 (가구원수나 총자산·자동차가 바뀜)"
+        elif not rank_ok:
+            reason = "다른 순위의 문장"
+        if reason:
+            self.rejected.append({"field": field, "reason": reason, "quote": quote})
             return None
         chunk = next(x for x in self.chunks if x["chunk_id"] == c.chunk_id)
         self.used[c.chunk_id] = chunk
@@ -161,12 +236,17 @@ def check_rules(pan_id: str, version: int, rules: NoticeRules, chunks: list[dict
             "rank2.income",
             r.income_quote,
             *(number_in(v, r.income_quote) for v in r.income_by_household.values()),
+            slots_ok=household_slots_ok(r.income_by_household, r.income_quote),
+            rank_ok=rank_ok(2, r.income_quote),
         )
         p2 = ck.page(
             "rank2.asset",
             r.asset_quote,
             number_in(r.total_assets_max, r.asset_quote),
             number_in(r.car_value_max, r.asset_quote),
+            slots_ok=slot_ok(r.total_assets_max, "총자산", r.asset_quote)
+            and slot_ok(r.car_value_max, "자동차", r.asset_quote),
+            rank_ok=rank_ok(2, r.asset_quote),
         )
         if p1 and p2:
             out["rank2"] = {
@@ -179,13 +259,21 @@ def check_rules(pan_id: str, version: int, rules: NoticeRules, chunks: list[dict
             }
     if r := rules.rank3:
         p1 = ck.page(
-            "rank3.income", r.income_quote, number_in(r.income_max, r.income_quote)
+            "rank3.income",
+            r.income_quote,
+            number_in(r.income_max, r.income_quote),
+            # 3순위는 본인 소득이라 1인 가구 값이어야 한다
+            slots_ok=household_slots_ok({"1": r.income_max}, r.income_quote),
+            rank_ok=rank_ok(3, r.income_quote),
         )
         p2 = ck.page(
             "rank3.asset",
             r.asset_quote,
             number_in(r.total_assets_max, r.asset_quote),
             number_in(r.car_value_max, r.asset_quote),
+            slots_ok=slot_ok(r.total_assets_max, "총자산", r.asset_quote)
+            and slot_ok(r.car_value_max, "자동차", r.asset_quote),
+            rank_ok=rank_ok(3, r.asset_quote),
         )
         if p1 and p2:
             out["rank3"] = {
