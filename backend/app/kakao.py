@@ -56,6 +56,8 @@ AMOUNT = re.compile(
     r"(\d[\d,]*(?:\.\d+)?)\s*(억|천만|천|백만|백|만)?"
     r"(?:\s*(\d[\d,]*)\s*(천만|천|백만|백|만)?)?\s*(원)?"
 )
+# 뒤에 붙는 부정: 무주택x, 무주택 X, 무주택 아님, 무주택은 아니고, 대학생 아니에요
+NEG = r"\s*(?:은|는|이|가)?\s*(?:x|X|×|✗|아님|아니|아냐|no\b|NO\b|안\s*됨)"
 MONEY_FIELDS = [
     # (패턴, 프로필 키, 이름). 부모 쪽은 앞에 '부모'가 붙는다.
     (r"월\s*소득|소득|월급|월\s*수입|수입", "monthly_income", "월소득"),
@@ -146,32 +148,43 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["birth_date"] = _birth_for_age(int(m.group(1)), ref)
         said.append(f"{m.group(1)}세")
 
-    if re.search(r"대학생|대학교", t):
+    # 예·아니오 항목. '무주택x', '무주택 아님', '미혼 X'처럼 뒤에 붙은 부정을 먼저 본다.
+    def yes_no(pat: str) -> bool | None:
+        """있으면 True, 부정이 붙으면 False, 없으면 None."""
+        if re.search(rf"(?:{pat}){NEG}", t):
+            return False
+        return True if re.search(pat, t) else None
+
+    student = yes_no(r"대학생|대학교")
+    if student:
         prof["student_status"] = "university"
         said.append("대학생")
-    elif re.search(r"취준생|취업\s*준비", t):
+    elif student is None and yes_no(r"취준생|취업\s*준비생?"):
         prof["student_status"] = "job_seeker"
         said.append("취업준비생")
 
-    if "미혼" in t or "싱글" in t:
-        prof["is_married"] = False
-        said.append("미혼")
-    elif re.search(r"기혼|결혼했", t):
-        prof["is_married"] = True
-        said.append("기혼")
-    if "무주택" in t:
-        prof["is_homeless"] = True
-        said.append("무주택")
-    elif re.search(r"유주택|집\s*있", t):
-        prof["is_homeless"] = False
-        said.append("유주택")
+    single = yes_no(r"미혼|싱글")
+    if single is None and re.search(r"결혼\s*(?:안|않|x|X)", t):
+        single = True
+    elif single is None and re.search(r"기혼|결혼\s*했", t):
+        single = False
+    if single is not None:
+        prof["is_married"] = not single
+        said.append("미혼" if single else "기혼")
+
+    homeless = yes_no(r"무주택")
+    if homeless is None and re.search(r"유주택|(?:집|주택)\s*(?:있|소유|보유)", t):
+        homeless = False
+    if homeless is not None:
+        prof["is_homeless"] = homeless
+        said.append("무주택" if homeless else "유주택(무주택 아님)")
 
     for pat, status, label in (
         (r"수급자|기초\s*생활", "basic_livelihood", "수급자"),
         (r"차상위", "near_poverty", "차상위"),
         (r"한부모", "single_parent", "한부모"),
     ):
-        if re.search(pat, t):
+        if yes_no(pat):
             prof["welfare_status"] = status
             said.append(label)
             break
@@ -193,7 +206,7 @@ def parse(text: str, today: dt.date) -> Parsed:
             if key in target or (parent and key in ("max_monthly_rent", "max_deposit")):
                 continue
             rest = t[m.end() :]
-            if key == "car_value" and re.match(r"없", rest):
+            if key == "car_value" and re.match(r"(?:없|x|X|×)", rest):
                 target[key] = 0
             elif a := AMOUNT.match(rest):
                 target[key] = money(a)
