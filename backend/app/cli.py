@@ -83,7 +83,10 @@ def main(argv: list[str] | None = None) -> None:
     q = sub.add_parser("ask", help="공고문 질문에 원문 인용으로 답한다 (#11)")
     q.add_argument("question")
     q.add_argument("--pan-id", default="2015122300021160")
-    g = sub.add_parser("agent", help="Deep Agents로 공고 조사 → 자격 판정 (#14)")
+    g = sub.add_parser(
+        "agent",
+        help="Deep Agents 조정자: 공고 조사 → 자격 판정 → 일정·서류 정리 (#14, #16)",
+    )
     g.add_argument("--profile", default="guest-a")
     g.add_argument("--pan-id", default="2015122300021160")
     g.add_argument("--version", type=int, default=1)
@@ -168,7 +171,6 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "agent":
         from .agents import subagents
-        from .agents.tools import decision_path, rules_path
 
         profile = load("profiles", args.profile)
         r = subagents.run(args.pan_id, args.version, profile)
@@ -177,9 +179,16 @@ def main(argv: list[str] | None = None) -> None:
                 "계획:",
                 ", ".join(f"{t['content']} ({t['status']})" for t in r["todos"]),
             )
-        print(f"공고 조사 파일: var/agent_files{rules_path(args.pan_id, args.version)}")
+        if not r["todos"]:
+            print("계획: 조정자가 write_todos를 부르지 않음")
+        if not r["rules_updated"]:
+            print(
+                "주의: 공고 조사가 규칙을 새로 저장하지 않아 예전 rules.json으로 판정함"
+            )
+        for f in r["files"]:
+            print(f"파일: var/agent_files{f}")
         print(
-            f"판정 파일: var/agent_files{decision_path(profile['user_id'], args.pan_id, args.version)}"
+            f"정리{' (가드가 코드 정리로 바꿈)' if r['guarded'] else ''}: {r['summary']}"
         )
         if r["decision"]:
             print_decision(r["decision"])

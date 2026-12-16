@@ -36,6 +36,11 @@ def profile_path(user_id: str) -> str:
     return f"/profiles/{user_id}.json"
 
 
+def plan_path(user_id: str, pan_id: str, version: int, name: str) -> str:
+    """일정·서류 정리 결과물 (#16): checklist.md, calendar.ics."""
+    return f"/plans/{user_id}/{pan_id}-v{version}/{name}"
+
+
 def write_json(virtual: str, data) -> str:
     path = fs_path(virtual)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -183,6 +188,70 @@ def evaluate_eligibility(pan_id: str, version: int, config: RunnableConfig) -> s
                 for c in d.eligibility
             ],
             "missing_info": d.missing_info,
+        },
+        ensure_ascii=False,
+    )
+
+
+# ---------- 일정·서류 정리 서브에이전트 (#16) ----------
+
+
+def checklist_text(d: Decision, title: str) -> str:
+    """판정 파일의 서류·일정으로 체크리스트를 만든다. 내용은 코드가 쓰고 모델은 바꾸지 않는다."""
+    page = lambda c: f" (공고문 {c.page}쪽)" if c else ""
+    lines = [
+        f"# {title}",
+        "",
+        f"판정: {d.action}" + (f" {d.eligible_rank}순위" if d.eligible_rank else ""),
+        "",
+    ]
+    lines += ["## 준비 서류", ""] + [
+        f"- [ ] {x.name}{page(x.citation)}" for x in d.documents
+    ]
+    lines += ["", "## 일정", ""]
+    for s in d.schedule:
+        when = (s.start or "")[:16].replace("T", " ")
+        if s.end:
+            when += " ~ " + s.end[:16].replace("T", " ")
+        lines.append(f"- {s.name}: {when}{page(s.citation)}")
+    return "\n".join(lines) + "\n"
+
+
+@tool
+def prepare_plan(pan_id: str, version: int, config: RunnableConfig) -> str:
+    """자격 판정 결과 파일을 읽어 준비 서류 체크리스트(checklist.md)와 캘린더 초안(calendar.ics)을 만든다.
+    ACTION일 때만 만든다. 발송은 하지 않는다 (발송은 사람이 승인한 뒤 그래프가 한다)."""
+    from ..outbox import make_ics
+
+    user_id = (config or {}).get("configurable", {}).get("user_id")
+    if not user_id:
+        return json.dumps(
+            {"error": "서버가 넣어 준 user_id가 없어 정리할 수 없어요."},
+            ensure_ascii=False,
+        )
+    dp = decision_path(user_id, pan_id, version)
+    if not fs_path(dp).exists():
+        return json.dumps({"error": f"판정 파일이 없어요: {dp}"}, ensure_ascii=False)
+    d = Decision(**read_json(dp))
+    if d.action != "ACTION":
+        return json.dumps({"action": d.action, "files": []}, ensure_ascii=False)
+    title = load_event(pan_id, version).title
+    files = []
+    for name, body in (
+        ("checklist.md", checklist_text(d, title)),
+        ("calendar.ics", make_ics(d, title)),
+    ):
+        vp = plan_path(user_id, pan_id, version, name)
+        path = fs_path(vp)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+        files.append(vp)
+    return json.dumps(
+        {
+            "action": d.action,
+            "files": files,
+            "documents": len(d.documents),
+            "schedule": len(d.schedule),
         },
         ensure_ascii=False,
     )
