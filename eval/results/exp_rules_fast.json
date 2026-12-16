@@ -1,0 +1,97 @@
+{
+  "arm": "rules_fast",
+  "model": "gpt-6-luna",
+  "runs": 4,
+  "accuracy": 0.957,
+  "accuracy_n": "88/92",
+  "saved": "4/4",
+  "median_seconds": 27.45,
+  "avg_tokens": 58774,
+  "cost_per_notice": 0.007,
+  "rows": [
+    {
+      "pan_id": "2015122300021160",
+      "trial": 0,
+      "saved": true,
+      "error": null,
+      "correct": 22,
+      "total": 23,
+      "wrong": [
+        {
+          "field": "서류 부모주민등록표등본(",
+          "want": "rank2",
+          "got": "always",
+          "ok": false
+        }
+      ],
+      "accuracy": 0.957,
+      "seconds": 26.4,
+      "tokens_in": 34685,
+      "tokens_out": 2941,
+      "cost": 0.0049
+    },
+    {
+      "pan_id": "2015122300021154",
+      "trial": 0,
+      "saved": true,
+      "error": null,
+      "correct": 22,
+      "total": 23,
+      "wrong": [
+        {
+          "field": "서류 부모주민등록표등본(",
+          "want": "rank2",
+          "got": "always",
+          "ok": false
+        }
+      ],
+      "accuracy": 0.957,
+      "seconds": 28.5,
+      "tokens_in": 63250,
+      "tokens_out": 3223,
+      "cost": 0.0079
+    },
+    {
+      "pan_id": "2015122300021160",
+      "trial": 1,
+      "saved": true,
+      "error": null,
+      "correct": 22,
+      "total": 23,
+      "wrong": [
+        {
+          "field": "서류 부모주민등록표등본(",
+          "want": "rank2",
+          "got": "always",
+          "ok": false
+        }
+      ],
+      "accuracy": 0.957,
+      "seconds": 30.2,
+      "tokens_in": 65024,
+      "tokens_out": 3292,
+      "cost": 0.0081
+    },
+    {
+      "pan_id": "2015122300021154",
+      "trial": 1,
+      "saved": true,
+      "error": null,
+      "correct": 22,
+      "total": 23,
+      "wrong": [
+        {
+          "field": "서류 부모주민등록표등본(",
+          "want": "rank2",
+          "got": "always",
+          "ok": false
+        }
+      ],
+      "accuracy": 0.957,
+      "seconds": 23.3,
+      "tokens_in": 60612,
+      "tokens_out": 2071,
+      "cost": 0.0071
+    }
+  ]
+}

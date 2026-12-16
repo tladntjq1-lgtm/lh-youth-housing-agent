@@ -1,0 +1,1122 @@
+{
+  "arm": "single_fast",
+  "model": "gpt-6-luna",
+  "cases": 54,
+  "action_match": 0.926,
+  "action_match_n": "50/54",
+  "rank_match": 0.944,
+  "pages_ok": 1.0,
+  "pages_ok_n": "51/51",
+  "trials": 3,
+  "consistent": "15/18",
+  "median_seconds": 2.77,
+  "avg_tokens": 11985,
+  "cost_per_case": 0.00132,
+  "truncated": 0,
+  "wrong": [
+    {
+      "case_id": "S05-03a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "rank": null,
+      "reason": "기본 자격을 충족하고 3순위 소득·자산 기준도 충족합니다. 다만 부모 정보가 없어 2순위 충족 여부를 판정할 수 없으므로, 가장 높은 해당 순위를 확정할 수 없습니다."
+    },
+    {
+      "case_id": "S05-04a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "rank": null,
+      "reason": "기본 자격을 충족하고 본인 소득·자산 기준상 3순위는 충족합니다. 다만 부모 정보가 없어 2순위 충족 여부와 그에 따른 가장 높은 순위를 판정할 수 없습니다."
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "HOLD",
+      "rank": null,
+      "reason": "공고는 무주택 여부를 요구하지만 신청자 정보의 is_homeless 값만으로 주택 소유 여부를 확인할 수 없습니다. 따라서 기본 자격을 판정할 수 없습니다."
+    },
+    {
+      "case_id": "S05-03a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "rank": null,
+      "reason": "공고일 기준 만 39세이고 미혼·무주택이며, 본인 소득·자산 기준으로 3순위는 충족합니다. 부모 소득·자산 정보가 없어 2순위 충족 여부를 판정할 수 없으므로 가장 높은 해당 순위를 확정할 수 없습니다."
+    }
+  ],
+  "rows": [
+    {
+      "case_id": "S01-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.7,
+      "tokens_in": 10467,
+      "tokens_out": 184,
+      "cost": 0.00114,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세이고 미혼·무주택이며, 공고 지역인 서울특별시가 희망 지역에 포함됩니다. 3순위 기준 본인 월소득 2,500,000원과 총자산 30,000,000원, 자동차가액 0원이 각각 기준 이하입니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.38,
+      "tokens_in": 10477,
+      "tokens_out": 368,
+      "cost": 0.00123,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세 미혼·무주택이고 희망 지역이 공고 지역인 서울특별시와 일치합니다. 1순위 자격은 없지만 본인과 부모를 합산한 3인 가구 소득 7,800,000원은 기준 8,168,429원 이하이며, 총자산 190,000,000원과 자동차 20,000,000원도 2순위 기준 이하여서 2순위에 해당합니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-03",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 1,
+      "rank": 1,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.21,
+      "tokens_in": 10470,
+      "tokens_out": 254,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "공고일 기준 만 25세이고 미혼·무주택이며, 생계급여 수급자 자격으로 1순위에 해당합니다. 희망 지역에 공고 지역인 서울특별시가 포함되어 있습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-04",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.42,
+      "tokens_in": 10468,
+      "tokens_out": 323,
+      "cost": 0.00121,
+      "truncated": false,
+      "reason": "공고일 기준 만 39세 초과이지만 대학생 자격으로 신청할 수 있고, 미혼·무주택이며 희망 지역이 공고 지역인 서울특별시에 포함됩니다. 1순위 자격은 없고 부모 정보가 없어 2순위는 판정할 수 없으나, 본인 소득과 자산이 3순위 기준 이하여서 3순위에 해당합니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-05",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.07,
+      "tokens_in": 13566,
+      "tokens_out": 212,
+      "cost": 0.00146,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세이며 미혼·무주택이고, 공고 지역인 경기도가 희망 지역에 포함됩니다. 1순위 자격은 없지만 본인 월소득 2,800,000원과 총자산 20,000,000원, 자동차가액 0원이 3순위 기준 이하여서 3순위 자격을 충족합니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-06",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.33,
+      "tokens_in": 13576,
+      "tokens_out": 334,
+      "cost": 0.00152,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세이고 미혼·무주택이므로 기본 자격을 충족합니다. 1순위 자격은 없지만, 본인과 부모의 월평균소득 합계 7,500,000원은 3인 기준 8,168,429원 이하이며 총자산·자동차가액도 2순위 기준 이하이므로 2순위에 해당합니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S04-01",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.77,
+      "tokens_in": 10467,
+      "tokens_out": 346,
+      "cost": 0.00122,
+      "truncated": false,
+      "reason": "기본 자격은 충족하고 1순위 해당 사항은 없습니다. 3순위는 본인 월소득 4,800,000원이 기준 4,576,036원을 초과해 해당하지 않지만, 2순위는 부모의 소득·자산 정보가 없어 판정할 수 없습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S04-02",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.43,
+      "tokens_in": 10461,
+      "tokens_out": 247,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "미혼·무주택이고 희망 지역은 공고 지역과 일치하지만, 공고일 기준 나이 정보가 없으며 대학생·취업준비생 자격도 확인되지 않아 기본 자격을 판정할 수 없습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S04-04",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 7.64,
+      "tokens_in": 10475,
+      "tokens_out": 1094,
+      "cost": 0.00159,
+      "truncated": false,
+      "reason": "1순위 자격은 없고, 3순위는 본인 소득 4,800,000원이 기준 4,576,036원을 초과합니다. 2순위는 본인과 부모의 소득을 합산한 8,300,000원에 적용할 가구원 수가 4명(신청자 1명과 부모 가구 3명)으로 보이나, 발췌문에는 4인 기준이 없어 판정할 수 없습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S04-05",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.31,
+      "tokens_in": 13563,
+      "tokens_out": 192,
+      "cost": 0.00145,
+      "truncated": false,
+      "reason": "공고일 기준 나이·미혼·무주택 요건은 충족하고 희망 지역도 공고 지역에 포함됩니다. 본인 월평균소득 정보가 없어 3순위를 판정할 수 없고, 부모의 소득·자산 정보가 없어 2순위도 판정할 수 없습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-01a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.77,
+      "tokens_in": 10477,
+      "tokens_out": 281,
+      "cost": 0.00119,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세 미혼 무주택자로 기본 자격을 충족합니다. 본인 월소득 4,570,000원은 3순위 기준 4,576,036원 이하이고, 총자산 30,000,000원과 자동차가액 0원도 기준 이하여서 3순위 eligible입니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-01b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.1,
+      "tokens_in": 10477,
+      "tokens_out": 278,
+      "cost": 0.00119,
+      "truncated": false,
+      "reason": "1순위 복지자격이 없고, 2순위는 본인과 부모의 월평균소득 합계 9,580,000원이 3인 가구 기준 8,168,429원을 초과합니다. 3순위도 본인 소득 4,580,000원이 기준 4,576,036원을 초과합니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-02a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 5.44,
+      "tokens_in": 10477,
+      "tokens_out": 291,
+      "cost": 0.00119,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세의 미혼·무주택자이고 희망 지역이 서울입니다. 1순위 자격은 없지만, 본인과 부모의 월소득 합계 7,500,000원은 3인 가구 기준 8,168,429원 이하이며 합산 자산·자동차가액도 2순위 기준 이하입니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 5.79,
+      "tokens_in": 10477,
+      "tokens_out": 700,
+      "cost": 0.0014,
+      "truncated": false,
+      "reason": "공고일 기준 무주택자인 미혼 청년이어야 하나, 신청자 정보의 is_homeless가 false로 기본 자격을 충족하지 않습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-03a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.91,
+      "tokens_in": 13566,
+      "tokens_out": 232,
+      "cost": 0.00147,
+      "truncated": false,
+      "reason": "공고일 기준 만 39세이며 미혼·무주택이고, 희망 지역도 공고 지역에 포함됩니다. 1순위 자격은 없지만 본인 소득 2,800,000원과 총자산 20,000,000원, 자동차가액 0원이 3순위 기준 이하입니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-03b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.59,
+      "tokens_in": 13566,
+      "tokens_out": 163,
+      "cost": 0.00144,
+      "truncated": false,
+      "reason": "공고일(2026-12-10) 기준 만 40세로, 기본 연령요건인 만 19~39세에 해당하지 않습니다. 대학생·취업준비생 자격도 없습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-04a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.44,
+      "tokens_in": 13572,
+      "tokens_out": 167,
+      "cost": 0.00144,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세이며 미혼·무주택이고, 희망 지역에 경기도가 포함됩니다. 1순위는 해당하지 않지만 본인 소득 2,800,000원과 자산 20,000,000원, 자동차가액 0원이 3순위 기준 이내입니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S05-04b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [],
+      "pages_ok": null,
+      "seconds": 2.69,
+      "tokens_in": 13570,
+      "tokens_out": 230,
+      "cost": 0.00147,
+      "truncated": false,
+      "reason": "공고 지역은 경기도이나 희망 지역은 서울특별시만 있어 지역이 일치하지 않습니다.",
+      "trial": 0
+    },
+    {
+      "case_id": "S01-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.13,
+      "tokens_in": 10467,
+      "tokens_out": 241,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세이고 미혼·무주택으로 기본자격을 충족합니다. 3순위 소득(2,500,000원)과 자산(30,000,000원), 자동차가액(0원)이 기준 이하입니다. 부모 정보가 없어 2순위는 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.15,
+      "tokens_in": 10477,
+      "tokens_out": 338,
+      "cost": 0.00122,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세의 미혼·무주택자로 기본 자격을 충족합니다. 본인과 부모의 소득 합계 7,800,000원은 3인 기준 8,168,429원 이하이고, 합산 자산 190,000,000원과 자동차 20,000,000원도 2순위 기준 이하여서 2순위에 해당합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-03",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 1,
+      "rank": 1,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.32,
+      "tokens_in": 10470,
+      "tokens_out": 137,
+      "cost": 0.00112,
+      "truncated": false,
+      "reason": "공고일 기준 만 25세의 미혼·무주택자이며, 본인이 생계급여 수급자이므로 1순위에 해당합니다. 희망 지역에 공고 지역인 서울특별시가 포함되어 있습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-04",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.77,
+      "tokens_in": 10468,
+      "tokens_out": 250,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "공고일 기준 연령 범위 밖이지만 대학생 자격으로 신청할 수 있고, 미혼·무주택 요건을 충족합니다. 본인 소득 1,000,000원과 자산 10,000,000원, 자동차가액 0원이 3순위 기준 이하이며 서울이 희망 지역에 포함됩니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-05",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.7,
+      "tokens_in": 13566,
+      "tokens_out": 244,
+      "cost": 0.00148,
+      "truncated": false,
+      "reason": "공고일 기준 19~39세 미혼·무주택이고 희망 지역이 공고 지역에 포함됩니다. 1순위 자격은 없으며, 본인 월소득 2,800,000원과 자산 20,000,000원·자동차가액 0원이 3순위 기준 이내입니다. 부모 정보가 없어 2순위는 판정할 수 없지만 3순위 자격을 충족합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-06",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.8,
+      "tokens_in": 13576,
+      "tokens_out": 252,
+      "cost": 0.00148,
+      "truncated": false,
+      "reason": "공고일 기준 만 19~39세이고 미혼·무주택이며, 희망 지역이 공고 지역과 일치합니다. 1순위 자격은 없지만 본인과 부모의 합산 월소득 7,500,000원 및 자산·자동차가액이 2순위 기준 이하여서 2순위에 해당합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S04-01",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.8,
+      "tokens_in": 10467,
+      "tokens_out": 221,
+      "cost": 0.00116,
+      "truncated": false,
+      "reason": "기본 자격은 충족하지만, 1순위 자격은 없고 3순위는 본인 월평균소득 4,800,000원이 기준 4,576,036원을 초과합니다. 2순위는 본인과 부모의 소득·자산을 합산해야 하나 부모 정보가 없어 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S04-02",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.73,
+      "tokens_in": 10461,
+      "tokens_out": 214,
+      "cost": 0.00115,
+      "truncated": false,
+      "reason": "미혼·무주택이고 서울 지역은 희망 지역에 포함됩니다. 다만 생년월일이 없어 공고일 기준 연령을 확인할 수 없고 대학생·취업준비생 자격도 없어 기본 자격을 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S04-04",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 5.18,
+      "tokens_in": 10475,
+      "tokens_out": 727,
+      "cost": 0.00141,
+      "truncated": false,
+      "reason": "기본 자격은 충족하고 3순위는 본인 소득 4,800,000원이 1인 기준을 초과합니다. 2순위는 본인과 부모의 합산소득 8,300,000원을 적용해야 하는데, 신청자와 부모의 가구원 수를 합산하면 4인 기준이 필요하며 발췌문에는 4인 소득기준이 없어 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S04-05",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.08,
+      "tokens_in": 13563,
+      "tokens_out": 144,
+      "cost": 0.00143,
+      "truncated": false,
+      "reason": "기본 자격과 공고 지역은 충족하지만, 본인 월평균소득이 없어 3순위 소득기준을 판정할 수 없습니다. 부모 소득·자산 정보도 없어 2순위 역시 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-01a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.93,
+      "tokens_in": 10477,
+      "tokens_out": 314,
+      "cost": 0.0012,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세 미혼 무주택자로 기본 자격을 충족하고, 희망 지역에 서울특별시가 포함됩니다. 2순위는 본인과 부모의 소득 합계가 3인 기준을 초과하지만, 본인 소득 4,570,000원과 자산·자동차가액이 3순위 기준 이하여서 3순위에 해당합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-01b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.95,
+      "tokens_in": 10477,
+      "tokens_out": 291,
+      "cost": 0.00119,
+      "truncated": false,
+      "reason": "공고일 기준 미혼·무주택이며 만 19~39세 요건은 충족하지만, 1순위 자격은 없습니다. 2순위는 본인과 부모 합산 월소득 9,580,000원이 3인 기준 8,168,429원을 초과하고, 3순위도 본인 월소득 4,580,000원이 기준 4,576,036원을 초과합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-02a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.2,
+      "tokens_in": 10477,
+      "tokens_out": 348,
+      "cost": 0.00122,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세의 미혼·무주택자로 기본 자격을 충족합니다. 1순위 자격은 없지만, 본인과 부모의 합산 월소득 7,500,000원은 3인 기준 8,168,429원 이하이고 합산 자산 130,000,000원 및 자동차 10,000,000원도 2순위 기준 이하여서 2순위에 해당합니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 1.51,
+      "tokens_in": 10477,
+      "tokens_out": 112,
+      "cost": 0.0011,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세이고 미혼이지만, 신청자 정보상 무주택자가 아니므로 기본 입주자격을 충족하지 않습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-03a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "match": false,
+      "expected_rank": 3,
+      "rank": null,
+      "rank_match": false,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 4.29,
+      "tokens_in": 13566,
+      "tokens_out": 412,
+      "cost": 0.00156,
+      "truncated": false,
+      "reason": "기본 자격을 충족하고 3순위 소득·자산 기준도 충족합니다. 다만 부모 정보가 없어 2순위 충족 여부를 판정할 수 없으므로, 가장 높은 해당 순위를 확정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-03b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.44,
+      "tokens_in": 13566,
+      "tokens_out": 247,
+      "cost": 0.00148,
+      "truncated": false,
+      "reason": "공고일 기준 1986-12-10 출생자는 만 40세로 19~39세 요건에 해당하지 않고, 대학생·취업준비생 자격도 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-04a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "match": false,
+      "expected_rank": 3,
+      "rank": null,
+      "rank_match": false,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.43,
+      "tokens_in": 13572,
+      "tokens_out": 423,
+      "cost": 0.00157,
+      "truncated": false,
+      "reason": "기본 자격을 충족하고 본인 소득·자산 기준상 3순위는 충족합니다. 다만 부모 정보가 없어 2순위 충족 여부와 그에 따른 가장 높은 순위를 판정할 수 없습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S05-04b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [],
+      "pages_ok": null,
+      "seconds": 2.75,
+      "tokens_in": 13570,
+      "tokens_out": 256,
+      "cost": 0.00149,
+      "truncated": false,
+      "reason": "공고 지역은 경기도이고 희망 지역은 서울특별시뿐이므로 희망 지역과 일치하지 않습니다.",
+      "trial": 1
+    },
+    {
+      "case_id": "S01-01",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.54,
+      "tokens_in": 10467,
+      "tokens_out": 185,
+      "cost": 0.00114,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세이고 미혼·무주택이며, 본인 소득 2,500,000원과 총자산 30,000,000원, 자동차가액 0원이 3순위 기준 이내입니다. 부모 정보가 없어 2순위는 판정할 수 없지만 3순위 자격을 충족합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S01-02",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.73,
+      "tokens_in": 10477,
+      "tokens_out": 224,
+      "cost": 0.00116,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세이고 미혼·무주택이며, 1순위 자격은 없습니다. 본인과 부모의 월소득 합계 7,800,000원은 3인 가구 기준 8,168,429원 이하이고 합산 자산·자동차 가액도 2순위 기준 이하입니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S01-03",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 1,
+      "rank": 1,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.06,
+      "tokens_in": 10470,
+      "tokens_out": 224,
+      "cost": 0.00116,
+      "truncated": false,
+      "reason": "공고일 기준 만 25세이고 미혼·무주택이며 희망 지역이 공고 지역인 서울특별시입니다. 생계급여 수급자로 기재되어 있어 1순위 자격을 충족합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S01-04",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.56,
+      "tokens_in": 10468,
+      "tokens_out": 274,
+      "cost": 0.00118,
+      "truncated": false,
+      "reason": "공고일 기준 만 39세 이하에는 해당하지 않지만 대학생 자격으로 신청할 수 있고, 미혼·무주택입니다. 1순위 자격은 없으나 본인 소득 1,000,000원과 총자산 10,000,000원, 자동차가액 0원이 3순위 기준을 충족합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S01-05",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.61,
+      "tokens_in": 13566,
+      "tokens_out": 261,
+      "cost": 0.00149,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세의 미혼·무주택자로 기본 자격을 충족합니다. 1순위 자격은 없고 부모 소득·자산 정보가 없어 2순위는 판정할 수 없지만, 본인 월소득 2,800,000원과 총자산 20,000,000원, 자동차가액 0원이 3순위 기준 이하여서 3순위에 해당합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S01-06",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.69,
+      "tokens_in": 13576,
+      "tokens_out": 305,
+      "cost": 0.00151,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세 미혼·무주택자로 기본 자격을 충족합니다. 1순위 자격은 없지만, 본인과 부모의 소득 합계 7,500,000원은 3인 기준 8,168,429원 이하이고 총자산 합계 170,000,000원 및 자동차가액도 기준 이하이므로 2순위에 해당합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S04-01",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 1.98,
+      "tokens_in": 10467,
+      "tokens_out": 210,
+      "cost": 0.00115,
+      "truncated": false,
+      "reason": "1순위 자격은 없고, 본인 소득이 3순위 기준인 4,576,036원을 초과합니다. 2순위는 본인과 부모의 소득·자산을 함께 확인해야 하나 부모 정보가 없어 판정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S04-02",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.93,
+      "tokens_in": 10461,
+      "tokens_out": 307,
+      "cost": 0.0012,
+      "truncated": false,
+      "reason": "생년월일이 없어 공고일 기준 나이 자격을 확인할 수 없습니다. 부모의 소득·자산 정보도 없어 2순위 여부를 판정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S04-04",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 4.35,
+      "tokens_in": 10475,
+      "tokens_out": 585,
+      "cost": 0.00134,
+      "truncated": false,
+      "reason": "1순위 자격은 없고, 3순위는 본인 소득 4,800,000원이 1인 기준 4,576,036원을 초과해 충족하지 않습니다. 2순위는 본인과 부모의 소득 합계가 8,300,000원이며 합산 가구원 수에 해당하는 기준이 발췌문에 없어 판정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S04-05",
+      "expected": "HOLD",
+      "got": "HOLD",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.09,
+      "tokens_in": 13563,
+      "tokens_out": 196,
+      "cost": 0.00145,
+      "truncated": false,
+      "reason": "기본 자격은 충족하고 공고 지역도 희망 지역에 포함됩니다. 본인 월평균소득 정보가 없어 3순위를 판정할 수 없고, 부모의 소득·자산 정보가 없어 2순위도 판정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-01a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.4,
+      "tokens_in": 10477,
+      "tokens_out": 325,
+      "cost": 0.00121,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세이고 미혼·무주택이며, 본인 소득 4,570,000원은 3순위 기준 4,576,036원 이하이고 자산·자동차 가액도 기준 이하입니다. 1순위 자격은 없고 2순위는 본인과 부모의 합산소득이 3인 기준을 초과하지만, 서울이 희망 지역에 포함됩니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-01b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.2,
+      "tokens_in": 10477,
+      "tokens_out": 250,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "기본 자격은 충족하지만, 2순위는 본인과 부모의 합산 소득 9,580,000원이 3인 기준 8,168,429원을 초과합니다. 3순위도 본인 소득 4,580,000원이 1인 기준 4,576,036원을 초과해 모든 순위에 해당하지 않습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-02a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 2,
+      "rank": 2,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.72,
+      "tokens_in": 10477,
+      "tokens_out": 253,
+      "cost": 0.00117,
+      "truncated": false,
+      "reason": "공고일 기준 만 27세 미혼·무주택자로 기본 자격을 충족하며, 1순위 자격은 없습니다. 본인과 부모의 소득 합계 7,500,000원은 3인 가구 기준 8,168,429원 이하이고 자산·자동차 기준도 충족하므로 2순위입니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-02b",
+      "expected": "SILENT",
+      "got": "HOLD",
+      "match": false,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 5.66,
+      "tokens_in": 10477,
+      "tokens_out": 726,
+      "cost": 0.00141,
+      "truncated": false,
+      "reason": "공고는 무주택 여부를 요구하지만 신청자 정보의 is_homeless 값만으로 주택 소유 여부를 확인할 수 없습니다. 따라서 기본 자격을 판정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-03a",
+      "expected": "ACTION",
+      "got": "HOLD",
+      "match": false,
+      "expected_rank": 3,
+      "rank": null,
+      "rank_match": false,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 5.23,
+      "tokens_in": 13566,
+      "tokens_out": 599,
+      "cost": 0.00166,
+      "truncated": false,
+      "reason": "공고일 기준 만 39세이고 미혼·무주택이며, 본인 소득·자산 기준으로 3순위는 충족합니다. 부모 소득·자산 정보가 없어 2순위 충족 여부를 판정할 수 없으므로 가장 높은 해당 순위를 확정할 수 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-03b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 3.12,
+      "tokens_in": 13566,
+      "tokens_out": 204,
+      "cost": 0.00146,
+      "truncated": false,
+      "reason": "공고일 기준 만 40세로 19~39세 연령 기준을 초과합니다. 대학생 또는 취업준비생 자격으로 신청할 수 있다는 정보도 없습니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-04a",
+      "expected": "ACTION",
+      "got": "ACTION",
+      "match": true,
+      "expected_rank": 3,
+      "rank": 3,
+      "rank_match": true,
+      "pages": [
+        3
+      ],
+      "pages_ok": true,
+      "seconds": 2.62,
+      "tokens_in": 13572,
+      "tokens_out": 199,
+      "cost": 0.00146,
+      "truncated": false,
+      "reason": "공고일 기준 만 28세의 미혼·무주택자로 기본 자격을 충족합니다. 1순위 자격은 없고, 본인 소득 2,800,000원과 총자산 20,000,000원, 자동차가액 0원이 3순위 기준 이하여서 3순위로 판정합니다.",
+      "trial": 2
+    },
+    {
+      "case_id": "S05-04b",
+      "expected": "SILENT",
+      "got": "SILENT",
+      "match": true,
+      "expected_rank": null,
+      "rank": null,
+      "rank_match": true,
+      "pages": [],
+      "pages_ok": null,
+      "seconds": 3.45,
+      "tokens_in": 13570,
+      "tokens_out": 302,
+      "cost": 0.00151,
+      "truncated": false,
+      "reason": "희망 지역은 서울특별시뿐인데 공고 지역은 경기도이므로 지역 요건에 해당하지 않습니다.",
+      "trial": 2
+    }
+  ]
+}
