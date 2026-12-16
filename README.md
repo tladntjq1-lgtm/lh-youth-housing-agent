@@ -5,7 +5,7 @@
 - 과정: 팀스파르타 프로젝트(4) Advanced RAG 기반 Personal AI Agent 서비스
 - 공모전: 2026 LangChain Personal Agent Hackathon (AIFactory)
 - 기간: 2026-12-14 ~ 2026-12-24 (공모전 제출 12/21 20:00, 발표 12/24 15:00)
-- 라이브 데모: _배포 후 주소 추가_
+- 라이브 데모: https://lh-agent.bcz97s1ph05dt.ap-southeast-2.cs.amazonlightsail.com/ (AWS Lightsail 시드니. 가상 프로필만 씀. 판정 실행은 브라우저마다 10분에 10번, 서버 전체 하루 300번까지. 배포 방법은 [docs/deploy.md](docs/deploy.md))
 
 ## 무엇을 하나
 
