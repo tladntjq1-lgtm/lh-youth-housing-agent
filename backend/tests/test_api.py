@@ -329,3 +329,10 @@ def test_config_kakao_channel_url(client, monkeypatch):
     assert client.get("/api/config").json()["kakao_channel_url"].endswith("/chat")
     monkeypatch.setenv("KAKAO_CHANNEL_URL", "https://evil.example.com/_x")
     assert client.get("/api/config").json()["kakao_channel_url"] is None
+
+
+@pytest.mark.parametrize("field", ["birth_date", "birth_until"])
+def test_search_rejects_bad_birth_date(client, field):
+    profile = {"birth_date": "1999-05-01", field: "abc"}
+    res = client.post("/api/open-notices", json={"profile": profile})
+    assert res.status_code == 422
