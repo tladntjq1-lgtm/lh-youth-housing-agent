@@ -47,6 +47,7 @@ $Plain = [ordered]@{
     OPENAI_EMBEDDING_MODEL = $null
     EMBEDDING_DIM       = $null
     LANGSMITH_ENDPOINT  = $null
+    KAKAO_CHANNEL_URL   = $null
 }
 # 비밀값. .env에서 읽는다. 유료 키(OPENAI_API_KEY_PREMIUM)는 공개 서버에 넣지 않는다.
 $SecretFromEnv = @("OPENAI_API_KEY", "LANGSMITH_API_KEY")

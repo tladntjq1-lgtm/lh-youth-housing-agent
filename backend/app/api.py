@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import re
 from collections.abc import Iterator
 from typing import Literal
@@ -211,6 +212,23 @@ class ApprovalRequest(BaseModel):
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
+
+
+def kakao_channel_url() -> str | None:
+    """우리 카카오톡 채널 채팅방 주소 (#48). 비밀이 아니라 .env의 KAKAO_CHANNEL_URL에서 읽는다.
+    카카오 채널 주소(https://pf.kakao.com/...)만 받는다. 없으면 화면은 조건 복사만 한다."""
+    url = os.getenv("KAKAO_CHANNEL_URL", "").strip()
+    return (
+        url
+        if re.fullmatch(r"https://pf\.kakao\.com/_[A-Za-z0-9]+(?:/chat)?", url)
+        else None
+    )
+
+
+@app.get("/api/config")
+def config() -> dict:
+    """화면이 쓰는 공개 설정."""
+    return {"kakao_channel_url": kakao_channel_url()}
 
 
 # 시연 대본(docs/demo.md)의 서울 매입임대 공고. 화면이 첫 이벤트를 기본으로 고른다.

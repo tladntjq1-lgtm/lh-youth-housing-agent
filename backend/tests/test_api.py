@@ -319,3 +319,13 @@ def test_search_rejects_bad_profile(client):
     body = search_body()
     body["profile"]["monthly_income"] = -1
     assert client.post("/api/open-notices", json=body).status_code == 422
+
+
+def test_config_kakao_channel_url(client, monkeypatch):
+    """#48 카카오 채널 주소는 pf.kakao.com 주소만 내보낸다."""
+    monkeypatch.delenv("KAKAO_CHANNEL_URL", raising=False)
+    assert client.get("/api/config").json() == {"kakao_channel_url": None}
+    monkeypatch.setenv("KAKAO_CHANNEL_URL", "https://pf.kakao.com/_abcDE1/chat")
+    assert client.get("/api/config").json()["kakao_channel_url"].endswith("/chat")
+    monkeypatch.setenv("KAKAO_CHANNEL_URL", "https://evil.example.com/_x")
+    assert client.get("/api/config").json()["kakao_channel_url"] is None
