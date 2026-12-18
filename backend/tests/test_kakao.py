@@ -83,9 +83,9 @@ def test_negated_student_and_welfare_are_not_set():
 
 
 def test_not_homeless_is_silent():
-    text = skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(
+        skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")
+    )
     assert "유주택" in text and "신청할 수 있어요" not in text
     assert "무주택" in text  # 넘긴 이유
 
@@ -140,15 +140,35 @@ def skill(text: str) -> dict:
     assert 1 <= len(tpl["outputs"]) <= 3
     assert len(tpl.get("quickReplies", [])) <= 10
     assert all(len(q["label"]) <= 14 for q in tpl.get("quickReplies", []))
-    text_out = tpl["outputs"][0]["simpleText"]["text"]
-    assert len(text_out) <= 1000
+    for o in tpl["outputs"]:
+        if "simpleText" in o:
+            assert len(o["simpleText"]["text"]) <= 1000
+        else:
+            items = o["carousel"]["items"]
+            assert 1 <= len(items) <= 10
+            for c in items:
+                assert len(c["title"]) <= 50 and len(c["description"]) <= 230
+                assert 1 <= len(c["buttons"]) <= 3
+                assert all(len(b["label"]) <= 14 for b in c["buttons"])
     return out
 
 
+def text_of(out: dict) -> str:
+    """응답의 모든 말풍선과 카드 글을 이어 붙인다."""
+    parts = []
+    for o in out["template"]["outputs"]:
+        if "simpleText" in o:
+            parts.append(o["simpleText"]["text"])
+        else:
+            for c in o["carousel"]["items"]:
+                parts += [c["title"], c["description"]]
+    return "\n".join(parts)
+
+
 def test_skill_answers_condition_search():
-    text = skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(
+        skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")
+    )
     # 청년 매입임대 2, 기숙사형 2, 부천 행복주택 1
     assert "신청할 수 있어요 (5)" in text and len(text) <= 1000
     assert "3순위" in text and "공고문" in text
@@ -157,23 +177,23 @@ def test_skill_answers_condition_search():
 
 
 def test_skill_college_student():
-    text = skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(
+        skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")
+    )
     assert "신청할 수 있어요 (2)" in text  # 서울 청년 매입임대, 서울 기숙사형
     assert "대학생" in text
 
 
 def test_skill_help_and_examples():
     out = skill("안녕")
-    text = out["template"]["outputs"][0]["simpleText"]["text"]
+    text = text_of(out)
     assert "한 줄" in text and "저장하지 않아요" in text
     labels = [q["label"] for q in out["template"]["quickReplies"]]
     assert "예시로 해보기" in labels
 
 
 def test_skill_rejects_long_message():
-    text = skill("소득 250 " * 60)["template"]["outputs"][0]["simpleText"]["text"]
+    text = text_of(skill("소득 250 " * 60))
     assert "짧게" in text
 
 
@@ -183,27 +203,25 @@ def test_skill_bad_body_still_answers():
 
 
 def test_skill_shows_ranks_and_asks_parents_when_over_rank3():
-    text = skill("27세 미혼 무주택 월소득 650 자산 3000 차 0 서울 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(skill("27세 미혼 무주택 월소득 650 자산 3000 차 0 서울 기준 12/15"))
     assert "확인이 더 필요해요" in text
     assert "순위 1✗ 2? 3✗" in text
     assert "부모 소득" in text
 
 
 def test_skill_family_gets_rank2():
-    text = skill(
-        "27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 "
-        "부모 차 0 서울 기준 12/15"
-    )["template"]["outputs"][0]["simpleText"]["text"]
+    text = text_of(
+        skill(
+            "27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 "
+            "부모 차 0 서울 기준 12/15"
+        )
+    )
     assert "신청할 수 있어요 (1)" in text and "2순위" in text
     assert "순위 1✗ 2✓ 3✗" in text
 
 
 def test_skill_region_reason_is_wanted_region():
-    text = skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 기준 12/15"))
     assert "희망 지역 밖" in text
 
 
@@ -239,7 +257,7 @@ def test_birth_year_forms(text, frm, until, said):
 
 
 def test_uncovered_region_is_told():
-    text = skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")[
-        "template"
-    ]["outputs"][0]["simpleText"]["text"]
+    text = text_of(
+        skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")
+    )
     assert "인천 공고는 아직 다루지 않아요" in text

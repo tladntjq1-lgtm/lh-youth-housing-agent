@@ -365,122 +365,160 @@ def _rank_label(decision) -> str:
     return f"{decision.eligible_rank}순위"
 
 
-def answer(p: Parsed, site: str) -> str:
+CARD_MAX = 10  # 카카오 캐러셀 한도
+
+
+def _clip(text: str, limit: int = TEXT_LIMIT) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _card(title: str, lines: list[str], url: str | None, site: str) -> dict:
+    """공고 한 건을 textCard 하나로. 버튼은 LH 공고 원문과 우리 웹."""
+    buttons = []
+    if url:
+        buttons.append({"label": "공고 보기", "action": "webLink", "webLinkUrl": url})
+    buttons.append({"label": "웹에서 자세히", "action": "webLink", "webLinkUrl": site})
+    return {
+        "title": _clip(title, 50),
+        "description": _clip("\n".join(x for x in lines if x), 230),
+        "buttons": buttons,
+    }
+
+
+def answer(p: Parsed, site: str) -> list[dict]:
+    """카카오 outputs 목록 (최대 3개).
+    1) 인사와 알아들은 조건, 건수 요약  2) 공고 카드 캐러셀  3) 넘긴·직접 확인할 공고와 링크."""
     from .contracts import UserProfile
     from .open_notices import judge_open_notices
+    from .other_notices import others_for
 
     profile = UserProfile(**p.profile)
     results = judge_open_notices(profile, today=p.today, include_hidden=True)
     ok = [r for r in results if r.shown and r.action == "ACTION"]
     hold = [r for r in results if r.shown and r.action == "HOLD"]
     hidden = [r for r in results if not r.shown]
-
-    lines = [f"알아들은 조건: {', '.join(p.said)}"]
-    if p.missing:
-        lines.append(f"빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
-    lines.append(f"기준일 {p.today.month}/{p.today.day}")
-    other = [SHORT[r] for r in p.profile.get("wanted_regions", []) if r not in COVERED]
-    if other:
-        lines.append(
-            f"※ {'·'.join(other)} 공고는 아직 다루지 않아요. 지금은 서울·경기 공고만 봐요."
-        )
-
-    if not ok and not hold:
-        if all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
-            lines.append(
-                "\n지금 열린 공고가 없어요. '기준 12/15'처럼 날짜를 붙이면 그날 기준으로 볼 수 있어요."
-            )
-        else:
-            lines.append("\n지금 조건으로 신청할 수 있는 공고가 없어요.")
-    if ok:
-        lines.append(f"\n✅ 신청할 수 있어요 ({len(ok)})")
-        for r in ok:
-            d = r.decision
-            via = " · 대학생 자격" if profile.student_status == "university" else ""
-            capped = (
-                profile.max_monthly_rent is not None or profile.max_deposit is not None
-            )
-            rent = ""
-            if r.rent.known:
-                rent = (
-                    f" · 조건 맞는 집 {r.rent.affordable}/{r.rent.total}"
-                    if capped
-                    else f" · 집 {r.rent.total}곳"
-                )
-            lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
-            lines.append(
-                f"  {_rank_label(d)}{via} · {_when(r.apply_end)}{rent} · {_pages(d)}"
-            )
-            if ranks := _ranks(d):
-                lines.append(f"  {ranks}")
-    if hold:
-        lines.append(f"\n❔ 확인이 더 필요해요 ({len(hold)})")
-        for r in hold:
-            if r.rules_source == "none":
-                need = "판정 기준을 아직 정리하지 않은 공고라 공고문을 직접 봐 주세요"
-            else:
-                need = (
-                    r.decision.missing_info[0]
-                    if r.decision.missing_info
-                    else "공고 확인"
-                )
-            lines.append(f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}")
-            checks = {c.rank: c for c in r.decision.rank_checks}
-            if (
-                r.rules_source != "none"
-                and checks.get(3)
-                and checks[3].result == "fail"
-                and checks[2].result == "unknown"
-                and not profile.parents.included
-            ):
-                need = (
-                    "본인 소득·자산이 3순위 기준을 넘어요. 2순위(부모와 합산)로 볼 수 있으니 "
-                    "'부모 2인 부모 소득 300 부모 자산 10000'처럼 알려 주세요"
-                )
-            lines.append(f"  필요: {need}")
-            if ranks := _ranks(r.decision):
-                lines.append(f"  {ranks}")
-    if hidden:
-        lines.append(f"\n🔕 넘긴 공고 {len(hidden)}건")
-        for r in hidden[:3]:
-            why = (r.filtered_reason or "").replace("자격 기준에 맞지 않음: ", "")
-            lines.append(
-                f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)} ({why})"
-            )
-    from .other_notices import others_for
-
     others = [
         o for o in others_for(profile, results, p.today) if o.guide.youth != "어려움"
     ]
+
+    # 1) 인사와 요약
+    head = [
+        "입력하신 조건으로 찾은 결과를 보내 드릴게요! 🏠",
+        "",
+        "📝 알아들은 조건",
+        " · ".join(x for x in p.said if not x.startswith("기준")),
+        f"📅 {p.today.month}/{p.today.day} 기준",
+    ]
+    if p.missing:
+        head.append(f"➕ 빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
+    other = [SHORT[r] for r in p.profile.get("wanted_regions", []) if r not in COVERED]
+    if other:
+        head.append(
+            f"※ {'·'.join(other)} 공고는 아직 다루지 않아요. 지금은 서울·경기 공고만 봐요."
+        )
+    head.append("")
+    if ok or hold:
+        head.append(f"✅ 신청할 수 있어요 ({len(ok)})")
+        if hold:
+            head.append(f"❔ 확인이 더 필요해요 ({len(hold)})")
+        if hidden:
+            head.append(f"🔕 넘긴 공고 ({len(hidden)})")
+        head.append("👉 아래 카드를 옆으로 넘겨 보세요")
+    elif all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
+        head.append(
+            "지금 열린 공고가 없어요. '기준 12/15'처럼 날짜를 붙이면 그날 기준으로 볼 수 있어요."
+        )
+    else:
+        head.append("지금 조건으로 신청할 수 있는 공고가 없어요.")
+    outputs: list[dict] = [{"simpleText": {"text": _clip("\n".join(head))}}]
+
+    # 2) 공고 카드: 신청 가능 먼저, 그다음 확인 필요
+    cards = []
+    capped = profile.max_monthly_rent is not None or profile.max_deposit is not None
+    for r in ok:
+        d = r.decision
+        via = " · 대학생 자격" if profile.student_status == "university" else ""
+        rent = ""
+        if r.rent.known:
+            rent = (
+                f"조건 맞는 집 {r.rent.affordable}/{r.rent.total}곳"
+                if capped
+                else f"집 {r.rent.total}곳"
+            )
+        where = " · ".join(x for x in (rent, _pages(d)) if x)
+        cards.append(
+            _card(
+                f"✅ [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}",
+                [f"{_rank_label(d)}{via} · {_when(r.apply_end)}", where, _ranks(d)],
+                r.detail_url,
+                site,
+            )
+        )
+    for r in hold:
+        if r.rules_source == "none":
+            need = "판정 기준을 아직 정리하지 않은 공고라 공고문을 직접 봐 주세요"
+        else:
+            need = (
+                r.decision.missing_info[0] if r.decision.missing_info else "공고 확인"
+            )
+        checks = {c.rank: c for c in r.decision.rank_checks}
+        if (
+            r.rules_source != "none"
+            and checks.get(3)
+            and checks[3].result == "fail"
+            and checks[2].result == "unknown"
+            and not profile.parents.included
+        ):
+            need = (
+                "본인 소득·자산이 3순위 기준을 넘어요. 2순위(부모와 합산)로 볼 수 있으니 "
+                "'부모 2인 부모 소득 300 부모 자산 10000'처럼 알려 주세요"
+            )
+        cards.append(
+            _card(
+                f"❔ [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}",
+                [f"{_when(r.apply_end)}", f"필요: {need}", _ranks(r.decision)],
+                r.detail_url,
+                site,
+            )
+        )
+    if cards:
+        outputs.append({"carousel": {"type": "textCard", "items": cards[:CARD_MAX]}})
+
+    # 3) 넘긴 공고와 직접 확인할 공고
+    tail = []
+    if hidden:
+        tail.append(f"🔕 넘긴 공고 {len(hidden)}건")
+        for r in hidden[:3]:
+            why = (r.filtered_reason or "").replace("자격 기준에 맞지 않음: ", "")
+            tail.append(
+                f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)} ({why})"
+            )
     if others:
         kinds = "·".join(dict.fromkeys(o.supply_type for o in others))
-        lines.append(
-            f"\n📋 직접 확인할 공고 {len(others)}건 ({kinds}). "
+        if tail:
+            tail.append("")
+        tail.append(
+            f"📋 직접 확인할 공고 {len(others)}건 ({kinds})\n"
             "아직 판정하지 않는 유형이라 공고문에서 볼 곳을 웹에 정리해 뒀어요."
         )
-    lines.append(f"\n자세히: {site}")
+    if tail:
+        tail.append("")
+    tail.append(f"🔎 자세히 보기: {site}")
+    outputs.append({"simpleText": {"text": _clip("\n".join(tail))}})
+    return outputs
 
-    text = "\n".join(lines)
-    return text if len(text) <= TEXT_LIMIT else text[: TEXT_LIMIT - 1] + "…"
+
+QUICK = [
+    {"label": "예시로 해보기", "action": "message", "messageText": EXAMPLE},
+    {"label": "대학생 예시", "action": "message", "messageText": EXAMPLE_STUDENT},
+    {"label": "사용법", "action": "message", "messageText": "사용법"},
+]
 
 
-def reply(text: str) -> dict:
-    """카카오 스킬 응답 v2.0. 말풍선 1개와 바로가기 버튼."""
-    return {
-        "version": "2.0",
-        "template": {
-            "outputs": [{"simpleText": {"text": text}}],
-            "quickReplies": [
-                {"label": "예시로 해보기", "action": "message", "messageText": EXAMPLE},
-                {
-                    "label": "대학생 예시",
-                    "action": "message",
-                    "messageText": EXAMPLE_STUDENT,
-                },
-                {"label": "사용법", "action": "message", "messageText": "사용법"},
-            ],
-        },
-    }
+def reply(text: str | list[dict]) -> dict:
+    """카카오 스킬 응답 v2.0. 글 하나면 말풍선 1개, 목록이면 그대로. 바로가기 버튼을 붙인다."""
+    outputs = [{"simpleText": {"text": text}}] if isinstance(text, str) else text
+    return {"version": "2.0", "template": {"outputs": outputs, "quickReplies": QUICK}}
 
 
 def handle(body: dict, site: str, today: dt.date) -> dict:
@@ -497,11 +535,11 @@ def handle(body: dict, site: str, today: dt.date) -> dict:
         parsed = parse(utterance, today)
         if not parsed.understood:
             return reply(HELP)
-        text = answer(parsed, site)
+        outputs = answer(parsed, site)
         log.info(
             "kakao: 조건 %d개, 빠진 것 %d개", len(parsed.said), len(parsed.missing)
         )
-        return reply(text)
+        return reply(outputs)
     except Exception as e:  # noqa: BLE001 - 카카오에는 항상 답해야 한다
         log.warning("kakao 처리 실패: %s", type(e).__name__)
         return reply("잠깐 문제가 생겼어요. 조금 뒤에 다시 보내 주세요.")
