@@ -261,3 +261,23 @@ def test_uncovered_region_is_told():
         skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")
     )
     assert "인천 공고는 아직 다루지 않아요" in text
+
+
+@pytest.mark.parametrize(
+    "text, field",
+    [
+        ("무주택 1세대 미혼", "birth_date"),
+        ("0인 가구 99년생", "household_size"),
+        ("99년생 주차 1", "car_value"),
+    ],
+)
+def test_does_not_misread_words(text, field):
+    assert field not in kakao.parse(text, dt.date(2026, 12, 15)).profile
+
+
+@pytest.mark.parametrize(
+    "text, value",
+    [("차 0", 0), ("내차 500", 5_000_000), ("중고차 500", 5_000_000), ("3000차 0", 0)],
+)
+def test_still_reads_car(text, value):
+    assert kakao.parse(text, dt.date(2026, 12, 15)).profile["car_value"] == value

@@ -64,7 +64,8 @@ MONEY_FIELDS = [
     # (패턴, 프로필 키, 이름). 부모 쪽은 앞에 '부모'가 붙는다.
     (r"월\s*소득|소득|월급|월\s*수입|수입", "monthly_income", "월소득"),
     (r"총\s*자산|자산", "total_assets", "자산"),
-    (r"자동차|차량|차(?!상위)", "car_value", "차"),
+    # '주차' 같은 낱말 속 '차'는 자동차가 아니다 (#98)
+    (r"자동차|차량|중고차|자차|내\s*차|(?<![가-힣])차(?!상위)", "car_value", "차"),
     (r"월세", "max_monthly_rent", "월세 상한"),
     (r"보증금", "max_deposit", "보증금 상한"),
 ]
@@ -170,7 +171,7 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["birth_date"], prof["birth_until"] = f"{y}-01-01", f"{y}-12-31"
         said.append(f"{y}년생")
         t = _cut(t, m)
-    elif m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세|살)", t):
+    elif m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세(?!대)|살)", t):  # "1세대"는 나이가 아니다 (#98)
         age = int(m.group(1))
         prof["birth_date"], prof["birth_until"] = _span_for_age(age, ref)
         y0, y1 = prof["birth_date"][:4], prof["birth_until"][:4]
@@ -222,12 +223,14 @@ def parse(text: str, today: dt.date) -> Parsed:
 
     # 가구원 수 (부모 쪽 '부모 2인'은 따로)
     if m := re.search(r"부모\s*(\d{1,2})\s*(?:인|명)", t):
-        prof["parents"]["household_size"] = int(m.group(1))
-        said.append(f"부모 {m.group(1)}인")
+        if (n := int(m.group(1))) >= 1:  # "0인"은 못 읽은 것으로 둔다 (#98)
+            prof["parents"]["household_size"] = n
+            said.append(f"부모 {n}인")
         t = _cut(t, m)
-    if m := re.search(r"(\d{1,2})\s*인\s*가구|가구원\s*수?\s*(\d{1,2})", t):
-        prof["household_size"] = int(m.group(1) or m.group(2))
-        said.append(f"{prof['household_size']}인 가구")
+    m = re.search(r"(\d{1,2})\s*인\s*가구|가구원\s*수?\s*(\d{1,2})", t)
+    if m and (n := int(m.group(1) or m.group(2))) >= 1:
+        prof["household_size"] = n
+        said.append(f"{n}인 가구")
 
     # 돈: 소득, 자산, 차, 월세, 보증금. '차 없음'은 0.
     for pat, key, name in MONEY_FIELDS:
