@@ -21,7 +21,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .contracts import ParentsInfo, UserProfile
@@ -195,6 +195,14 @@ class SearchProfile(UserProfile):
     max_monthly_rent: int | None = MONEY
     max_deposit: int | None = MONEY
     applied_pan_ids: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("birth_date", "birth_until")
+    @classmethod
+    def _iso_date(cls, v: str | None) -> str | None:
+        """'abc' 같은 값은 판정까지 가서 500이 나거나 그대로 쓰이므로 422로 거절한다 (#98)."""
+        if v is None:
+            return v
+        return dt.date.fromisoformat(v).isoformat()
 
 
 class SearchRequest(BaseModel):
