@@ -280,7 +280,7 @@ def explain(state: AgentState) -> dict:
             decision.reason,
             decision.action,
             facts,
-            model=resolve("fast")[0],
+            model=(resolve("fast") or (None,))[0],
             error=error,
         )
         if check.overrides:
