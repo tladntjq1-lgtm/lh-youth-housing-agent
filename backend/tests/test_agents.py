@@ -207,6 +207,7 @@ def test_coordinator_delegates_and_writes_files():
     assert r["decision"]["action"] == "ACTION"
     assert r["decision"]["eligible_rank"] == 3
     assert r["summary"] == "ACTION 3순위, 근거는 공고문 3쪽" and not r["guarded"]
+    assert r["summary_check"]["overrides"] == []
     assert r["rules_updated"]
     assert [x["content"] for x in r["todos"]] == plan
     # 중간 파일 → 결과물: 체크리스트와 캘린더 초안
@@ -256,6 +257,10 @@ def test_guard_replaces_summary_that_contradicts_decision():
     r = subagents.run(PAN, 1, profile, agent=agent)
     assert r["guarded"]
     assert r["summary"].startswith("ACTION") and "3순위" in r["summary"]
+    # 제안·최종·바꾼 이유를 따로 남긴다 (#91)
+    chk = r["summary_check"]
+    assert chk["proposal"].startswith("SILENT") and chk["final"] == r["summary"]
+    assert chk["overrides"] == ["WRONG_ACTION:SILENT"]
 
 
 def test_run_rejects_bad_input():

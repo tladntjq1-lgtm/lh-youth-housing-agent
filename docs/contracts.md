@@ -179,6 +179,8 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 - `UserProfile.current_place`, `wanted_places`: 사는 구·시와 희망 구·시 (서울 25개 구, 경기 31개 시·군). 희망 구·시를 고른 시·도는 그 구·시의 집만 센다.
 - `rank_checks`: 1·2·3순위마다 `{rank, result, title, page, criteria, note}` (#19). 고른 순위와 상관없이 셋 다 남겨 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다. 2순위 제목에 본인+부모 합산 가구원 수가 들어간다.
 - `changed_pages`: 정정으로 글이 바뀐 공고문 쪽(공백 무시 비교, #17). 새 공고나 비교할 본문이 없으면 `[]`. 화면은 이 쪽을 근거로 한 항목에 '정정' 표시를 한다.
+- `explanation_check`: 설명 검증 기록 `{proposal, final, overrides, model}` (#91). 판정은 코드가 정하고 모델은 설명 문장(`reason`)만 제안한다. 서버가 그 문장을 검사해 다음 중 처음 걸리는 하나로 버리고 코드 문장을 쓴다: `NO_MODEL`(모델 안 부름), `MODEL_ERROR`, `EMPTY_PROPOSAL`, `WRONG_ACTION:<행동>`(판정과 다른 결과를 말함), `UNKNOWN_NUMBERS:<숫자>`(판정에 없는 금액·쪽수·나이). `overrides`가 비면 모델 문장을 그대로 쓴 것이다. Deep Agent 실행 결과의 `summary_check`도 같은 형식이다.
+- 판정 보고서: `GET /api/threads/{thread_id}/report`가 Markdown을 내려준다 (#91). 서버 코드가 이 판정 결과로 쓰고, 본문의 `[n]`이 맨 아래 '출처' 절(공고문 쪽, 원문 문장)을 가리킨다. 손님 헤더(`X-Guest-Id`)가 스레드 주인과 같아야 한다.
 
 ## 5. 그래프 상태 `AgentState`
 

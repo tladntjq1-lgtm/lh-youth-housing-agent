@@ -142,6 +142,26 @@ class ProposedAction(BaseModel):
     )
 
 
+class ExplanationCheck(BaseModel):
+    """모델이 쓴 설명(제안)과 서버가 확정한 설명(최종), 바꾼 이유 (#91).
+
+    판정(action·순위·항목)은 코드가 정하고 모델은 설명 문장만 쓴다. 서버는 그 문장을 검사해
+    판정에 없는 숫자가 있거나 판정과 다른 행동을 말하면 버리고 코드가 쓴 기본 문장을 쓴다.
+    overrides가 비어 있으면 모델 문장을 그대로 쓴 것이다.
+    """
+
+    proposal: str | None = Field(
+        default=None, description="모델이 쓴 문장. 모델을 안 불렀으면 None"
+    )
+    final: str = Field(description="사용자에게 보인 문장")
+    overrides: list[str] = Field(
+        default_factory=list,
+        description="바꾼 이유 코드: NO_MODEL, MODEL_ERROR, EMPTY_PROPOSAL, "
+        "WRONG_ACTION:<말한 행동>, UNKNOWN_NUMBERS:<숫자들>",
+    )
+    model: str | None = None
+
+
 class Decision(BaseModel):
     """4절. 화면, 평가, 모의 발송함이 모두 이 형식을 읽는다."""
 
@@ -166,6 +186,9 @@ class Decision(BaseModel):
     )
     changed_pages: list[int] = Field(
         default_factory=list, description="정정으로 글이 바뀐 공고문 쪽 (#17)"
+    )
+    explanation_check: ExplanationCheck | None = Field(
+        default=None, description="설명 검증 기록 (#91)"
     )
 
 
