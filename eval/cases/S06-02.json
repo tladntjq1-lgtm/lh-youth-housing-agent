@@ -1,0 +1,84 @@
+{
+  "case_id": "S06-02",
+  "scenario": "S06",
+  "scenario_name": "승인",
+  "owner": "장충만",
+  "status": "reviewed",
+  "title": "승인 대기 중 정정(v2) 도착 → v2를 승인하면 발송함 1건",
+  "notice": {
+    "pan_id": "2015122300021160",
+    "pdf": "data/samples/seoul-youth-maeip-2026-4/26년_4차_청년매입임대_모집공고문_서울.pdf"
+  },
+  "profile": {
+    "user_id": "eval-s06-02",
+    "birth_date": "1999-05-01",
+    "is_married": false,
+    "is_homeless": true,
+    "household_size": 1,
+    "monthly_income": 2500000,
+    "total_assets": 30000000,
+    "car_value": 0,
+    "welfare_status": "none",
+    "student_status": "none",
+    "parents": {
+      "included": false,
+      "household_size": null,
+      "monthly_income": null,
+      "total_assets": null,
+      "car_value": null,
+      "is_homeless": null
+    },
+    "current_region": "서울특별시",
+    "wanted_regions": [
+      "서울특별시",
+      "경기도"
+    ],
+    "max_monthly_rent": 300000,
+    "max_deposit": 20000000,
+    "subscription_count": 12,
+    "applied_pan_ids": []
+  },
+  "steps": [
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {}
+    },
+    {
+      "type": "event",
+      "event": "data/manual/events/evt-2015122300021160-v1.json",
+      "overrides": {
+        "event_id": "evt-2015122300021160-v2",
+        "event_type": "correction",
+        "version": 2,
+        "previous_version": 1,
+        "content_hash": "sha256:eval-correction-v2"
+      }
+    },
+    {
+      "type": "approval",
+      "value": "approved"
+    }
+  ],
+  "expected": {
+    "action": "ACTION",
+    "approval": "approved",
+    "decision_version": 2,
+    "invalidated_versions": [
+      1
+    ],
+    "outbox_count": 1,
+    "outbox_contains": [
+      "청약 신청"
+    ]
+  },
+  "evidence": [
+    {
+      "pan_id": "2015122300021160",
+      "page": 5,
+      "quote": "12.14(월) 10:00 ~ 12.16(수) 16:00",
+      "why": "청약 신청 기간"
+    }
+  ],
+  "notes": "무효가 된 v1 승인 대기는 발송을 만들지 않는다."
+}

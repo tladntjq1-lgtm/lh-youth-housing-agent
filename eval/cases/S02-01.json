@@ -3,7 +3,7 @@
   "scenario": "S02",
   "scenario_name": "중복",
   "owner": "장충만",
-  "status": "draft",
+  "status": "reviewed",
   "title": "승인까지 끝난 공고가 같은 해시로 다시 들어옴 → 검색 없이 SILENT, 발송 추가 0건",
   "notice": {
     "pan_id": "2015122300021160",
