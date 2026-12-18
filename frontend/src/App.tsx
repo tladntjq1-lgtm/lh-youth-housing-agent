@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   askQuestion,
+  downloadReport,
   getExamples,
   getHistory,
   getScenarios,
@@ -39,9 +40,9 @@ const RESULT_LABEL: Record<Result, string> = { pass: '충족', fail: '미충족'
 const APPROVAL_LABEL: Record<string, string> = {
   none: '승인 필요 없음',
   pending: '승인 대기',
-  approved: '승인해서 발송',
-  rejected: '거절해서 발송 안 함',
-  invalidated: '정정으로 무효 (발송 안 함)',
+  approved: '승인해서 캘린더 만듦',
+  rejected: '거절해서 캘린더 안 만듦',
+  invalidated: '정정으로 무효 (캘린더 안 만듦)',
 }
 // 재생할 때 단계 사이에 쉬는 시간. 발표에서 화면이 바뀌는 걸 볼 수 있게.
 const PAUSE_MS = 1500
@@ -88,7 +89,7 @@ function compare(expect: Expect | undefined, got: Got): string[] {
   if (expect.searched !== undefined && expect.searched !== got.searched)
     misses.push(expect.searched ? '검색을 안 함' : '검색을 함')
   if (expect.outbox !== undefined && expect.outbox !== got.outbox)
-    misses.push(`발송 ${expect.outbox}건 기대, 실제 ${got.outbox}건`)
+    misses.push(`캘린더 ${expect.outbox}건 기대, 실제 ${got.outbox}건`)
   if (expect.invalidated !== undefined && expect.invalidated !== got.invalidated)
     misses.push(`무효 ${expect.invalidated}건 기대, 실제 ${got.invalidated}건`)
   return misses
@@ -97,7 +98,7 @@ function compare(expect: Expect | undefined, got: Got): string[] {
 function describe(step: ScenarioStep, got: Got, events: Example<NoticeEvent>[]): string {
   if (step.type === 'approval') {
     const what = step.value === 'approved' ? '승인' : '거절'
-    return `${what} → 발송 ${got.outbox}건`
+    return `${what} → 캘린더 ${got.outbox}건`
   }
   const ev = events.find((e) => e.id === step.event_id)?.data
   const kind = ev?.event_type === 'correction' ? `정정 공고(v${ev.version})` : '공고'
@@ -136,6 +137,39 @@ function ProfileSummary({ p }: { p: UserProfile }) {
       <dt>희망 지역</dt>
       <dd>{[...(p.wanted_places ?? []), ...p.wanted_regions].join(', ') || '전체'}</dd>
     </dl>
+  )
+}
+
+const OVERRIDE_LABEL: Record<string, string> = {
+  NO_MODEL: '설명 모델을 부르지 않아 코드 문장을 썼어요',
+  MODEL_ERROR: '설명 모델 호출이 실패해 코드 문장을 썼어요',
+  EMPTY_PROPOSAL: '모델이 빈 문장을 줘 코드 문장을 썼어요',
+  WRONG_ACTION: '모델 문장이 판정과 다른 결과를 말해 버렸어요',
+  UNKNOWN_NUMBERS: '모델 문장에 판정에 없는 숫자가 있어 버렸어요',
+}
+
+// 설명 검증 기록 (#91): 판정은 코드가, 설명 문장만 모델이 쓰고 서버가 확인한다
+function CheckLine({ c }: { c?: Decision['explanation_check'] }) {
+  if (!c) return null
+  if (c.overrides.length === 0)
+    return (
+      <p className="server-check small">
+        서버 확인: 모델 설명에 판정과 다른 내용이 없어 그대로 썼어요.
+      </p>
+    )
+  return (
+    <details className="server-check small">
+      <summary>
+        서버 확인:{' '}
+        {c.overrides
+          .map((o) => {
+            const [key, detail] = o.split(':')
+            return (OVERRIDE_LABEL[key] ?? key) + (detail ? ` (${detail})` : '')
+          })
+          .join(', ')}
+      </summary>
+      {c.proposal && <blockquote>모델 제안(쓰지 않음): {c.proposal}</blockquote>}
+    </details>
   )
 }
 
@@ -242,6 +276,7 @@ function DecisionCard({ d }: { d: Decision }) {
           </div>
         </div>
       )}
+      <CheckLine c={d.explanation_check} />
       <p className="meta">
         판정 {d.decision_id}
         {d.model ? ` · 설명 모델 ${d.model}` : ''}
@@ -663,17 +698,34 @@ export default function App() {
             <div className="card empty">공고를 보내면 여기에 판정 결과가 나와요.</div>
           )}
           {decision && <DecisionCard d={decision} />}
+          {decision && threadId && (
+            <p className="report-row">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  downloadReport(threadId, decision.pan_id).catch((e: Error) => setError(e.message))
+                }
+              >
+                판정 보고서 받기 (.md)
+              </button>
+              <span className="muted small">
+                {' '}
+                항목별 결과, 서류, 일정과 공고문 쪽·원문(출처)을 한 파일로 저장해요.
+              </span>
+            </p>
+          )}
 
           {waiting && (
             <section className="card approval">
               <h3>승인이 필요해요</h3>
               <p>
-                접수 일정 캘린더(.ics) 초안을 발송함에 넣을까요? 승인하기 전에는 아무것도 보내지
-                않아요.
+                접수 일정을 내 캘린더에 넣을 수 있게 만들까요? 승인하기 전에는 아무것도 만들거나
+                보내지 않아요.
               </p>
               <div className="buttons">
                 <button onClick={() => answer('approved')} disabled={busy}>
-                  승인
+                  승인하고 캘린더 받기
                 </button>
                 <button className="secondary" onClick={() => answer('rejected')} disabled={busy}>
                   거절
@@ -684,22 +736,42 @@ export default function App() {
 
           {approval && approval !== 'none' && (
             <section className="card">
-              <h3>모의 발송함</h3>
+              <h3>캘린더에 추가</h3>
               {outbox.length === 0 ? (
                 <p className="muted">
-                  {approval === 'rejected' ? '거절해서 보낸 것이 없어요.' : '보낸 것이 없어요.'}
+                  {approval === 'rejected'
+                    ? '거절해서 캘린더를 만들지 않았어요.'
+                    : '만든 캘린더가 없어요.'}
                 </p>
               ) : (
-                <ul>
+                <>
+                  {decision && (
+                    <ul className="schedule">
+                      {decision.schedule
+                        .filter((s) => s.start)
+                        .map((s) => (
+                          <li key={s.name}>
+                            <strong>{s.name}</strong>
+                            <span>
+                              {when(s.start)}
+                              {s.end ? ` ~ ${when(s.end)}` : ''}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
                   {outbox.map((o) => (
-                    <li key={o.id}>
-                      캘린더 일정 {o.id} ·{' '}
-                      <a href={`/api/outbox/${o.id}`} download>
-                        .ics 받기
+                    <p key={o.id}>
+                      <a className="button-link" href={`/api/outbox/${o.id}`} download>
+                        캘린더 파일 받기 (.ics)
                       </a>
-                    </li>
+                    </p>
                   ))}
-                </ul>
+                  <p className="muted small">
+                    파일을 열면 휴대폰·구글·아웃룩 캘린더에 위 일정이 들어가요. 카카오 알림톡·메일로
+                    보내기는 다음 단계예요.
+                  </p>
+                </>
               )}
             </section>
           )}

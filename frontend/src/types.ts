@@ -37,6 +37,14 @@ export interface ParsedConditions {
   today: string
 }
 
+// 모델이 쓴 설명(제안)과 서버가 확정한 설명, 바꾼 이유 (#91)
+export interface ExplanationCheck {
+  proposal?: string | null
+  final: string
+  overrides: string[]
+  model?: string | null
+}
+
 export interface Decision {
   decision_id: string
   event_id: string
@@ -62,6 +70,7 @@ export interface Decision {
   // 정정으로 글이 바뀐 공고문 쪽 (#17)
   changed_pages?: number[]
   rank_checks?: RankCheck[]
+  explanation_check?: ExplanationCheck | null
 }
 
 export interface OutboxItem {

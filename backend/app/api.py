@@ -14,12 +14,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import re
 from collections.abc import Iterator
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
@@ -37,7 +38,7 @@ STEP_MESSAGES = {
     "retry": "근거가 부족해 다시 찾는 중",
     "explain": "판정 결과를 설명하는 중",
     "approval": "승인 결과를 반영하는 중",
-    "outbox": "모의 발송함에 캘린더 일정을 넣는 중",
+    "outbox": "승인한 접수 일정으로 캘린더 파일을 만드는 중",
     "record": "판정 기록을 남기는 중",
 }
 
@@ -213,6 +214,23 @@ def health() -> dict:
     return {"ok": True}
 
 
+def kakao_channel_url() -> str | None:
+    """우리 카카오톡 채널 채팅방 주소 (#48). 비밀이 아니라 .env의 KAKAO_CHANNEL_URL에서 읽는다.
+    카카오 채널 주소(https://pf.kakao.com/...)만 받는다. 없으면 화면은 조건 복사만 한다."""
+    url = os.getenv("KAKAO_CHANNEL_URL", "").strip()
+    return (
+        url
+        if re.fullmatch(r"https://pf\.kakao\.com/_[A-Za-z0-9]+(?:/chat)?", url)
+        else None
+    )
+
+
+@app.get("/api/config")
+def config() -> dict:
+    """화면이 쓰는 공개 설정."""
+    return {"kakao_channel_url": kakao_channel_url()}
+
+
 # 시연 대본(docs/demo.md)의 서울 매입임대 공고. 화면이 첫 이벤트를 기본으로 고른다.
 DEMO_PAN_ID = "2015122300021160"
 
@@ -383,6 +401,26 @@ def thread(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dic
     }
 
 
+@app.get("/api/threads/{thread_id}/report")
+def report(thread_id: str, x_guest_id: str | None = Header(default=None)) -> Response:
+    """판정 보고서 (Markdown, #91). 서버 코드가 판정 결과로 쓰고 '출처' 절에 공고문 쪽과 원문을 싣는다."""
+    from .graph import now
+    from .report import report_markdown
+
+    _check_owner(thread_id, _guest(x_guest_id))
+    v = graph.get_state(config_for(thread_id)).values or {}
+    if not v.get("decision"):
+        raise HTTPException(404, "아직 판정이 없어요")
+    text = report_markdown(v["decision"], v.get("event") or {}, now())
+    return Response(
+        text,
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="lh-report-{v["decision"]["pan_id"]}.md"'
+        },
+    )
+
+
 @app.delete("/api/threads/{thread_id}")
 def reset(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dict:
     _check_owner(thread_id, _guest(x_guest_id))
@@ -394,8 +432,10 @@ def reset(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dict
 def outbox_file(out_id: str) -> FileResponse:
     path = (OUTBOX_DIR / f"{out_id}.ics").resolve()
     if path.parent != OUTBOX_DIR.resolve() or not path.exists():
-        raise HTTPException(404, "발송함 항목 없음")
-    return FileResponse(path, media_type="text/calendar", filename=f"{out_id}.ics")
+        raise HTTPException(404, "캘린더 파일이 없어요 (다시 배포하면 지워져요)")
+    return FileResponse(
+        path, media_type="text/calendar", filename=f"lh-schedule-{out_id}.ics"
+    )
 
 
 # 배포 (#13): 빌드한 화면(frontend/dist)이 있으면 같은 주소에서 함께 내보낸다.

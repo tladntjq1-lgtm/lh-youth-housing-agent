@@ -68,6 +68,20 @@ export async function resetThread(threadId: string): Promise<void> {
   })
 }
 
+// 판정 보고서 (#91). 손님 헤더가 필요해 링크 대신 받아서 파일로 저장한다.
+export async function downloadReport(threadId: string, panId: string): Promise<void> {
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}/report`, {
+    headers: GUEST_HEADER,
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `lh-report-${panId}.md`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 async function failMessage(res: Response): Promise<string> {
   const text = await res.text().catch(() => '')
   let detail = text
@@ -159,6 +173,13 @@ export async function searchNotices(
     body: JSON.stringify({ profile, today: today || null, include_hidden: true }),
   })
   if (!res.ok) throw new Error(await failMessage(res))
+  return res.json()
+}
+
+// 화면이 쓰는 공개 설정 (#48): 카카오톡 채널 채팅방 주소
+export async function getConfig(): Promise<{ kakao_channel_url: string | null }> {
+  const res = await fetch('/api/config')
+  if (!res.ok) return { kakao_channel_url: null }
   return res.json()
 }
 

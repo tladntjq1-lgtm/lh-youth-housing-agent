@@ -131,6 +131,15 @@ button {
   cursor: pointer;
 }
 
+a.button-link {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: white;
+  text-decoration: none;
+}
+
 button.secondary {
   background: white;
   color: var(--brand);
@@ -1013,4 +1022,30 @@ span.pchip {
 
 .mine textarea {
   margin-bottom: 0;
+}
+
+/* 설명 검증 기록과 보고서 받기 (#91) */
+.server-check {
+  color: var(--muted, #667085);
+  margin: 8px 0 0;
+}
+.server-check summary {
+  cursor: pointer;
+}
+.report-row {
+  margin: 4px 0 16px;
+}
+
+/* 카톡으로 이어서 물어보기 (#48) */
+.kakao-go {
+  margin-left: auto;
+}
+.kakao-copied code {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: #fef9c3;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: keep-all;
 }
