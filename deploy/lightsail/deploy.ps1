@@ -96,6 +96,13 @@ $envVars = $null
 if (-not $NewSecrets -and -not $DryRun) {
     $envVars = Get-CurrentEnvironment
     if ($envVars) { Write-Host "직전 배포의 환경변수 $($envVars.Count)개를 다시 씁니다 (값은 표시하지 않음)." }
+    # 비밀이 아닌 설정은 .env에 새로 넣은 값(예: KAKAO_CHANNEL_URL)도 반영한다
+    if ($envVars) {
+        foreach ($k in $Plain.Keys) {
+            if ($k -eq "LANGSMITH_PROJECT" -or $k -eq "SEARCH_BACKEND" -or $k -eq "LANGSMITH_TRACING") { continue }
+            if ($dotenv.ContainsKey($k) -and $dotenv[$k]) { $envVars[$k] = $dotenv[$k] }
+        }
+    }
 }
 if (-not $envVars) {
     if (-not $NewSecrets -and -not $DryRun) {
