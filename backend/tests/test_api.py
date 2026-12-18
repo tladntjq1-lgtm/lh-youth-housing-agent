@@ -319,6 +319,10 @@ def test_search_rejects_bad_profile(client):
     body = search_body()
     body["profile"]["monthly_income"] = -1
     assert client.post("/api/open-notices", json=body).status_code == 422
+    for key in ("birth_date", "birth_until"):  # #98 아무 글자나 넣으면 500이 아니라 422
+        body = search_body()
+        body["profile"][key] = "abc"
+        assert client.post("/api/open-notices", json=body).status_code == 422
 
 
 def test_config_kakao_channel_url(client, monkeypatch):

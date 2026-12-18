@@ -112,6 +112,17 @@ def test_birth_year_and_reference_date():
     assert kakao.parse("12월 15일 기준", TODAY).today == dt.date(2026, 12, 15)
 
 
+def test_misread_words_are_not_conditions():
+    """#98 '1세대'는 나이가 아니고, '0인 가구'는 버리고, '주차'는 자동차가 아니다."""
+    p = kakao.parse("무주택 1세대 미혼 월소득 250 자산 3000 차 0 서울", TODAY)
+    assert "birth_date" not in p.profile and "나이(예: 99년생)" in p.missing
+    p = kakao.parse("0인 가구 99년생 부모 0명 서울", TODAY).profile
+    assert p.get("household_size", 1) == 1 and "household_size" not in p["parents"]
+    p = kakao.parse("99년생 주차 1 서울", TODAY).profile
+    assert p.get("car_value") is None
+    assert kakao.parse("99년생 차 1", TODAY).profile["car_value"] == 10_000
+
+
 def test_lists_missing_conditions():
     p = kakao.parse("27세 서울", TODAY)
     assert p.missing == ["혼인 여부", "무주택 여부", "월소득", "자산", "자동차"]
