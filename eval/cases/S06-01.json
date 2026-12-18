@@ -3,7 +3,7 @@
   "scenario": "S06",
   "scenario_name": "승인",
   "owner": "장충만",
-  "status": "draft",
+  "status": "reviewed",
   "title": "ACTION 승인 → 발송함 캘린더 1건",
   "notice": {
     "pan_id": "2015122300021160",

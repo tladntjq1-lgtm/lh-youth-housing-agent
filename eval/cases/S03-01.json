@@ -3,7 +3,7 @@
   "scenario": "S03",
   "scenario_name": "정정",
   "owner": "장충만",
-  "status": "draft",
+  "status": "reviewed",
   "title": "승인 대기 중 정정 공고(v2) 도착 → v1 승인 무효, 다시 판정해 새 승인 대기",
   "notice": {
     "pan_id": "2015122300021160",
