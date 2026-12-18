@@ -176,6 +176,13 @@ export async function searchNotices(
   return res.json()
 }
 
+// 화면이 쓰는 공개 설정 (#48): 카카오톡 채널 채팅방 주소
+export async function getConfig(): Promise<{ kakao_channel_url: string | null }> {
+  const res = await fetch('/api/config')
+  if (!res.ok) return { kakao_channel_url: null }
+  return res.json()
+}
+
 // 한 줄 조건 읽기 (#19). 카카오와 같은 규칙으로 읽어 프로필로 돌려준다. 저장하지 않는다.
 export async function parseConditions(text: string): Promise<ParsedConditions> {
   const res = await fetch('/api/parse-conditions', {

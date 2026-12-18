@@ -1035,3 +1035,17 @@ span.pchip {
 .report-row {
   margin: 4px 0 16px;
 }
+
+/* 카톡으로 이어서 물어보기 (#48) */
+.kakao-go {
+  margin-left: auto;
+}
+.kakao-copied code {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: #fef9c3;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}

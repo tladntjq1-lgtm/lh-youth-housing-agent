@@ -1,8 +1,8 @@
 // 내 조건으로 찾기 (#19). 조건을 한 줄로 말하거나 입력칸에 넣으면 열린 공고를 모두 판정해
 // 신청 가능 / 확인 필요 / 넘긴 공고 / 직접 확인할 공고(판정하지 않는 유형)로 나눠 보여 준다.
 // 넘긴 공고도 이유와 함께 보여 줘서, 틀린 판정을 사용자가 알아챌 수 있게 한다 (fix-later 4).
-import { useState, type ReactNode } from 'react'
-import { parseConditions, searchNotices } from './api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getConfig, parseConditions, searchNotices } from './api'
 import { PLACES, sidoOf } from './places'
 import type {
   Criterion,
@@ -195,6 +195,42 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
     max_monthly_rent: won(f.rent),
     max_deposit: won(f.deposit),
   }
+}
+
+// 카카오톡 챗봇이 읽는 한 줄 (#48). 서버의 한 줄 읽기(kakao.parse)와 같은 낱말을 쓴다.
+// 금액은 만 원 단위. 기준일이 오늘이 아니면 '기준 M/D'를 붙인다.
+function kakaoLine(f: Form, day: string, today: string): string {
+  const out: string[] = []
+  if (f.birth_date) out.push(f.birth_date.replaceAll('-', '.'))
+  else if (/^\d{4}$/.test(f.birth_year.trim())) out.push(`${f.birth_year.trim()}년생`)
+  if (f.student_status === 'university') out.push('대학생')
+  if (f.student_status === 'job_seeker') out.push('취준생')
+  out.push(f.is_married ? '기혼' : '미혼', f.is_homeless ? '무주택' : '유주택')
+  if (Number(f.household_size) > 1) out.push(`${f.household_size}인 가구`)
+  if (f.income.trim()) out.push(`월소득 ${f.income.trim()}`)
+  if (f.assets.trim()) out.push(`자산 ${f.assets.trim()}`)
+  if (f.car.trim()) out.push(`차 ${f.car.trim()}`)
+  const welfare = { basic_livelihood: '수급자', near_poverty: '차상위', single_parent: '한부모' }
+  if (f.welfare_status !== 'none') out.push(welfare[f.welfare_status])
+  if (f.parents) {
+    if (f.p_size.trim()) out.push(`부모 ${f.p_size.trim()}인`)
+    if (f.p_income.trim()) out.push(`부모 소득 ${f.p_income.trim()}`)
+    if (f.p_assets.trim()) out.push(`부모 자산 ${f.p_assets.trim()}`)
+    if (f.p_car.trim()) out.push(`부모 차 ${f.p_car.trim()}`)
+  }
+  const home = f.current_place || (f.current_region ? SHORT(f.current_region) : '')
+  if (home) out.push(`${home} 거주`)
+  const wantedShort = f.wanted
+    .filter((r) => !f.places.some((p) => sidoOf(p) === r))
+    .map((r) => SHORT(r))
+  out.push(...f.places, ...wantedShort)
+  if (f.rent.trim()) out.push(`월세 ${f.rent.trim()}`)
+  if (f.deposit.trim()) out.push(`보증금 ${f.deposit.trim()}`)
+  if (day !== today) {
+    const [, m, d] = day.split('-').map(Number)
+    out.push(`기준 ${m}/${d}`)
+  }
+  return out.join(' ')
 }
 
 function seoulToday(): string {
@@ -511,6 +547,27 @@ export default function NoticeSearch({
   const [result, setResult] = useState<SearchResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [kakaoUrl, setKakaoUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+
+  useEffect(() => {
+    getConfig()
+      .then((c) => setKakaoUrl(c.kakao_channel_url))
+      .catch(() => setKakaoUrl(null))
+  }, [])
+
+  // 카톡으로 이어서 물어보기 (#48): 지금 조건을 한 줄로 복사하고 우리 채널 채팅방을 연다.
+  // 챗봇은 사용자가 먼저 말을 걸어야 답할 수 있어서, 결과를 보내는 대신 같은 조건을 붙여 넣게 한다.
+  async function continueOnKakao() {
+    const text = kakaoLine(form, result?.today ?? today, seoulToday())
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(text)
+    } catch {
+      setCopied(text) // 복사가 막힌 브라우저는 화면의 문장을 직접 복사한다
+    }
+    if (kakaoUrl) window.open(kakaoUrl, '_blank', 'noopener')
+  }
 
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -935,7 +992,19 @@ export default function NoticeSearch({
               <span className="count hold">확인 필요 {check.length}</span>
               <span className="count silent">넘김 {skipped.length}</span>
               <span className="count other">직접 확인 {others.length}</span>
+              <button type="button" className="secondary kakao-go" onClick={continueOnKakao}>
+                카톡으로 이어서 물어보기
+              </button>
             </div>
+            {copied && (
+              <p className="card kakao-copied small">
+                조건을 복사했어요.{' '}
+                {kakaoUrl
+                  ? '열린 카카오톡 채팅방에 붙여 넣으면 같은 결과를 답해요.'
+                  : '카카오톡 채널 "LH 청년 임대 공고 비서" 채팅방에 붙여 넣으면 같은 결과를 답해요.'}
+                <code>{copied}</code>
+              </p>
+            )}
             <Section
               title="신청할 수 있어요"
               note="자격 기준(과 월세·보증금 상한)을 모두 통과한 공고예요. 순위 근거·서류·일정을 펼쳐 보세요."
