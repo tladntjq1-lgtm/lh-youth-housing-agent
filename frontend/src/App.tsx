@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   askQuestion,
+  downloadReport,
   getExamples,
   getHistory,
   getScenarios,
@@ -139,6 +140,39 @@ function ProfileSummary({ p }: { p: UserProfile }) {
   )
 }
 
+const OVERRIDE_LABEL: Record<string, string> = {
+  NO_MODEL: '설명 모델을 부르지 않아 코드 문장을 썼어요',
+  MODEL_ERROR: '설명 모델 호출이 실패해 코드 문장을 썼어요',
+  EMPTY_PROPOSAL: '모델이 빈 문장을 줘 코드 문장을 썼어요',
+  WRONG_ACTION: '모델 문장이 판정과 다른 결과를 말해 버렸어요',
+  UNKNOWN_NUMBERS: '모델 문장에 판정에 없는 숫자가 있어 버렸어요',
+}
+
+// 설명 검증 기록 (#91): 판정은 코드가, 설명 문장만 모델이 쓰고 서버가 확인한다
+function CheckLine({ c }: { c?: Decision['explanation_check'] }) {
+  if (!c) return null
+  if (c.overrides.length === 0)
+    return (
+      <p className="server-check small">
+        서버 확인: 모델 설명에 판정과 다른 내용이 없어 그대로 썼어요.
+      </p>
+    )
+  return (
+    <details className="server-check small">
+      <summary>
+        서버 확인:{' '}
+        {c.overrides
+          .map((o) => {
+            const [key, detail] = o.split(':')
+            return (OVERRIDE_LABEL[key] ?? key) + (detail ? ` (${detail})` : '')
+          })
+          .join(', ')}
+      </summary>
+      {c.proposal && <blockquote>모델 제안(쓰지 않음): {c.proposal}</blockquote>}
+    </details>
+  )
+}
+
 function DecisionCard({ d }: { d: Decision }) {
   const label = ACTION_LABEL[d.action]
   const changed = new Set(d.changed_pages ?? [])
@@ -242,6 +276,7 @@ function DecisionCard({ d }: { d: Decision }) {
           </div>
         </div>
       )}
+      <CheckLine c={d.explanation_check} />
       <p className="meta">
         판정 {d.decision_id}
         {d.model ? ` · 설명 모델 ${d.model}` : ''}
@@ -663,6 +698,23 @@ export default function App() {
             <div className="card empty">공고를 보내면 여기에 판정 결과가 나와요.</div>
           )}
           {decision && <DecisionCard d={decision} />}
+          {decision && threadId && (
+            <p className="report-row">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  downloadReport(threadId, decision.pan_id).catch((e: Error) => setError(e.message))
+                }
+              >
+                판정 보고서 받기 (.md)
+              </button>
+              <span className="muted small">
+                {' '}
+                항목별 결과, 서류, 일정과 공고문 쪽·원문(출처)을 한 파일로 저장해요.
+              </span>
+            </p>
+          )}
 
           {waiting && (
             <section className="card approval">

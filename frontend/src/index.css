@@ -1023,3 +1023,15 @@ span.pchip {
 .mine textarea {
   margin-bottom: 0;
 }
+
+/* 설명 검증 기록과 보고서 받기 (#91) */
+.server-check {
+  color: var(--muted, #667085);
+  margin: 8px 0 0;
+}
+.server-check summary {
+  cursor: pointer;
+}
+.report-row {
+  margin: 4px 0 16px;
+}

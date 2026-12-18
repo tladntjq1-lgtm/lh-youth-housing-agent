@@ -187,6 +187,10 @@ def main(argv: list[str] | None = None) -> None:
             )
         for f in r["files"]:
             print(f"파일: var/agent_files{f}")
+        check = r.get("summary_check") or {}
+        if check.get("overrides"):
+            print(f"모델 제안: {check['proposal']}")
+            print(f"서버가 바꾼 이유: {', '.join(check['overrides'])}")
         print(
             f"정리{' (가드가 코드 정리로 바꿈)' if r['guarded'] else ''}: {r['summary']}"
         )

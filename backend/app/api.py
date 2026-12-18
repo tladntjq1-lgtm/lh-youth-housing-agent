@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
@@ -381,6 +381,26 @@ def thread(thread_id: str, x_guest_id: str | None = Header(default=None)) -> dic
         "outbox": v.get("outbox", []),
         "history": v.get("history", []),
     }
+
+
+@app.get("/api/threads/{thread_id}/report")
+def report(thread_id: str, x_guest_id: str | None = Header(default=None)) -> Response:
+    """판정 보고서 (Markdown, #91). 서버 코드가 판정 결과로 쓰고 '출처' 절에 공고문 쪽과 원문을 싣는다."""
+    from .graph import now
+    from .report import report_markdown
+
+    _check_owner(thread_id, _guest(x_guest_id))
+    v = graph.get_state(config_for(thread_id)).values or {}
+    if not v.get("decision"):
+        raise HTTPException(404, "아직 판정이 없어요")
+    text = report_markdown(v["decision"], v.get("event") or {}, now())
+    return Response(
+        text,
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="lh-report-{v["decision"]["pan_id"]}.md"'
+        },
+    )
 
 
 @app.delete("/api/threads/{thread_id}")

@@ -26,8 +26,8 @@ from deepagents.backends.filesystem import FilesystemBackend
 from langchain.agents.middleware import TodoListMiddleware
 from langsmith import traceable
 
+from ..explain_check import check_explanation
 from ..llm import get_llm
-from ..numcheck import unknown_numbers
 from .tools import (
     FILES_ROOT,
     decision_path,
@@ -142,7 +142,6 @@ def research(pan_id: str, version: int, model=None) -> str:
 AGENT_MAX_OUTPUT = 8000
 
 PAN_ID = re.compile(r"^\d{10,20}$")
-ACTIONS = ("ACTION", "SILENT", "HOLD")
 
 
 def code_summary(d: dict) -> str:
@@ -160,17 +159,22 @@ def code_summary(d: dict) -> str:
     return text + "."
 
 
-def guard_summary(summary: str, decision: dict | None) -> tuple[str, bool]:
-    """(쓸 정리, 바꿨나). 판정 파일과 다른 행동을 말하거나 파일에 없는 숫자를 쓰면 코드 정리로 바꾼다."""
+def guard_summary(summary: str, decision: dict | None) -> tuple[str, dict | None]:
+    """(쓸 정리, 검증 기록). 판정 파일과 다른 행동을 말하거나 파일에 없는 숫자를 쓰면 코드 정리로 바꾼다.
+
+    검증 기록은 판정 결과의 explanation_check와 같은 형식이다 (#91): 모델 제안, 최종, 바꾼 이유.
+    판정 파일이 없으면 비교할 기준이 없어 기록도 없다.
+    """
     summary = summary.replace("**", "").strip()
     if decision is None:
-        return summary, False
-    said = {a for a in ACTIONS if a in summary.upper()}
-    wrong_action = bool(said - {decision["action"]})
-    facts = json.dumps(decision, ensure_ascii=False)
-    if wrong_action or unknown_numbers(summary, facts):
-        return code_summary(decision), True
-    return summary, False
+        return summary, None
+    check = check_explanation(
+        summary,
+        code_summary(decision),
+        decision["action"],
+        json.dumps(decision, ensure_ascii=False),
+    )
+    return check.final, check.model_dump()
 
 
 @traceable(run_type="chain", name="deep_agent_run")
@@ -203,7 +207,7 @@ def run(pan_id: str, version: int, profile: dict, agent=None) -> dict:
     )
     dp = decision_path(uid, pan_id, version)
     decision = read_json(dp) if fs_path(dp).exists() else None
-    summary, guarded = guard_summary(text_of(out["messages"][-1].content), decision)
+    summary, check = guard_summary(text_of(out["messages"][-1].content), decision)
     candidates = [
         rules_path(pan_id, version),
         dp,
@@ -212,7 +216,8 @@ def run(pan_id: str, version: int, profile: dict, agent=None) -> dict:
     ]
     return {
         "summary": summary,
-        "guarded": guarded,
+        "guarded": bool(check and check["overrides"]),
+        "summary_check": check,
         # 이번 실행에서 공고 조사가 rules.json을 새로 썼나. False면 예전 규칙으로 판정한 것
         "rules_updated": rules_file.exists()
         and (rules_before is None or rules_file.stat().st_mtime_ns != rules_before),

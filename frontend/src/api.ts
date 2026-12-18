@@ -68,6 +68,20 @@ export async function resetThread(threadId: string): Promise<void> {
   })
 }
 
+// 판정 보고서 (#91). 손님 헤더가 필요해 링크 대신 받아서 파일로 저장한다.
+export async function downloadReport(threadId: string, panId: string): Promise<void> {
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}/report`, {
+    headers: GUEST_HEADER,
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `lh-report-${panId}.md`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 async function failMessage(res: Response): Promise<string> {
   const text = await res.text().catch(() => '')
   let detail = text

@@ -19,10 +19,10 @@ from langgraph.types import Command, interrupt
 
 from .config import CHECKPOINT_DB
 from .contracts import Decision, HistoryItem, NoticeEvent, ProposedAction, UserProfile
+from .explain_check import check_explanation
 from .judge import judge
 from .llm import get_llm, resolve
 from .notices import search_notice, version_text
-from .numcheck import unknown_numbers
 from .outbox import send_to_outbox
 
 log = logging.getLogger(__name__)
@@ -267,19 +267,30 @@ def explain(state: AgentState) -> dict:
             "결과를 바꾸거나 새 사실을 지어내지 말고, 근거 쪽수가 있으면 '공고문 n쪽'으로 밝혀라. 마크다운 기호(**, # 등)는 쓰지 마라.\n"
             + facts
         )
+        proposal, error = None, False
         try:
-            msg = llm.invoke(prompt)
-            # 화면은 글자 그대로 보여 주므로 굵게 표시(**)가 섞여 오면 뺀다
-            text = str(msg.content).replace("**", "").strip()
-            # 설명 속 숫자(금액, 쪽수, 나이)가 판정 결과에 없으면 모델 문장을 버리고 기본 문장을 쓴다
-            bad = unknown_numbers(text, facts)
-            if bad:
-                log.warning("설명에 판정에 없는 숫자 %s가 있어 기본 문장을 씁니다", bad)
-            elif text:
-                decision.reason = text
-                decision.model = resolve("fast")[0]
+            proposal = str(llm.invoke(prompt).content)
         except Exception as exc:  # noqa: BLE001
             log.warning("설명 생성 실패, 기본 문장을 씁니다: %s", exc)
+            error = True
+        # 서버 확정 규칙 (#91): 판정과 다른 행동이나 판정에 없는 숫자(금액, 쪽수, 나이)를 말하면
+        # 모델 문장을 버리고 코드가 쓴 기본 문장을 쓴다. 제안·최종·이유를 함께 남긴다.
+        check = check_explanation(
+            proposal,
+            decision.reason,
+            decision.action,
+            facts,
+            model=resolve("fast")[0],
+            error=error,
+        )
+        if check.overrides:
+            log.warning("설명을 기본 문장으로 바꿈: %s", check.overrides)
+        else:
+            decision.reason = check.final
+            decision.model = check.model
+    else:
+        check = check_explanation(None, decision.reason, decision.action, "")
+    decision.explanation_check = check
     decision.trace_id = _trace_id()
     update = {"decision": decision.model_dump(), "steps": state["steps"] + ["explain"]}
     if decision.action == "ACTION":
