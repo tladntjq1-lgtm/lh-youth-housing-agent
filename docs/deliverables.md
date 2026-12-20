@@ -49,8 +49,8 @@
 
 | 산출물 | 담당 | 마감 | 완료 기준 | 상태 | 증거 |
 | --- | --- | --- | --- | --- | --- |
-| 평가 데이터셋 | 함께 | 12/19 | LangSmith 데이터셋, 사례 20개 이상 | 완료 (24개, 충만님 초안 S02·S03·S06·S07 검토 남음) | `eval/cases`, LangSmith `lh-agent-eval` |
+| 평가 데이터셋 | 함께 | 12/19 | LangSmith 데이터셋, 사례 20개 이상 | 완료 (27개, S02·S03·S06·S07 검토 12/19. LangSmith 데이터셋은 24개본이라 다시 올려야 함) | `eval/cases`, LangSmith `lh-agent-eval` |
 | 기준선 실험 | 심우섭 | 12/20 | vector-only 기준선 수치 4종 | 완료 | `docs/improvement-plan.md` 6절, `eval/results/baseline.json` |
 | 실험 1 검색 품질 | 심우섭 | 12/20 첫 수치, 12/22 마무리 | 기준선 대비 Hit@3 비교, 첫 수치는 공모전 소개서에 사용 | 첫 수치 완료 | `docs/improvement-plan.md` 6절, `eval/results/` |
-| 실험 2 판정 정확도 | 장충만 | 12/22 | 기준선 대비 행동 일치율 비교 | 대기 | |
+| 실험 2 판정 정확도 | 장충만 | 12/22 | 기준선 대비 행동 일치율 비교 | 완료 | `docs/improvement-plan.md` 6절 2a·2b, `eval/results/exp_single_fast.json`, `exp_code.json` |
 | 실험 3 모델 비교 | 심우섭 | 12/22 | 모델 3개의 행동 일치율·응답시간·비용 비교, 기본 모델 결정 | 대기 | |
