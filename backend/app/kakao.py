@@ -514,6 +514,13 @@ def answer(p: Parsed, site: str) -> list[dict]:
     return outputs
 
 
+# 웰컴 블록 버튼이 보내는 짧은 말 (공백 없이 비교)
+SHORTCUTS = {
+    "예시로해보기": EXAMPLE,
+    "예시": EXAMPLE,
+    "대학생예시": EXAMPLE_STUDENT,
+}
+
 QUICK = [
     {"label": "예시로 해보기", "action": "message", "messageText": EXAMPLE},
     {"label": "대학생 예시", "action": "message", "messageText": EXAMPLE_STUDENT},
@@ -538,6 +545,8 @@ def handle(body: dict, site: str, today: dt.date) -> dict:
             )
         if re.fullmatch(r"(사용법|도움말|help|시작|안녕.*)", utterance):
             return reply(HELP)
+        # 오픈빌더 버튼은 보낼 말이 14자까지라 짧은 말을 예시 조건으로 바꾼다 (웰컴 블록)
+        utterance = SHORTCUTS.get(re.sub(r"\s+", "", utterance), utterance)
         parsed = parse(utterance, today)
         if not parsed.understood:
             return reply(HELP)
