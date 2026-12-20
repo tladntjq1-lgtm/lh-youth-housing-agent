@@ -195,6 +195,13 @@ def test_skill_college_student():
     assert "대학생" in text
 
 
+@pytest.mark.parametrize("short", ["예시로 해보기", "예시로해보기", "대학생 예시"])
+def test_welcome_button_short_words_run_examples(short):
+    """웰컴 블록 버튼은 14자까지라 짧은 말을 보낸다. 사용법이 아니라 예시 판정 결과가 와야 한다."""
+    text = text_of(skill(short))
+    assert "신청할 수 있어요" in text and "저장하지 않아요" not in text
+
+
 def test_skill_help_and_examples():
     out = skill("안녕")
     text = text_of(out)
