@@ -533,3 +533,77 @@ def test_approval_words():
     assert a("아니 괜찮아요") == "rejected"
     assert a("어떤 서류가 필요해?") is None
     assert a("임대료는 얼마야?") is None
+
+
+def test_what_if_compares_without_changing(client, monkeypatch, tmp_path):
+    """가정 판정: '월소득 900이면?'은 조건을 바꾸지 않고 판정해 지금과 비교한다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    conv = chat_agent.store._items[cid]
+    before = [dict(it) for it in conv.results]
+    ev2 = say(
+        client,
+        "월소득 900이면 어떻게 돼?",
+        cid=cid,
+        script=[
+            call("what_if", change="월소득 900"),
+            AIMessage(content="가정 결과예요."),
+        ],
+    )
+    msg = next(
+        m["text"] for m in of(ev2, "message") if m["text"].startswith("가정해 봤어요")
+    )
+    assert "월소득 900만" in msg and "신청할 수 있음" in msg and "→" in msg
+    assert conv.profile["monthly_income"] == 2_500_000  # 조건은 그대로
+    assert conv.results == before and not of(ev2, "results")
+    # 모델 설명 대신 코드 문장으로 마무리한다 (모델이 가정 결과를 거꾸로 말한 적이 있다)
+    assert of(ev2, "message")[-1]["text"].startswith("위의 가정 결과를 확인해 보세요")
+    assert conv.last_check["overrides"] == ["WHAT_IF_CODE_TEXT"]
+
+
+def test_server_what_if_when_model_skips(client, monkeypatch, tmp_path):
+    """모델이 가정 질문을 그냥 넘겨도 서버는 가정을 조건으로 넣지 않고 가정 판정만 한다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    ev2 = say(
+        client, "월소득 900이면 어떻게 돼?", cid=cid, script=[AIMessage(content="음.")]
+    )
+    conv = chat_agent.store._items[cid]
+    assert conv.profile["monthly_income"] == 2_500_000
+    assert conv.last_check["server_steps"] == ["SERVER_WHAT_IF"]
+    assert any(m["text"].startswith("가정해 봤어요") for m in of(ev2, "message"))
+
+
+def test_prepare_says_days_left(client, monkeypatch, tmp_path):
+    ev = judged(client, monkeypatch, tmp_path)
+    plan = next(
+        m["text"] for m in of(ev, "message") if "신청 준비를 챙겼어요" in m["text"]
+    )
+    assert "마감까지 1일 남았어요" in plan  # 기준 12/15, 마감 12/16
+
+
+def test_hypothetical_words():
+    h = chat_agent.HYPO.search
+    assert (
+        h("월소득 300이면 어떻게 돼?") and h("결혼하면 어때?") and h("자산이 1억이라면")
+    )
+    assert not h("99년생이고 서울 살아, 월 250 벌어") and not h("무주택이고 자산 3000")
+
+
+def test_guard_accepts_counts_by_rank_and_what_if():
+    items = [
+        {"action": a, "rank": r}
+        for a, r in [
+            ("ACTION", 3),
+            ("ACTION", 3),
+            ("ACTION", 3),
+            ("ACTION", 1),
+            ("HOLD", None),
+            ("HOLD", None),
+        ]
+    ]
+    facts = '{"counts": {"ACTION": 4, "HOLD": 2}}'
+    g = chat_agent.guard_reply
+    assert g("신청 가능 4건 중 3순위 3건, 1순위 1건이에요.", facts, items) == []
+    assert g("3건은 해당되지 않아요.", facts, [items[0]]) != []
+    assert g("3건은 해당되지 않아요.", facts, [items[0]], {3}) == []
