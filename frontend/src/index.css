@@ -631,6 +631,7 @@ main.search aside {
   margin: 12px 0 6px;
 }
 
+.search-form input:not([type]),
 .search-form input[type='number'],
 .search-form input[type='date'],
 .search-form select {
