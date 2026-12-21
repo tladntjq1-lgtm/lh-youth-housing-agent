@@ -526,6 +526,10 @@ def outbox_file(out_id: str) -> FileResponse:
     )
 
 
+from .chat_api import router as chat_router  # 대화 비서 (#128)
+
+app.include_router(chat_router)
+
 # 배포 (#13): 빌드한 화면(frontend/dist)이 있으면 같은 주소에서 함께 내보낸다.
 # /api 경로를 모두 등록한 뒤에 붙여야 API가 가려지지 않는다. 개발 중에는 Vite(5173)가 화면을 맡는다.
 if (FRONTEND_DIST / "index.html").exists():
