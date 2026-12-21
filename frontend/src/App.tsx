@@ -13,6 +13,7 @@ import {
   sendMail,
   threadIdFor,
 } from './api'
+import MapHome from './MapHome'
 import NoticeSearch from './NoticeSearch'
 import type {
   Action,
@@ -309,7 +310,7 @@ export default function App() {
   const [questions, setQuestions] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState(false)
-  const [tab, setTab] = useState<'alert' | 'search'>('search')
+  const [tab, setTab] = useState<'map' | 'search' | 'alert'>('map')
   const [qa, setQa] = useState<{ profile: string; q: string; a?: AskAnswer; error?: string }[]>([])
   // 내 조건 (#19): 예제 대신 한 줄로 넣은 조건으로 공고를 받아 본다
   const [mine, setMine] = useState<UserProfile | null>(null)
@@ -512,7 +513,7 @@ export default function App() {
   }
 
   return (
-    <div className="page">
+    <div className={tab === 'map' ? 'page wide-page' : 'page'}>
       <header>
         <h1>LH 청년 임대 공고 알림 비서</h1>
         <p>
@@ -520,6 +521,13 @@ export default function App() {
           예제 데이터와 가짜 프로필로 돌아가요.
         </p>
         <nav className="tabs">
+          <button
+            type="button"
+            className={tab === 'map' ? '' : 'secondary'}
+            onClick={() => setTab('map')}
+          >
+            지도
+          </button>
           <button
             type="button"
             className={tab === 'search' ? '' : 'secondary'}
@@ -537,6 +545,11 @@ export default function App() {
         </nav>
       </header>
 
+      <MapHome
+        hidden={tab !== 'map'}
+        onShow={() => setTab('map')}
+        onCheck={() => setTab('search')}
+      />
       <NoticeSearch profiles={profiles} hidden={tab !== 'search'} />
       {/* 탭을 바꿔도 알림 화면의 상태(재생, 승인 대기)가 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'alert'}>
