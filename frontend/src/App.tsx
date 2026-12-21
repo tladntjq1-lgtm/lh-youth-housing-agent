@@ -63,6 +63,16 @@ function when(iso?: string | null) {
   return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]}) ${hh}:${mm}`
 }
 
+// 서울 예제 공고는 접수가 12/16에 끝났고, 12/15에 받은 것으로 판정한다
+function isDated(e: NoticeEvent) {
+  return e.region.startsWith('서울') && !!e.apply_end?.startsWith('2026-12-16')
+}
+
+// 서울 매입임대의 정정 v2는 실제 정정이 아니라 시연용으로 만든 것이다
+function isMadeUp(e: NoticeEvent) {
+  return e.event_id === 'evt-2015122300021160-v2'
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms))
 }
@@ -302,6 +312,11 @@ export default function App() {
   const [mailTo, setMailTo] = useState('')
   const [mailing, setMailing] = useState(false)
   const [mailNote, setMailNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [mailPreview, setMailPreview] = useState<{
+    to: string
+    subject: string
+    attachments: string[]
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [history, setHistory] = useState<HistoryItem[]>([])
@@ -365,6 +380,7 @@ export default function App() {
     setApproval(null)
     setOutbox([])
     setMailNote(null)
+    setMailPreview(null)
     setHistory([])
   }
 
@@ -609,9 +625,9 @@ export default function App() {
                 {events.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.data.region} {e.data.supply_type}
-                    {e.data.event_type === 'correction'
-                      ? ` · 정정 v${e.data.version} (시연용)`
-                      : ''}
+                    {e.data.event_type === 'correction' ? ` · 정정 v${e.data.version}` : ''}
+                    {isMadeUp(e.data) ? ' (시연용 가상 정정)' : ''}
+                    {isDated(e.data) ? ' · 12/15 기준 예제' : ''}
                   </option>
                 ))}
               </select>
@@ -624,6 +640,12 @@ export default function App() {
                   )}{' '}
                   {event.title}
                 </p>
+                {(isMadeUp(event) || isDated(event)) && (
+                  <p className="example-marks">
+                    {isDated(event) && <span className="badge silent">12/15 기준 예제</span>}
+                    {isMadeUp(event) && <span className="badge hold">시연용 가상 정정</span>}
+                  </p>
+                )}
                 <p className="muted">
                   {event.region} · {event.supply_type} · 접수 {event.apply_start} ~{' '}
                   {event.apply_end}
@@ -801,13 +823,17 @@ export default function App() {
                         e.preventDefault()
                         setMailing(true)
                         setMailNote(null)
+                        setMailPreview(null)
                         sendMail(threadId, mailTo.trim())
-                          .then((r) =>
+                          .then((r) => {
+                            setMailPreview(r.mock ? (r.preview ?? null) : null)
                             setMailNote({
                               ok: true,
-                              text: `${r.to}로 캘린더 파일과 판정 보고서를 보냈어요.`,
-                            }),
-                          )
+                              text: r.mock
+                                ? '시연용 모의 발송이에요. 실제 메일은 보내지 않았어요.'
+                                : `${r.to}로 캘린더 파일과 판정 보고서를 보냈어요.`,
+                            })
+                          })
                           .catch((err: Error) => setMailNote({ ok: false, text: err.message }))
                           .finally(() => setMailing(false))
                       }}
@@ -822,7 +848,7 @@ export default function App() {
                         autoComplete="email"
                       />
                       <button type="submit" className="secondary" disabled={mailing}>
-                        {mailing ? '보내는 중…' : '메일로 받기'}
+                        {mailing ? '처리 중…' : '메일로 받기'}
                       </button>
                     </form>
                   )}
@@ -830,8 +856,24 @@ export default function App() {
                     <p className={mailNote && !mailNote.ok ? 'small error-text' : 'muted small'}>
                       {mailNote
                         ? mailNote.text
-                        : '캘린더 파일과 판정 보고서를 첨부해 보내요. 주소는 보내는 데만 쓰고 저장하지 않아요. 카카오 알림톡은 다음 단계예요.'}
+                        : '캘린더 파일과 판정 보고서를 첨부한 메일이에요. 공개 시연에서는 실제로 보내지 않고 미리보기만 보여 줘요. 주소는 저장하지 않아요.'}
                     </p>
+                  )}
+                  {mailPreview && (
+                    <div className="mail-preview">
+                      <p>
+                        <span className="badge hold">시연용 모의 발송</span>{' '}
+                        <strong>보낼 메일 미리보기</strong>
+                      </p>
+                      <dl>
+                        <dt>받는 사람</dt>
+                        <dd>{mailPreview.to}</dd>
+                        <dt>제목</dt>
+                        <dd>{mailPreview.subject}</dd>
+                        <dt>첨부</dt>
+                        <dd>{mailPreview.attachments.join(', ')}</dd>
+                      </dl>
+                    </div>
                   )}
                 </>
               )}

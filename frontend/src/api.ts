@@ -188,7 +188,15 @@ export async function getConfig(): Promise<{
 }
 
 // 승인한 공고의 캘린더 파일과 판정 보고서를 메일로 받기 (#112). 주소는 서버가 저장하지 않는다.
-export async function sendMail(threadId: string, to: string): Promise<{ to: string }> {
+export async function sendMail(
+  threadId: string,
+  to: string,
+): Promise<{
+  to: string
+  // 모의 발송(#129): 실제로 보내지 않고 보낼 내용만 돌려준다
+  mock?: boolean
+  preview?: { to: string; subject: string; attachments: string[] }
+}> {
   const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}/mail`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },

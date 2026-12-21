@@ -499,6 +499,13 @@ def mail(
         raise HTTPException(
             502, "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요"
         ) from None
+    if mailer.is_mock():
+        return {
+            "sent": False,
+            "mock": True,
+            "to": mailer.mask(to),
+            "preview": mailer.preview(msg),
+        }
     return {"sent": True, "to": mailer.mask(to)}
 
 
