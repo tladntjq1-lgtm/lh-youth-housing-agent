@@ -42,11 +42,15 @@ def chat(
     peer = request.client.host if request.client else None
     chat_limiter.hit(guest, client_ip(request.headers.get("x-forwarded-for"), peer))
 
+    # 승인 뒤 캘린더 파일 주소. Lightsail 로드밸런서 뒤에서는 https가 x-forwarded-proto로 온다.
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    base_url = f"{proto}://{request.headers.get('host', request.url.netloc)}"
+
     def events() -> Iterator[str]:
         yield _sse({"type": "start", "conversation_id": conv.id})
         yield _sse({"type": "step", "text": "메시지를 읽고 할 일을 정하는 중이에요"})
         try:
-            for ev in chat_agent.run_turn(conv, req.message, model):
+            for ev in chat_agent.run_turn(conv, req.message, model, base_url):
                 yield _sse(ev)
         except Exception as exc:  # noqa: BLE001  화면에 알리고 끝낸다
             chat_agent.log.exception("대화 처리 실패")

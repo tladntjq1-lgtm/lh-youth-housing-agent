@@ -6,6 +6,10 @@
   3. ask_user: 판정에 빠진 정보를 쉬운 질문 하나로 만든다
   4. search_notice: 공고문 원문을 쪽수와 함께 찾는다
   5. mark_applied: 이미 신청한 공고를 신청 이력에 넣는다 (이력이 바뀌면 판정이 바뀐다)
+  6. prepare_application: 신청할 수 있는 공고의 접수 일정·준비 서류·캘린더 초안을 스스로 챙긴다 (#140)
+
+캘린더 파일은 사용자가 승인해야 만든다. 모델에는 만드는 도구가 없고, 승인 여부는 사용자의 답을 코드가
+읽어 정한다 (새 공고 알림의 승인 interrupt와 같은 원칙).
 
 모델은 알아듣고, 묻고, 설명만 한다. 판정 값(action, 순위, 쪽수)은 도구가 서버에 남긴 값만
 화면에 나간다(results 이벤트). 모델의 마지막 문장은 guard_reply가 검사해 판정에 없는 숫자·건수·
@@ -116,6 +120,13 @@ class Conversation:
     pending: list[str] = field(default_factory=list)  # 지난번에 되물은 항목
     last_check: dict | None = None  # 마지막 답의 검증 기록 (모델 제안, 최종, 바꾼 이유)
     touched: float = 0.0
+    decisions: dict = field(
+        default_factory=dict
+    )  # pan_id → (Decision, 제목). 마지막 판정
+    draft: dict | None = None  # 승인을 기다리는 캘린더 초안 {pan_id, title, status}
+    prepared: list[str] = field(
+        default_factory=list
+    )  # 준비를 챙긴 공고 (같은 공고를 또 챙기지 않게)
 
 
 class ConversationStore:
@@ -222,6 +233,53 @@ def summary_text(items: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _when(start: str | None, end: str | None) -> str:
+    """'12/14 10:00 ~ 12/16 16:00'. 시간이 0시면 날짜만."""
+
+    def one(iso: str) -> str:
+        t = dt.datetime.fromisoformat(iso)
+        hm = f" {t:%H:%M}" if (t.hour, t.minute) != (0, 0) else ""
+        return f"{t.month}/{t.day}{hm}"
+
+    if not start:
+        return ""
+    return one(start) + (f" ~ {one(end)}" if end and end != start else "")
+
+
+def plan_text(title: str, decision) -> str:
+    """신청 준비 정리 (코드가 판정 파일에서 쓴다). 숫자·날짜·쪽은 모두 판정 결과 그대로."""
+    lines = [f"{short_title(title)} 신청 준비를 챙겼어요 (공고문 기준)."]
+    for sc in decision.schedule:
+        page = f" (공고문 {sc.citation.page}쪽)" if sc.citation else ""
+        lines.append(f"· 일정: {sc.name} {_when(sc.start, sc.end)}{page}".rstrip())
+    docs = [d.name for d in decision.documents]
+    if docs:
+        lines.append("· 서류: " + ", ".join(docs))
+    lines.append(
+        "· 접수 일정을 캘린더 초안으로 만들어 두었어요. 승인하시기 전에는 만들지 않아요."
+    )
+    return "\n".join(lines)
+
+
+YES = re.compile(
+    r"^\s*(응|네|넹|예|좋아|그래|ㅇㅇ|ok|오케이|승인|부탁|만들어|캘린더\s*만들)",
+    re.IGNORECASE,
+)
+NO = re.compile(
+    r"(아니|안\s*만들|안\s*할|나중|됐어|싫어|거절|필요\s*없|괜찮아요|괜찮습니다)"
+)
+APPROVE_EXAMPLES = ["캘린더 만들어 줘", "지금은 안 만들래"]
+
+
+def approval_of(text: str) -> str | None:
+    """승인을 물은 뒤의 답 → 'approved' | 'rejected' | None(다른 이야기). 모델이 아니라 코드가 읽는다."""
+    if NO.search(text):
+        return "rejected"
+    if YES.search(text):
+        return "approved"
+    return None
+
+
 KEYWORDS = {
     "birth": ("년생", "생년", "나이", "출생"),
     "homeless": ("무주택", "집"),
@@ -323,6 +381,9 @@ class Turn:
         self.judged = False
         self.ask_text: str | None = None
         self.todos_shown = False
+        self.prepared: list[
+            str
+        ] = []  # 이번 메시지에서 챙긴 준비 정리 (답 검사의 사실에 넣는다)
 
     def _with_context(self, text: str) -> str:
         """'3000'처럼 숫자만 답하면, 되물은 돈 항목이 하나일 때 그 이름을 붙인다."""
@@ -406,7 +467,19 @@ class Turn:
             if not (r.filtered_reason or "").startswith("신청 마감")
         ]
         self.conv.results = items
+        self.conv.decisions = {r.pan_id: (r.decision, r.title) for r in results}
         self.step(f"열린 공고 {len(items)}건을 코드로 판정했어요")
+        d = self.conv.draft
+        if (
+            d
+            and d["status"] == "pending"
+            and not any(
+                it["pan_id"] == d["pan_id"] and it["action"] == "ACTION" for it in items
+            )
+        ):
+            # 조건이 바뀌어 신청할 수 없게 되면 승인 대기 초안은 쓰지 않는다 (정정 공고와 같은 원칙)
+            self.conv.draft = None
+            self.step("판정이 바뀌어 승인을 기다리던 캘린더 초안을 지웠어요")
         self.events.append({"type": "results", "items": items})
         need = askable(items)
         return {
@@ -419,12 +492,14 @@ class Turn:
                     "판정": KO_ACTION[it["action"]],
                     "rank": it["rank"],
                     "pages": it["pages"],
+                    "apply_end": it["apply_end"],
                     "missing": it["missing_info"],
                     "reason": it["reason"],
                 }
                 for it in items
             ],
             "ask_needed": [FIELDS[f][0] for f in need],
+            "prepared_before": list(self.conv.prepared),
         }
 
     def search(self, pan_id: str, question: str) -> str:
@@ -450,6 +525,26 @@ class Turn:
         self.step("신청 이력에 넣었어요")
         return "신청 이력에 넣었어요. find_and_judge_notices로 다시 판정하세요."
 
+    def prepare(self, pan_id: str) -> str:
+        it = next((x for x in self.conv.results if x["pan_id"] == pan_id), None)
+        if it is None or it["action"] != "ACTION" or pan_id not in self.conv.decisions:
+            ok = [x["pan_id"] for x in self.conv.results if x["action"] == "ACTION"]
+            return f"신청할 수 있는 공고만 준비할 수 있어요: {', '.join(ok) or '없음'}"
+        decision, title = self.conv.decisions[pan_id]
+        text = plan_text(title, decision)
+        self.prepared.append(text)
+        if pan_id not in self.conv.prepared:
+            self.conv.prepared.append(pan_id)
+        self.conv.draft = {"pan_id": pan_id, "title": title, "status": "pending"}
+        self.step(
+            f"신청 준비를 챙겼어요: 일정 {len(decision.schedule)}개, 서류 {len(decision.documents)}개, 캘린더 초안"
+        )
+        self.events.append({"type": "message", "text": text})
+        return (
+            text
+            + "\n(서버가 사용자에게 캘린더를 만들지 승인을 물어요. 너는 만들지 않는다.)"
+        )
+
     def facts(self) -> str:
         return json.dumps(
             {
@@ -460,6 +555,7 @@ class Turn:
                 "profile": self.conv.profile,
                 "user": self.conv.user_texts,
                 "search": self.searched,
+                "prepared": self.prepared,
             },
             ensure_ascii=False,
         )
@@ -499,12 +595,19 @@ def build_tools(turn: Turn) -> list:
         """사용자가 이미 신청했다고 말한 공고를 신청 이력에 넣는다. 그 뒤 find_and_judge_notices를 다시 부른다."""
         return turn.mark_applied(pan_id)
 
+    @tool
+    def prepare_application(pan_id: str) -> str:
+        """신청할 수 있는(ACTION) 공고 하나의 접수 일정, 준비 서류, 캘린더 초안을 판정 결과에서 챙긴다.
+        캘린더 파일은 만들지 않는다. 만들지는 서버가 사용자에게 승인을 묻는다."""
+        return turn.prepare(pan_id)
+
     return [
         understand_conditions,
         find_and_judge_notices,
         ask_user,
         search_notice,
         mark_applied,
+        prepare_application,
     ]
 
 
@@ -515,6 +618,7 @@ TOOL_NAMES = {
     "ask_user",
     "search_notice",
     "mark_applied",
+    "prepare_application",
 }
 
 
@@ -541,6 +645,8 @@ PROMPT = """너는 LH·SH 청년 임대 공고 대화 비서의 조정자다. �
 3. 결과의 ask_needed가 있으면 ask_user로 쉬운 질문 하나를 만든다.
 4. 공고 내용(소득 기준, 서류, 일정, 임대료)을 물으면 search_notice로 공고문을 찾아 답하고 '공고문 N쪽'을 붙인다. 검색 결과에 없으면 모른다고 말한다.
 5. 어떤 공고를 이미 신청했다고 하면 mark_applied 뒤에 find_and_judge_notices를 다시 부른다.
+6. 판정 결과에 신청할 수 있는 공고가 있으면, 사용자가 시키지 않아도 마감이 가장 가까운 공고 하나에 prepare_application을 불러 신청 준비(일정, 서류, 캘린더 초안)를 챙긴다.
+   이미 챙긴 공고(prepared_before)는 다시 챙기지 않는다. 캘린더를 만들지는 서버가 사용자에게 묻는다.
 
 마지막 답은 쉬운 한국어 두세 문장이다. 되물을 질문은 ask_user에만 쓰고 마지막 답에는 쓰지 않는다 (서버가 따로 보낸다). 판정, 건수, 순위, 쪽수는 도구 결과 그대로 쓰고 바꾸지 않는다. 도구 결과에 없는 숫자를 쓰지 않는다.
 ACTION/HOLD/SILENT 대신 '신청할 수 있어요/확인이 필요해요/해당되지 않아요'라고 쓴다.
@@ -570,9 +676,81 @@ def _agent_messages(conv: Conversation, message: str) -> list:
     return msgs + [HumanMessage(message)]
 
 
+def ask_event(conv: Conversation, fields: list[str], q: str | None = None) -> dict:
+    conv.pending = fields
+    if fields == ["approve"]:
+        title = short_title(conv.draft["title"]) if conv.draft else "이 공고"
+        return {
+            "type": "ask",
+            "question": f"{title} 접수 일정을 캘린더 파일로 만들까요? 승인하셔야 만들어요.",
+            "fields": ["approve"],
+            "examples": APPROVE_EXAMPLES,
+        }
+    return {
+        "type": "ask",
+        "question": q or code_question(fields, conv.results),
+        "fields": fields,
+        "examples": [x for f in fields for x in FIELDS[f][2].split("|")],
+    }
+
+
+def handle_approval(
+    conv: Conversation, raw: str, base_url: str
+) -> Iterator[dict] | None:
+    """승인을 물은 뒤의 답이면 모델 없이 처리한다. 다른 이야기면 None."""
+    answer = approval_of(raw)
+    d = conv.draft
+    if conv.pending != ["approve"] or not d or d["status"] != "pending" or not answer:
+        return None
+
+    def run() -> Iterator[dict]:
+        conv.user_texts.append(raw)
+        conv.pending = []
+        d["status"] = answer
+        if answer == "approved":
+            from .outbox import send_to_outbox
+
+            decision, title = conv.decisions[d["pan_id"]]
+            out = send_to_outbox(decision, title)
+            link = f"{base_url}/api/outbox/{out.id}"
+            yield {
+                "type": "step",
+                "text": f"승인을 받아 캘린더 파일을 만들었어요 ({out.id})",
+            }
+            final = (
+                f"승인하셔서 {short_title(title)} 접수 일정 캘린더 파일을 만들었어요. "
+                f"이 주소에서 받아 휴대폰·구글 캘린더에 넣으세요: {link}"
+            )
+        else:
+            yield {
+                "type": "step",
+                "text": "승인하지 않아 캘린더 파일을 만들지 않았어요",
+            }
+            final = "알겠어요. 캘린더 파일은 만들지 않았어요. 필요하면 언제든 말씀해 주세요."
+        conv.last_check = {
+            "proposal": "",
+            "final": final,
+            "overrides": ["USER_APPROVED" if answer == "approved" else "USER_REJECTED"],
+        }
+        yield {"type": "message", "text": final}
+        fields = askable(conv.results)
+        if fields:
+            yield ask_event(conv, fields)
+        conv.history.append((raw, final))
+        del conv.history[:-MAX_TURNS_KEPT]
+
+    return run()
+
+
 @traceable(run_type="chain", name="chat_turn")
-def run_turn(conv: Conversation, message: str, model) -> Iterator[dict]:
+def run_turn(
+    conv: Conversation, message: str, model, base_url: str = ""
+) -> Iterator[dict]:
     """메시지 하나를 처리하며 공통 약속의 이벤트(start, done 제외)를 차례로 낸다."""
+    approved = handle_approval(conv, message.strip(), base_url)
+    if approved is not None:
+        yield from approved
+        return
     turn = Turn(conv, message)
     conv.user_texts.append(turn.raw)
     agent = build_agent(model, turn)
@@ -617,6 +795,17 @@ def run_turn(conv: Conversation, message: str, model) -> Iterator[dict]:
     if turn.added and not turn.judged:
         turn.judge()
         overrides.append("SERVER_JUDGED")
+    server_steps = []
+    if turn.judged and not turn.prepared:
+        todo = [
+            it
+            for it in conv.results
+            if it["action"] == "ACTION" and it["pan_id"] not in conv.prepared
+        ]
+        if todo:
+            first = min(todo, key=lambda it: it["apply_end"] or "9999")
+            turn.prepare(first["pan_id"])
+            server_steps.append("SERVER_PREPARED")
     yield from turn.drain()
 
     final = final.replace("**", "").strip()
@@ -640,25 +829,33 @@ def run_turn(conv: Conversation, message: str, model) -> Iterator[dict]:
     fields = askable(conv.results) if conv.results else []
     if not conv.said:
         fields = ["birth", "income", "region"]
+    d = conv.draft
+    if d and d["status"] == "pending" and (turn.prepared or not fields):
+        fields = [
+            "approve"
+        ]  # 챙긴 준비의 승인을 먼저 묻는다. 빠진 정보는 승인 답 뒤에 묻는다
     if fields:
         # 되묻기는 ask 이벤트가 따로 한다. 설명 끝의 질문은 빼서 같은 질문이 두 번 나오지 않게 한다.
         final = drop_questions(final) or summary_text(conv.results)
     # 통제·추적: 모델 제안, 최종, 바꾼 이유 (화면 판정의 explanation_check와 같은 생각)
-    conv.last_check = {"proposal": proposal, "final": final, "overrides": overrides}
+    conv.last_check = {
+        "proposal": proposal,
+        "final": final,
+        "overrides": overrides,
+        "server_steps": server_steps,
+    }
     yield {"type": "message", "text": final}
 
+    asked = ""
     if fields:
         q = turn.ask_text
-        if not q or not covers(q, fields) or unknown_numbers(q, turn.facts()):
-            q = code_question(fields, conv.results)
-        conv.pending = fields
-        yield {
-            "type": "ask",
-            "question": q,
-            "fields": fields,
-            "examples": [x for f in fields for x in FIELDS[f][2].split("|")],
-        }
+        model_q_ok = q and covers(q, fields) and not unknown_numbers(q, turn.facts())
+        if fields == ["approve"] or not model_q_ok:
+            q = None
+        ev = ask_event(conv, fields, q)
+        asked = "\n" + ev["question"]
+        yield ev
     else:
         conv.pending = []
-    conv.history.append((turn.raw, final + (f"\n{q}" if fields else "")))
+    conv.history.append((turn.raw, final + asked))
     del conv.history[:-MAX_TURNS_KEPT]
