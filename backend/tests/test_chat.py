@@ -607,3 +607,70 @@ def test_guard_accepts_counts_by_rank_and_what_if():
     assert g("신청 가능 4건 중 3순위 3건, 1순위 1건이에요.", facts, items) == []
     assert g("3건은 해당되지 않아요.", facts, [items[0]]) != []
     assert g("3건은 해당되지 않아요.", facts, [items[0]], {3}) == []
+
+
+def test_notice_question_goes_to_reader_subagent(client, monkeypatch, tmp_path):
+    """공고문 질문은 조정자가 task로 notice-reader 서브에이전트에게 맡기고, 원문 검색은 서브에이전트만 한다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    asked = []
+
+    def fake_search(self, pan_id, question):
+        asked.append((pan_id, question))
+        text = "[청크 3, 5쪽] 청약 신청 2026.12.14 10:00 ~ 12.16 16:00"
+        self.searched.append(text)
+        self.step("공고문에서 근거를 찾았어요")
+        return text
+
+    monkeypatch.setattr(chat_agent.Turn, "search", fake_search)
+    pid = "2015122300021160"
+    ev2 = say(
+        client,
+        "첫 번째 공고 접수 언제까지야?",
+        cid=cid,
+        script=[
+            call(
+                "task",
+                description=f"{pid} 청약 신청 기간",
+                subagent_type="notice-reader",
+            ),
+            # 아래 두 답은 서브에이전트가 쓴다 (같은 가짜 모델을 나눠 쓴다)
+            call("search_notice", pan_id=pid, question="청약 신청 기간"),
+            AIMessage(content="청약 신청은 12.16 16:00까지예요 (공고문 5쪽)."),
+            AIMessage(content="청약 신청은 12.16 16:00까지예요 (공고문 5쪽)."),
+        ],
+    )
+    assert asked == [(pid, "청약 신청 기간")]
+    steps = [s["text"] for s in of(ev2, "step")]
+    assert steps.index("공고문 읽기 담당(서브에이전트)에게 맡겼어요") < steps.index(
+        "공고문에서 근거를 찾았어요"
+    )
+    # 두 번째 메시지부터는 화면의 공고 목록을 모델에 같이 넘긴다
+    assert "[지금 화면의 공고 목록" in chat_agent.notice_list(
+        chat_agent.store._items[cid]
+    )
+    assert any(s["text"] == "공고문에서 근거를 찾았어요" for s in of(ev2, "step"))
+    assert "공고문 5쪽" in of(ev2, "message")[-1]["text"]
+
+
+def test_prepare_leaves_agent_files(client, monkeypatch, tmp_path):
+    """신청 준비는 Deep Agents 작업 파일(체크리스트, 캘린더 초안, 판정)로 남는다."""
+    ev = judged(
+        client,
+        monkeypatch,
+        tmp_path,
+        script=[
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            call("prepare_application", pan_id="2015122300021154"),
+            AIMessage(content="준비를 챙겼어요."),
+        ],
+    )
+    conv = chat_agent.store._items[ev[0]["conversation_id"]]
+    names = [f.rsplit("/", 1)[-1] for f in conv.last_check["files"]]
+    assert names == ["checklist.md", "calendar-draft.ics", "decision.json"]
+    assert all(
+        f.startswith(f"/chat/{conv.id}/2015122300021154/")
+        for f in conv.last_check["files"]
+    )
+    assert list(tmp_path.iterdir()) == []  # 작업 파일은 발송함에 쓰지 않는다
