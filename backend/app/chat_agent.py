@@ -33,6 +33,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 from langsmith import traceable
 
+# 첫 메시지의 첫 진행 표시를 1초 안에 보내려고, 모델 모듈(읽는 데 약 0.85초)을 서버 시작 때 읽어 둔다.
+import langchain_openai  # noqa: E402, F401
+
 from . import kakao
 from .agents.subagents import text_of
 from .contracts import UserProfile
