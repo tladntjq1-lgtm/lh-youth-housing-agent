@@ -982,6 +982,16 @@ export default function NoticeSearch({
               왼쪽에 조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
               공고문 쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
             </p>
+            {kakaoUrl && (
+              <p className="kakao-channel">
+                <a className="button kakao-button" href={kakaoUrl} target="_blank" rel="noopener">
+                  카카오톡 채널에서 물어보기
+                </a>
+                <span className="muted small">
+                  채널을 추가하면 휴대폰에서 조건 한 줄로 같은 판정을 받을 수 있어요.
+                </span>
+              </p>
+            )}
           </div>
         )}
         {result && (
