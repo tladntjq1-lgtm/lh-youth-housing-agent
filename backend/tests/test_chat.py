@@ -7,7 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.outputs import ChatGenerationChunk
 
 from app import api, chat_agent, chat_api
 from app.contracts import UserProfile
@@ -19,8 +20,42 @@ _ids = itertools.count()
 
 
 class ToolFakeModel(GenericFakeChatModel):
+    """실제 모델처럼 흘려보낸다: 도구 호출은 한 조각, 글은 여러 조각 (#146)."""
+
     def bind_tools(self, tools, **kwargs):
         return self
+
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+        msg = next(self.messages)
+        if isinstance(msg, str):
+            msg = AIMessage(content=msg)
+        if msg.tool_calls:
+            parts = [
+                AIMessageChunk(
+                    content="",
+                    tool_call_chunks=[
+                        {
+                            "name": tc["name"],
+                            "args": json.dumps(tc["args"], ensure_ascii=False),
+                            "id": tc["id"],
+                            "index": i,
+                        }
+                        for i, tc in enumerate(msg.tool_calls)
+                    ],
+                )
+            ]
+        else:
+            text = msg.content
+            cut = len(text) // 2
+            parts = [
+                AIMessageChunk(content=text[:cut]),
+                AIMessageChunk(content=text[cut:]),
+            ]
+        for part in parts:
+            gen = ChatGenerationChunk(message=part)
+            if run_manager:
+                run_manager.on_llm_new_token(part.content, chunk=gen)
+            yield gen
 
 
 def calls(*pairs):
@@ -674,3 +709,126 @@ def test_prepare_leaves_agent_files(client, monkeypatch, tmp_path):
         for f in conv.last_check["files"]
     )
     assert list(tmp_path.iterdir()) == []  # 작업 파일은 발송함에 쓰지 않는다
+
+
+def test_final_answer_streams_in_pieces(client):
+    """마지막 답은 글 조각(delta)으로 먼저 오고, 검사를 거친 같은 답이 message로 온다 (#146)."""
+    ev = say(
+        client,
+        "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주",
+        script=[
+            calls(
+                (
+                    "write_todos",
+                    {"todos": [{"content": "조건 해석", "status": "in_progress"}]},
+                ),
+                ("understand_conditions", {}),
+            ),
+            call("find_and_judge_notices"),
+            AIMessage(content="신청할 수 있는 공고를 찾았어요."),
+        ],
+    )
+    deltas = [e["text"] for e in of(ev, "delta")]
+    assert len(deltas) == 2  # 도구 호출 조각은 보내지 않는다
+    final = of(ev, "message")[-1]
+    assert "".join(deltas) == "신청할 수 있는 공고를 찾았어요."
+    assert ev.index(final) > max(i for i, e in enumerate(ev) if e["type"] == "delta")
+
+
+def test_write_todos_only_once_per_message():
+    """할 일을 한 번 적은 뒤에는 write_todos를 모델에서 뺀다 (답 직전 다시 고치느라 2초 걸리던 것)."""
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    first = calls(("write_todos", {"todos": []}), ("understand_conditions", {}))
+    assert "write_todos" in chat_agent.allowed_tools([HumanMessage("안녕")])
+    after = [
+        HumanMessage("안녕"),
+        first,
+        ToolMessage("ok", tool_call_id=first.tool_calls[0]["id"]),
+    ]
+    assert "write_todos" not in chat_agent.allowed_tools(after)
+    judge = call("find_and_judge_notices")
+    assert "find_and_judge_notices" not in chat_agent.allowed_tools(after + [judge])
+    # 신청했다고 표시하면 다시 판정할 수 있다
+    applied = call("mark_applied", pan_id="1")
+    assert "find_and_judge_notices" in chat_agent.allowed_tools(
+        after + [judge, applied]
+    )
+    # 신청 준비 뒤에는 마지막 답만 쓴다
+    prep = call("prepare_application", pan_id="1")
+    assert chat_agent.allowed_tools(after + [judge, prep]) == set()
+    # 다음 메시지에서는 다시 쓸 수 있다
+    assert "write_todos" in chat_agent.allowed_tools(
+        after + [AIMessage("끝"), HumanMessage("또")]
+    )
+
+
+def test_model_question_with_pending_approval_does_not_crash(
+    client, monkeypatch, tmp_path
+):
+    """승인을 물을 차례에 모델이 ask_user로 질문을 써도 멈추지 않고 승인 질문을 낸다 (12/21 실측 KeyError)."""
+    ev = judged(
+        client,
+        monkeypatch,
+        tmp_path,
+        script=[
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            calls(
+                ("prepare_application", {"pan_id": "2015122300021154"}),
+                ("ask_user", {"question": "성별을 알려 주실래요?"}),
+            ),
+            AIMessage(content="준비를 챙겼어요."),
+        ],
+    )
+    asks = of(ev, "ask")
+    assert asks and asks[-1]["fields"] == ["approve"]
+    assert of(ev, "done")
+
+
+def test_mark_applied_only_when_user_said_so(client, monkeypatch, tmp_path):
+    """사용자가 신청했다고 말하지 않으면 모델이 불러도 신청 이력에 넣지 않는다 (12/21 실측)."""
+    ev = judged(
+        client,
+        monkeypatch,
+        tmp_path,
+        script=[
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            call("mark_applied", pan_id="2015122300021154"),
+            AIMessage(content="찾았어요."),
+        ],
+    )
+    conv = chat_agent.store._items[ev[0]["conversation_id"]]
+    assert not conv.profile.get("applied_pan_ids")
+    assert not any(s["text"] == "신청 이력에 넣었어요" for s in of(ev, "step"))
+    for said in [
+        "첫 번째 공고는 이미 신청했어",
+        "거기 지원했어",
+        "청약 완료",
+        "이미 넣었어",
+    ]:
+        assert chat_agent.APPLIED_SAID.search(said), said
+    for not_said in ["신청할 수 있어?", "어디 신청하면 돼?", "99년생 미혼 무주택"]:
+        assert not chat_agent.APPLIED_SAID.search(not_said), not_said
+
+
+def test_guard_checks_total_of_applicable():
+    """'신청할 수 있는 공고 N건'은 순위별 건수와 같아도 전체 신청 가능 건수가 아니면 막는다."""
+    items = [
+        {"action": "ACTION", "rank": 3, "pan_id": "a"},
+        {"action": "ACTION", "rank": 3, "pan_id": "b"},
+        {"action": "ACTION", "rank": 1, "pan_id": "c"},
+        {"action": "HOLD", "rank": None, "pan_id": "d"},
+    ]
+    facts = "3순위 1순위"
+    assert chat_agent.guard_reply("신청할 수 있는 공고가 2건이에요.", facts, items)
+    assert (
+        chat_agent.guard_reply("신청할 수 있는 공고는 3건이에요.", facts, items) == []
+    )
+    assert (
+        chat_agent.guard_reply(
+            "신청할 수 있는 공고 중 3순위가 2건이에요.", facts, items
+        )
+        == []
+    )

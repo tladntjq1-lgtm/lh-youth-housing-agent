@@ -391,6 +391,12 @@ def guard_reply(
     wrong = [n for n in re.findall(r"(\d+)\s*건", text) if int(n) not in ok_counts]
     if wrong:
         out.append("WRONG_COUNT:" + ",".join(wrong))
+    # '신청할 수 있는 공고(는) N건'은 신청 가능 전체 건수여야 한다. 순위별 건수와 우연히 같아도 안 된다 (12/21 실측)
+    total = re.findall(
+        r"신청할 수 있는 공고(?:는|가)?\s*(?:모두|총)?\s*(\d+)\s*건", text
+    )
+    if not extra_counts and any(int(n) != c["ACTION"] for n in total):
+        out.append("WRONG_ACTION_TOTAL:" + ",".join(total))
     ok_ranks = {it["rank"] for it in items if it["rank"]} | {
         int(n) for n in re.findall(r"(\d)\s*순위", facts)
     }
@@ -563,6 +569,9 @@ class Turn:
         return text[:3000]
 
     def mark_applied(self, pan_id: str) -> str:
+        if not APPLIED_SAID.search(self.raw):
+            # 12/21 실측: 사용자가 말하지 않았는데 모델이 두 공고를 신청했다고 표시해 신청 가능이 4건에서 2건으로 줄었다
+            return "사용자가 이번 메시지에서 신청했다고 말하지 않았어요. 표시하지 않았어요."
         known = {e.pan_id for e in latest_events()}
         if pan_id not in known:
             return f"없는 공고 번호예요: {pan_id}"
@@ -678,6 +687,12 @@ class Turn:
         )
 
 
+# 사용자가 이미 신청했다고 말했는지. 말한 메시지에서만 신청 이력 도구를 쓴다 (#146)
+APPLIED_SAID = re.compile(
+    r"(신청|지원|접수|청약)\s*(을|은|도)?\s*(했|함|했어|했음|완료|끝냈|넣었|해\s*놨|해\s*뒀)|이미\s*(넣었|냈)"
+)
+
+
 def build_tools(turn: Turn) -> list:
     @tool
     def understand_conditions(rewrite: str = "") -> str:
@@ -734,7 +749,7 @@ def build_tools(turn: Turn) -> list:
         understand_conditions,
         find_and_judge_notices,
         ask_user,
-        mark_applied,
+        *([mark_applied] if APPLIED_SAID.search(turn.raw) else []),
         prepare_application,
         what_if,
     ]
@@ -752,15 +767,56 @@ TOOL_NAMES = {
 }
 
 
+AGENT_NAME = "lh-chat-agent"
+
+
+def allowed_tools(messages: list) -> set[str]:
+    """이번 메시지에서 모델에 보일 도구. 한 번이면 되는 도구는 부른 뒤 뺀다 (#146).
+
+    12/21 실측: 모델이 답하기 직전에 할 일을 '완료'로 고치거나(2초) 같은 판정을 한 번 더 불러(5초)
+    답이 늦었다. 화면에는 첫 할 일 목록만 보이고, 판정은 조건이 그대로면 결과도 같다.
+    신청했다고 표시(mark_applied)한 뒤에는 다시 판정해야 하므로 판정 도구를 돌려준다.
+    """
+    since = []
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            break
+        since.append(m)
+    used: set[str] = set()
+    for m in reversed(since):
+        for tc in getattr(m, "tool_calls", None) or []:
+            name = tc.get("name")
+            if name in ONCE:
+                used.add(name)
+            elif name == "mark_applied":
+                used.discard("find_and_judge_notices")
+    if "prepare_application" in used:
+        # 신청 준비가 이 메시지의 마지막 일이다. 12/21 실측: 준비 뒤에도 공고문 읽기를 맡기거나 다시 판정해
+        # 5~7초가 더 걸렸다. 빠진 정보 질문과 승인 질문은 서버가 따로 보낸다.
+        return set()
+    return set(TOOL_NAMES) - used
+
+
+# 12/21 실측: 준비 뒤에 ask_user와 understand_conditions를 또 불러 4초가 더 걸렸다
+ONCE = {
+    "write_todos",
+    "understand_conditions",
+    "find_and_judge_notices",
+    "prepare_application",
+    "ask_user",
+}
+
+
 class OnlyTheseTools(AgentMiddleware):
     """Deep Agents 기본 도구(파일, task)는 이 대화에 필요 없다. 모델에 보이는 도구를 줄여 빠르게 한다."""
 
     def wrap_model_call(self, request, handler):
+        names = allowed_tools(list(request.messages))
         tools = [
             t
             for t in request.tools
             if (t.get("name") if isinstance(t, dict) else getattr(t, "name", None))
-            in TOOL_NAMES
+            in names
         ]
         return handler(request.override(tools=tools))
 
@@ -832,7 +888,7 @@ def build_agent(model, turn: Turn):
         subagents=[reader_subagent(turn)],
         system_prompt=PROMPT,
         middleware=[TodoListMiddleware(), OnlyTheseTools()],
-        name="lh-chat-agent",
+        name=AGENT_NAME,
     )
 
 
@@ -939,14 +995,30 @@ def run_turn(
         for chunk in agent.stream(
             {"messages": _agent_messages(conv, turn.message)},
             {
-                "recursion_limit": 30,
+                # 도구를 하나씩 부르면 한 번에 4단계쯤 든다. 7번이면 30을 넘는다 (12/21 실측). 시간은 DEADLINE_SEC가 막는다
+                "recursion_limit": 60,
                 "configurable": {"thread_id": conv.id},
                 "run_name": "chat_agent",
                 "metadata": {"conversation_id": conv.id},
             },
-            stream_mode="updates",
+            stream_mode=["updates", "messages"],
         ):
-            for upd in chunk.values() if isinstance(chunk, dict) else []:
+            mode, data = chunk
+            if mode == "messages":
+                # 조정자의 마지막 답을 글자 조각으로 먼저 보낸다 (#146). 서브에이전트 조각과
+                # 도구 호출 조각은 보내지 않는다. 검사 뒤의 최종 답은 아래 message가 다시 보낸다.
+                piece, meta = data
+                if (
+                    meta.get("lc_agent_name") == AGENT_NAME
+                    and meta.get("langgraph_node") == "model"
+                    and not getattr(piece, "tool_call_chunks", None)
+                    and not getattr(piece, "tool_calls", None)
+                ):
+                    text = text_of(piece.content)
+                    if text:
+                        yield {"type": "delta", "text": text}
+                continue
+            for upd in data.values() if isinstance(data, dict) else []:
                 if not isinstance(upd, dict):
                     continue
                 todos = upd.get("todos")
@@ -1049,8 +1121,14 @@ def run_turn(
     asked = ""
     if fields:
         q = turn.ask_text
-        model_q_ok = q and covers(q, fields) and not unknown_numbers(q, turn.facts())
-        if fields == ["approve"] or not model_q_ok:
+        # 승인 질문은 늘 코드 문장이다. 모델 질문은 covers로 보지 않는다 (approve 키워드가 없어 멈췄다)
+        model_q_ok = (
+            fields != ["approve"]
+            and q
+            and covers(q, fields)
+            and not unknown_numbers(q, turn.facts())
+        )
+        if not model_q_ok:
             q = None
         ev = ask_event(conv, fields, q)
         asked = "\n" + ev["question"]
