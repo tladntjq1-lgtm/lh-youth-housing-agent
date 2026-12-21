@@ -158,6 +158,8 @@ export interface House {
 }
 
 export interface OpenNotice {
+  // 공고 기관 (#113). 없으면 LH
+  agency?: string
   pan_id: string
   version: number
   title: string

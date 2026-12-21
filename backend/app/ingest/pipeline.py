@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..config import VAR_DIR
+from ..config import REPO_ROOT, VAR_DIR
 from ..contracts import NoticeEvent
 from . import lh, store
 from .chunker import chunk_pdf
@@ -124,6 +124,79 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
         tables=sum(c.is_table for c in chunks),
         note=note,
     )
+
+
+def ingest_local(conn, event_path: Path, embedder) -> Result:
+    """내려받은 PDF와 손으로 쓴 이벤트 json으로 적재한다 (#113). SH·GH처럼 목록 API가 없는 공고용.
+
+    이벤트의 attachments 중 notice_pdf·correction_pdf의 url에 저장소 기준 경로(data/samples/...)를 적는다.
+    버전은 DB에 있는 내용과 비교해 contracts.md 1절 규칙으로 다시 매긴다.
+    """
+    raw = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    pan_id = raw["pan_id"]
+    pdf_atts = [
+        a
+        for a in raw.get("attachments", [])
+        if a.get("kind") in ("notice_pdf", "correction_pdf")
+    ]
+    if not pdf_atts:
+        return Result(pan_id, pan_id, "skipped", 0, note="공고문 PDF 없음")
+    pdfs: dict[str, bytes] = {}
+    for a in pdf_atts:
+        path = _local_path(a["url"])
+        pdfs[a.get("file_id") or path.name] = path.read_bytes()
+    digest = content_hash(pdfs)
+
+    event_type, version, previous = plan_version(
+        store.latest_version(conn, pan_id), digest
+    )
+    if event_type == "duplicate":
+        return Result(
+            pan_id, pan_id, "duplicate", version, note="내용 같음, 저장 안 함"
+        )
+
+    main = next((a for a in pdf_atts if a["kind"] == "correction_pdf"), pdf_atts[0])
+    main_key = main.get("file_id") or _local_path(main["url"]).name
+    event = NoticeEvent(
+        **{
+            **raw,
+            "event_id": f"evt-{pan_id}-v{version}",
+            "event_type": event_type,
+            "version": version,
+            "previous_version": previous,
+            "content_hash": digest,
+        }
+    ).model_dump()
+
+    chunks = chunk_pdf(pdfs[main_key], pan_id, version, main["kind"])
+    vectors = embedder.embed_documents([c.text for c in chunks])
+    store.save(
+        conn,
+        event,
+        {"source_pan_id": pan_id, "base_title": lh.base_title(event["title"])},
+        chunks,
+        vectors,
+    )
+    _write_event(event)
+    return Result(
+        pan_id,
+        pan_id,
+        event_type,
+        version,
+        chunks=len(chunks),
+        tables=sum(c.is_table for c in chunks),
+        note=f"{main['name']}에서 청크를 만듦 (로컬 PDF)",
+    )
+
+
+def _local_path(url: str) -> Path:
+    """첨부 url을 로컬 파일 경로로. 저장소 밖이나 웹 주소는 받지 않는다."""
+    if "://" in url:
+        raise ValueError(f"--local은 저장소 안의 PDF 경로만 받아요: {url}")
+    path = (REPO_ROOT / url).resolve()
+    if REPO_ROOT.resolve() not in path.parents:
+        raise ValueError(f"저장소 밖 경로는 받지 않아요: {url}")
+    return path
 
 
 def _write_event(event: dict) -> Path:
