@@ -53,7 +53,9 @@ def client(monkeypatch):
 
 
 def say(client, message, cid=None, script=None):
-    client.scripts.append(script or [AIMessage(content="알겠어요.")])
+    client.scripts.append(
+        [AIMessage(content="알겠어요.")] if script is None else script
+    )
     r = client.post(
         "/api/chat", json={"conversation_id": cid, "message": message}, headers=GUEST
     )
@@ -399,3 +401,135 @@ def test_reason_does_not_repeat_criterion_name():
     )
     for r in judge_open_notices(profile, today=TODAY):
         assert "무주택 무주택" not in r.decision.reason
+
+
+FULL = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주"
+
+
+def judged(client, monkeypatch, tmp_path, script=None):
+    """신청할 수 있는 공고가 나오는 첫 메시지. 발송함은 임시 폴더로."""
+    from app import outbox
+
+    monkeypatch.setattr(outbox, "OUTBOX_DIR", tmp_path)
+    return say(
+        client,
+        FULL,
+        script=script
+        or [
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            AIMessage(content="신청할 수 있는 공고를 찾았어요."),
+        ],
+    )
+
+
+def test_agent_prepares_and_asks_approval(client, monkeypatch, tmp_path):
+    """판정 뒤 다음 일: 신청할 수 있는 공고의 일정·서류·캘린더 초안을 챙기고, 만들지는 승인을 묻는다."""
+    ev = say_first = judged(
+        client,
+        monkeypatch,
+        tmp_path,
+        script=[
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            call("prepare_application", pan_id="2015122300021154"),
+            AIMessage(content="마감이 가까운 공고의 준비물을 챙겼어요."),
+        ],
+    )
+    plan = [m["text"] for m in of(ev, "message") if "신청 준비를 챙겼어요" in m["text"]]
+    assert len(plan) == 1 and "· 일정: 청약 신청" in plan[0] and "· 서류:" in plan[0]
+    assert "공고문 5쪽" in plan[0]
+    assert any(s["text"].startswith("신청 준비를 챙겼어요") for s in of(ev, "step"))
+    (ask,) = of(ev, "ask")
+    assert ask["fields"] == ["approve"]
+    assert ask["examples"] == chat_agent.APPROVE_EXAMPLES
+    assert list(tmp_path.iterdir()) == []  # 승인 전에는 파일을 만들지 않는다
+    assert say_first[0]["conversation_id"]
+
+
+def test_server_prepares_when_model_skips(client, monkeypatch, tmp_path):
+    """모델이 준비를 빼먹어도 서버가 마감이 가장 가까운 공고 하나를 챙기고 기록에 남긴다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    conv = chat_agent.store._items[cid]
+    action = [it for it in conv.results if it["action"] == "ACTION"]
+    nearest = min(action, key=lambda it: it["apply_end"])
+    assert conv.draft == {
+        "pan_id": nearest["pan_id"],
+        "title": nearest["title"],
+        "status": "pending",
+    }
+    assert conv.last_check["server_steps"] == ["SERVER_PREPARED"]
+    assert of(ev, "ask")[0]["fields"] == ["approve"]
+
+
+def test_approval_makes_calendar_without_model(client, monkeypatch, tmp_path):
+    """승인은 사용자의 답을 코드가 읽는다. 승인하면 캘린더 파일을 만들고 받을 주소를 준다 (모델 호출 없음)."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    # 가짜 모델 답이 비었다: 모델을 부르면 답이 없어 실패한다
+    events = say(client, "캘린더 만들어 줘", cid=cid, script=[])
+    files = list(tmp_path.iterdir())
+    assert len(files) == 1 and files[0].suffix == ".ics"
+    assert "BEGIN:VEVENT" in files[0].read_text(encoding="utf-8")
+    msg = of(events, "message")[-1]["text"]
+    assert f"/api/outbox/{files[0].stem}" in msg and msg.startswith("승인하셔서")
+    conv = chat_agent.store._items[cid]
+    assert conv.draft["status"] == "approved"
+    assert conv.last_check["overrides"] == ["USER_APPROVED"]
+    got = client.get(f"/api/outbox/{files[0].stem}")
+    assert got.status_code in (200, 404)  # 시험의 OUTBOX_DIR은 api 쪽과 다를 수 있다
+
+
+def test_rejection_makes_nothing(client, monkeypatch, tmp_path):
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    ev2 = say(client, "지금은 안 만들래", cid=cid, script=[])
+    assert list(tmp_path.iterdir()) == []
+    assert "만들지 않았어요" in of(ev2, "message")[-1]["text"]
+    assert chat_agent.store._items[cid].draft["status"] == "rejected"
+
+
+def test_other_talk_while_waiting_goes_to_agent(client, monkeypatch, tmp_path):
+    """승인을 물었는데 다른 이야기를 하면 모델이 받는다. 초안은 그대로 승인을 기다린다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    ev2 = say(
+        client,
+        "임대료는 얼마야?",
+        cid=cid,
+        script=[AIMessage(content="공고문을 확인해 볼게요.")],
+    )
+    assert list(tmp_path.iterdir()) == []
+    assert (
+        chat_agent.store._items[cid].draft["status"] == "pending"
+    )  # 그대로 승인을 기다린다
+    assert of(ev2, "ask")  # 빠진 정보(성별)를 먼저 묻고, 그 답 뒤에 승인을 다시 묻는다
+
+
+def test_draft_dropped_when_judgement_changes(client, monkeypatch, tmp_path):
+    """조건이 바뀌어 그 공고를 신청할 수 없게 되면 승인 대기 초안을 지운다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    ev2 = say(
+        client,
+        "아 월소득 900이야",
+        cid=cid,
+        script=[
+            call("understand_conditions"),
+            call("find_and_judge_notices"),
+            AIMessage(content="다시 봤어요."),
+        ],
+    )
+    assert any("초안을 지웠어요" in s["text"] for s in of(ev2, "step"))
+    assert chat_agent.store._items[cid].draft is None
+
+
+def test_approval_words():
+    a = chat_agent.approval_of
+    assert a("캘린더 만들어 줘") == "approved"
+    assert a("응 부탁해") == "approved"
+    assert a("지금은 안 만들래") == "rejected"
+    assert a("아니 괜찮아요") == "rejected"
+    assert a("어떤 서류가 필요해?") is None
+    assert a("임대료는 얼마야?") is None
