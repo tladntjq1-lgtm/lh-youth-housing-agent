@@ -306,3 +306,16 @@ def test_model_question_must_cover_fields():
     assert not chat_agent.covers(
         "집이 없으신가요?", ["homeless", "assets"]
     )  # 자산을 안 물음
+
+
+def test_code_question_counts_only_answerable():
+    items = [
+        {"action": "HOLD", "missing_info": ["성별"]},
+        {
+            "action": "HOLD",
+            "missing_info": ["공고문 근거: 공고 조사 결과(rules.json) 없음"],
+        },
+    ]
+    assert chat_agent.code_question(["gender"], items) == (
+        "성별을 알려 주세요. 확인이 필요한 공고 1건도 마저 판정할게요."
+    )

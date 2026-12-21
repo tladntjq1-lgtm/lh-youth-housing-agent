@@ -243,7 +243,12 @@ def covers(question: str, fields: list[str]) -> bool:
 
 def code_question(fields: list[str], items: list[dict]) -> str:
     names = [FIELDS[f][0] for f in fields]
-    hold = counts_of(items)["HOLD"]
+    # 답을 받으면 판정할 수 있는 공고만 센다 (공고 조사가 안 된 공고는 답해도 그대로다)
+    hold = sum(
+        1
+        for it in items
+        if it["action"] == "HOLD" and any(field_of(m) for m in it["missing_info"])
+    )
     tail = f" 확인이 필요한 공고 {hold}건도 마저 판정할게요." if hold else ""
     return f"{', '.join(names)}을 알려 주세요.{tail}"
 
