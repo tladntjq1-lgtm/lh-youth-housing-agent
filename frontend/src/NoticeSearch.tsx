@@ -66,6 +66,9 @@ interface Form {
   // 생일(정확) 또는 태어난 해. 둘 다 모르면 한 줄 입력에서 받은 출생일 범위(span)
   birth_date: string
   birth_year: string
+  // 생일 월·일 (#148). 태어난 해와 셋이 다 있어야 birth_date가 된다
+  birth_month: string
+  birth_day: string
   birth_span: { from: string; until: string } | null
   is_married: boolean
   is_homeless: boolean
@@ -93,6 +96,8 @@ interface Form {
 const EMPTY: Form = {
   birth_date: '',
   birth_year: '',
+  birth_month: '',
+  birth_day: '',
   birth_span: null,
   is_married: false,
   is_homeless: true,
@@ -132,15 +137,43 @@ function count(s: string): number | null {
 }
 
 // '2000년생'은 태어난 해 칸으로, '만 27세'처럼 해가 걸치는 범위는 span으로 둔다
-function birthFields(p: UserProfile): Pick<Form, 'birth_date' | 'birth_year' | 'birth_span'> {
+function birthFields(
+  p: UserProfile,
+): Pick<Form, 'birth_date' | 'birth_year' | 'birth_month' | 'birth_day' | 'birth_span'> {
   const a = p.birth_date ?? ''
   const b = p.birth_until ?? ''
-  if (!b || a === b) return { birth_date: a, birth_year: a.slice(0, 4), birth_span: null }
+  const none = { birth_month: '', birth_day: '' }
+  if (!b || a === b)
+    return {
+      birth_date: a,
+      birth_year: a.slice(0, 4),
+      birth_month: a.slice(5, 7),
+      birth_day: a.slice(8, 10),
+      birth_span: null,
+    }
   const wholeYear =
     a.slice(4) === '-01-01' && b.slice(4) === '-12-31' && a.slice(0, 4) === b.slice(0, 4)
-  if (wholeYear) return { birth_date: '', birth_year: a.slice(0, 4), birth_span: null }
-  return { birth_date: '', birth_year: '', birth_span: { from: a, until: b } }
+  if (wholeYear) return { ...none, birth_date: '', birth_year: a.slice(0, 4), birth_span: null }
+  return { ...none, birth_date: '', birth_year: '', birth_span: { from: a, until: b } }
 }
+
+// 태어난 해 + 월 + 일이 모두 있고 있는 날짜면 정확한 생일로 쓴다
+function withBirth(
+  f: Form,
+  patch: Partial<Pick<Form, 'birth_year' | 'birth_month' | 'birth_day'>>,
+): Form {
+  const n = { ...f, ...patch, birth_span: null }
+  let date = ''
+  if (/^\d{4}$/.test(n.birth_year) && n.birth_month && n.birth_day) {
+    date = `${n.birth_year}-${n.birth_month}-${n.birth_day}`
+    const d = new Date(`${date}T00:00:00Z`)
+    if (Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(n.birth_day)) date = ''
+  }
+  return { ...n, birth_date: date }
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 function birthOf(f: Form): Pick<UserProfile, 'birth_date' | 'birth_until'> {
   if (f.birth_date) return { birth_date: f.birth_date, birth_until: null }
@@ -779,30 +812,43 @@ export default function NoticeSearch({
                     placeholder="예: 2000"
                     value={form.birth_year}
                     onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        birth_year: e.target.value.replace(/\D/g, ''),
-                        birth_date: '',
-                        birth_span: null,
-                      }))
+                      setForm((f) =>
+                        withBirth(f, { birth_year: e.target.value.replace(/\D/g, '') }),
+                      )
                     }
                   />
                 </label>
-                <label className="field">
-                  <span>생일 (선택)</span>
-                  <input
-                    type="date"
-                    value={form.birth_date}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        birth_date: e.target.value,
-                        birth_year: e.target.value.slice(0, 4) || f.birth_year,
-                        birth_span: null,
-                      }))
-                    }
-                  />
-                </label>
+                <div className="field">
+                  <span>생일 (월·일, 선택)</span>
+                  <div className="md">
+                    <select
+                      aria-label="생일 월"
+                      value={form.birth_month}
+                      onChange={(e) =>
+                        setForm((f) => withBirth(f, { birth_month: e.target.value }))
+                      }
+                    >
+                      <option value="">월</option>
+                      {MONTHS.map((m) => (
+                        <option key={m} value={m}>
+                          {Number(m)}월
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="생일 일"
+                      value={form.birth_day}
+                      onChange={(e) => setForm((f) => withBirth(f, { birth_day: e.target.value }))}
+                    >
+                      <option value="">일</option>
+                      {DAYS.map((d) => (
+                        <option key={d} value={d}>
+                          {Number(d)}일
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 {!form.birth_date && (form.birth_year || form.birth_span) && (
                   <p className="muted small wide">
                     {form.birth_span
