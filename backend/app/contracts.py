@@ -77,6 +77,10 @@ class UserProfile(BaseModel):
         "none", "basic_livelihood", "near_poverty", "single_parent"
     ] = "none"
     student_status: Literal["none", "university", "job_seeker"] = "none"
+    gender: Literal["male", "female"] | None = Field(
+        default=None,
+        description="성별. 공급주택목록의 남성전용·여성전용 집을 가른다. 모르면 None",
+    )
     parents: ParentsInfo = Field(default_factory=ParentsInfo)
     current_region: str | None = None
     current_place: str | None = Field(
@@ -103,7 +107,16 @@ class Citation(BaseModel):
 
 class Criterion(BaseModel):
     criterion: Literal[
-        "나이", "혼인", "무주택", "대상", "소득", "자산", "자동차", "지역", "신청이력"
+        "나이",
+        "혼인",
+        "무주택",
+        "대상",
+        "소득",
+        "자산",
+        "자동차",
+        "지역",
+        "신청이력",
+        "성별",
     ]
     result: Result
     user_value: str

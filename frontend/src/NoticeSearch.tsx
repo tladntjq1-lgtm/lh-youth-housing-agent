@@ -13,6 +13,7 @@ import type {
   RankCheck,
   SearchResult,
   StudentStatus,
+  Gender,
   UserProfile,
   WelfareStatus,
 } from './types'
@@ -52,6 +53,12 @@ const STUDENT: Record<StudentStatus, string> = {
   job_seeker: '취업준비생',
 }
 
+const GENDER: Record<'' | Gender, string> = {
+  '': '안 밝힘',
+  male: '남성',
+  female: '여성',
+}
+
 // 금액은 만원 단위로 입력받는다 (520 → 5,200,000원)
 interface Form {
   // 생일(정확) 또는 태어난 해. 둘 다 모르면 한 줄 입력에서 받은 출생일 범위(span)
@@ -66,6 +73,7 @@ interface Form {
   car: string
   welfare_status: WelfareStatus
   student_status: StudentStatus
+  gender: '' | Gender
   parents: boolean
   p_size: string
   p_income: string
@@ -92,6 +100,7 @@ const EMPTY: Form = {
   car: '',
   welfare_status: 'none',
   student_status: 'none',
+  gender: '',
   parents: false,
   p_size: '',
   p_income: '',
@@ -152,6 +161,7 @@ function fromProfile(p: UserProfile): Form {
     car: man(p.car_value),
     welfare_status: p.welfare_status ?? 'none',
     student_status: p.student_status ?? 'none',
+    gender: p.gender ?? '',
     parents: p.parents.included,
     p_size: p.parents.household_size == null ? '' : String(p.parents.household_size),
     p_income: man(p.parents.monthly_income),
@@ -178,6 +188,7 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
     car_value: won(f.car),
     welfare_status: f.welfare_status,
     student_status: f.student_status,
+    gender: f.gender || null,
     parents: f.parents
       ? {
           included: true,
@@ -205,6 +216,7 @@ function kakaoLine(f: Form, day: string, today: string): string {
   else if (/^\d{4}$/.test(f.birth_year.trim())) out.push(`${f.birth_year.trim()}년생`)
   if (f.student_status === 'university') out.push('대학생')
   if (f.student_status === 'job_seeker') out.push('취준생')
+  if (f.gender) out.push(f.gender === 'male' ? '남성' : '여성')
   out.push(f.is_married ? '기혼' : '미혼', f.is_homeless ? '무주택' : '유주택')
   if (Number(f.household_size) > 1) out.push(`${f.household_size}인 가구`)
   if (f.income.trim()) out.push(`월소득 ${f.income.trim()}`)
@@ -798,6 +810,19 @@ export default function NoticeSearch({
                     onChange={(e) => set('student_status', e.target.value as StudentStatus)}
                   >
                     {Object.entries(STUDENT).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>성별</span>
+                  <select
+                    value={form.gender}
+                    onChange={(e) => set('gender', e.target.value as '' | Gender)}
+                  >
+                    {Object.entries(GENDER).map(([k, v]) => (
                       <option key={k} value={k}>
                         {v}
                       </option>

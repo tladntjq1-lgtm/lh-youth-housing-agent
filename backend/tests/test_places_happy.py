@@ -75,6 +75,34 @@ def test_dorm_youth_gets_rank3_without_asset_rule():
     assert all(c.criterion != "자산" for c in d.eligibility)
 
 
+def test_male_only_dorm_needs_gender():
+    """구리 기숙사형은 남성전용 1호뿐이다 (공급주택목록). 성별을 모르면 확인 필요, 여성이면 넘김."""
+    base = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 경기"
+    unknown = results(base)[NORTH_DORM]
+    assert unknown.action == "HOLD" and "성별" in unknown.decision.missing_info
+    male = results(base + " 남자")[NORTH_DORM]
+    assert male.action == "ACTION" and male.decision.eligible_rank == 3
+    female = results(base + " 여자")[NORTH_DORM]
+    assert female.action == "SILENT" and not female.shown
+    assert "성별" in female.filtered_reason
+
+
+def test_mixed_dorm_shows_only_matching_houses():
+    """서울 기숙사형은 남성전용·여성전용이 섞여 있다. 성별을 모르면 그대로, 알면 맞는 집만 센다."""
+    base = "27세 미혼 무주택 월소득 250 자산 0 차 0 서울"
+    assert results(base)[SEOUL_DORM].action == "ACTION"
+    female = results(base + " 여성")[SEOUL_DORM]
+    assert female.action == "ACTION"
+    assert all(h.gender != "남성전용" for h in female.rent.cheapest)
+    assert female.rent.total < results(base)[SEOUL_DORM].rent.total
+
+
+def test_parse_gender_ignores_house_names():
+    assert profile("99년생 남자")["gender"] == "male"
+    assert profile("99년생 여성")["gender"] == "female"
+    assert "gender" not in profile("99년생 남성전용 주택")
+
+
 def test_dorm_rank2_is_for_students_only():
     youth = results(
         "27세 미혼 무주택 월소득 650 자산 0 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울"
