@@ -1024,3 +1024,13 @@ def test_what_if_only_for_hypothetical_and_once():
         AIMessage(content="", tool_calls=[{"name": "what_if", "args": {}, "id": "w1"}])
     ]
     assert "what_if" not in chat_agent.allowed_tools(used, hypo)
+
+
+def test_hypothetical_turn_only_compares():
+    """P3: 가정 질문 메시지에서는 조건 읽기·판정·준비 도구를 보이지 않는다."""
+    conv = chat_agent.Conversation(id="c-h", guest=None)
+    conv.results = [{"action": "ACTION", "pan_id": "a"}]
+    hypo = chat_agent.Turn(conv, "월소득 400이면 어떻게 돼?")
+    names = chat_agent.allowed_tools([HumanMessage("q")], hypo)
+    assert "what_if" in names
+    assert not names & {"understand_conditions", "find_and_judge_notices", "prepare_application"}

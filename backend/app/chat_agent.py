@@ -915,7 +915,10 @@ def allowed_tools(messages: list, turn: Turn | None = None) -> set[str]:
     names = set(TOOL_NAMES) - used
     if not reader_allowed(turn):
         names.discard("task")
-    if turn is not None and not (HYPO.search(turn.raw) and turn.conv.results):
+    if turn is not None and HYPO.search(turn.raw) and turn.conv.results:
+        # 12/21 공개 E2E P3: 가정 질문에 판정·준비까지 해서 거절한 공고 대신 다른 공고의 승인을 새로 물었다
+        names -= {"understand_conditions", "find_and_judge_notices", "prepare_application"}
+    elif turn is not None:
         # 12/21 공개 E2E P2: '종로구에 월세 60만 원 이하 공고 있어?'에 가정 판정을 불러 '가정해 봤어요'가 나왔다
         names.discard("what_if")
     return names
@@ -1246,7 +1249,7 @@ def run_turn(
         turn.judge()
         overrides.append("SERVER_JUDGED")
     server_steps = ["SERVER_WHAT_IF"] if server_whatif else []
-    if turn.judged and not turn.prepared:
+    if turn.judged and not turn.prepared and not turn.whatifs:
         todo = [
             it
             for it in conv.results
