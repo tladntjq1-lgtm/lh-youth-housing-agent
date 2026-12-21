@@ -46,6 +46,13 @@ app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
 limiter = RateLimiter()
+# 메일 보내기(#112)는 따로, 더 좁게 센다. 공개 서버에서 남에게 메일을 퍼붓는 데 쓰이지 않게 막는다.
+mail_limiter = RateLimiter(
+    per_guest=int(os.getenv("MAIL_LIMIT_PER_GUEST", "3")),
+    per_ip=int(os.getenv("MAIL_LIMIT_PER_IP", "5")),
+    window_sec=600,
+    daily=int(os.getenv("MAIL_LIMIT_DAILY", "30")),
+)
 
 
 @app.exception_handler(LimitExceeded)
@@ -236,7 +243,12 @@ def kakao_channel_url() -> str | None:
 @app.get("/api/config")
 def config() -> dict:
     """화면이 쓰는 공개 설정."""
-    return {"kakao_channel_url": kakao_channel_url()}
+    from .mailer import mail_config
+
+    return {
+        "kakao_channel_url": kakao_channel_url(),
+        "mail_enabled": mail_config() is not None,
+    }
 
 
 # 시연 대본(docs/demo.md)의 서울 매입임대 공고. 화면이 첫 이벤트를 기본으로 고른다.
@@ -427,6 +439,67 @@ def report(thread_id: str, x_guest_id: str | None = Header(default=None)) -> Res
             "Content-Disposition": f'attachment; filename="lh-report-{v["decision"]["pan_id"]}.md"'
         },
     )
+
+
+class MailRequest(BaseModel):
+    to: str = Field(max_length=254)
+
+
+@app.post("/api/threads/{thread_id}/mail")
+def mail(
+    thread_id: str,
+    req: MailRequest,
+    request: Request,
+    x_guest_id: str | None = Header(default=None),
+) -> dict:
+    """승인한 공고의 캘린더 파일과 판정 보고서를 메일로 보낸다 (#112). 주소는 저장·기록하지 않는다."""
+    import smtplib
+
+    from . import mailer
+    from .contracts import Decision
+    from .graph import now
+    from .outbox import make_ics
+    from .report import report_markdown
+
+    cfg = mailer.mail_config()
+    if cfg is None:
+        raise HTTPException(503, "메일 보내기가 설정되지 않았어요")
+    guest = _guest(x_guest_id)
+    _check_owner(thread_id, guest)
+    to = req.to.strip()
+    if not mailer.valid_address(to):
+        raise HTTPException(422, "메일 주소를 다시 확인해 주세요")
+    v = graph.get_state(config_for(thread_id)).values or {}
+    if v.get("approval") != "approved" or not v.get("outbox") or not v.get("decision"):
+        raise HTTPException(
+            409, "승인해서 캘린더가 만들어진 공고만 메일로 보낼 수 있어요"
+        )
+    peer = request.client.host if request.client else None
+    mail_limiter.hit(guest, client_ip(request.headers.get("x-forwarded-for"), peer))
+
+    decision = Decision.model_validate(v["decision"])
+    event = v.get("event") or {}
+    title = event.get("title") or decision.pan_id
+    msg = mailer.build_message(
+        cfg,
+        to,
+        decision,
+        title,
+        make_ics(decision, title).encode("utf-8"),
+        report_markdown(v["decision"], event, now()),
+        event.get("detail_url"),
+    )
+    try:
+        mailer.send(cfg, msg)
+    except (
+        OSError,
+        smtplib.SMTPException,
+    ) as exc:  # 주소가 담길 수 있어 예외 문장은 남기지 않는다
+        logging.getLogger(__name__).warning("메일 보내기 실패: %s", type(exc).__name__)
+        raise HTTPException(
+            502, "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요"
+        ) from None
+    return {"sent": True, "to": mailer.mask(to)}
 
 
 @app.delete("/api/threads/{thread_id}")

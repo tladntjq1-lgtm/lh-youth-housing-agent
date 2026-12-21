@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   askQuestion,
   downloadReport,
+  getConfig,
   getExamples,
   getHistory,
   getScenarios,
@@ -9,6 +10,7 @@ import {
   resetThread,
   runEvent,
   sendApproval,
+  sendMail,
   threadIdFor,
 } from './api'
 import NoticeSearch from './NoticeSearch'
@@ -295,6 +297,10 @@ export default function App() {
   const [waiting, setWaiting] = useState<string | null>(null)
   const [approval, setApproval] = useState<string | null>(null)
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
+  const [mailEnabled, setMailEnabled] = useState(false)
+  const [mailTo, setMailTo] = useState('')
+  const [mailing, setMailing] = useState(false)
+  const [mailNote, setMailNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [history, setHistory] = useState<HistoryItem[]>([])
@@ -324,6 +330,9 @@ export default function App() {
     getScenarios()
       .then(setScenarios)
       .catch(() => setScenarios([]))
+    getConfig()
+      .then((c) => setMailEnabled(Boolean(c.mail_enabled)))
+      .catch(() => setMailEnabled(false))
   }, [])
 
   const event = events.find((e) => e.id === eventId)?.data
@@ -354,6 +363,7 @@ export default function App() {
     setWaiting(null)
     setApproval(null)
     setOutbox([])
+    setMailNote(null)
     setHistory([])
   }
 
@@ -768,9 +778,48 @@ export default function App() {
                     </p>
                   ))}
                   <p className="muted small">
-                    파일을 열면 휴대폰·구글·아웃룩 캘린더에 위 일정이 들어가요. 카카오 알림톡·메일로
-                    보내기는 다음 단계예요.
+                    파일을 열면 휴대폰·구글·아웃룩 캘린더에 위 일정이 들어가요.
+                    {mailEnabled ? '' : ' 카카오 알림톡·메일로 보내기는 다음 단계예요.'}
                   </p>
+                  {mailEnabled && threadId && (
+                    <form
+                      className="mail-row"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        setMailing(true)
+                        setMailNote(null)
+                        sendMail(threadId, mailTo.trim())
+                          .then((r) =>
+                            setMailNote({
+                              ok: true,
+                              text: `${r.to}로 캘린더 파일과 판정 보고서를 보냈어요.`,
+                            }),
+                          )
+                          .catch((err: Error) => setMailNote({ ok: false, text: err.message }))
+                          .finally(() => setMailing(false))
+                      }}
+                    >
+                      <input
+                        type="email"
+                        required
+                        placeholder="받을 메일 주소"
+                        aria-label="받을 메일 주소"
+                        value={mailTo}
+                        onChange={(e) => setMailTo(e.target.value)}
+                        autoComplete="email"
+                      />
+                      <button type="submit" className="secondary" disabled={mailing}>
+                        {mailing ? '보내는 중…' : '메일로 받기'}
+                      </button>
+                    </form>
+                  )}
+                  {mailEnabled && (
+                    <p className={mailNote && !mailNote.ok ? 'small error-text' : 'muted small'}>
+                      {mailNote
+                        ? mailNote.text
+                        : '캘린더 파일과 판정 보고서를 첨부해 보내요. 주소는 보내는 데만 쓰고 저장하지 않아요. 카카오 알림톡은 다음 단계예요.'}
+                    </p>
+                  )}
                 </>
               )}
             </section>

@@ -48,9 +48,13 @@ $Plain = [ordered]@{
     EMBEDDING_DIM       = $null
     LANGSMITH_ENDPOINT  = $null
     KAKAO_CHANNEL_URL   = $null
+    SMTP_HOST           = $null
+    SMTP_PORT           = $null
 }
 # 비밀값. .env에서 읽는다. 유료 키(OPENAI_API_KEY_PREMIUM)는 공개 서버에 넣지 않는다.
 $SecretFromEnv = @("OPENAI_API_KEY", "LANGSMITH_API_KEY")
+# 있으면 넣는 비밀값 (#112 메일 보내기). .env에 없으면 공개 서버의 메일 기능이 꺼진 채로 둔다.
+$OptionalSecretFromEnv = @("SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM")
 
 function Read-DotEnv([string]$Path) {
     $vals = @{}
@@ -104,6 +108,11 @@ if (-not $NewSecrets -and -not $DryRun) {
         }
     }
 }
+if ($envVars) {
+    foreach ($k in $OptionalSecretFromEnv) {
+        if ($dotenv.ContainsKey($k) -and $dotenv[$k]) { $envVars[$k] = $dotenv[$k] }
+    }
+}
 if (-not $envVars) {
     if (-not $NewSecrets -and -not $DryRun) {
         Write-Host "이전 배포가 없어 비밀값을 새로 받습니다 (-NewSecrets와 같음)."
@@ -117,6 +126,9 @@ if (-not $envVars) {
     foreach ($k in $SecretFromEnv) {
         if (-not $dotenv.ContainsKey($k)) { throw ".env에 $k 가 없습니다" }
         $envVars[$k] = $dotenv[$k]
+    }
+    foreach ($k in $OptionalSecretFromEnv) {
+        if ($dotenv.ContainsKey($k) -and $dotenv[$k]) { $envVars[$k] = $dotenv[$k] }
     }
     if ($DryRun) {
         $neon = "postgresql://(입력받을 Neon 시드니 pooled 주소)"
