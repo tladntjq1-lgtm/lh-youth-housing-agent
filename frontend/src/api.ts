@@ -206,6 +206,42 @@ export async function sendMail(
   return res.json()
 }
 
+export type MailResult = {
+  to: string
+  mock?: boolean
+  preview?: { to: string; subject: string; attachments: string[] }
+}
+
+async function postMail(url: string, body: object): Promise<MailResult> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
+  return res.json()
+}
+
+// 대화에서 승인한 캘린더를 메일로 (#150). to가 비면 로그인한 메일로 보낸다.
+export function mailChat(conversationId: string, to: string): Promise<MailResult> {
+  return postMail(`/api/chat/${encodeURIComponent(conversationId)}/mail`, { to })
+}
+
+// 내 조건으로 '신청할 수 있음'인 공고를 메일로 (#150). 서버가 같은 조건으로 다시 판정해 확인한다.
+export function mailSearch(
+  profile: Omit<UserProfile, 'user_id'>,
+  panId: string,
+  to: string,
+  today: string,
+): Promise<MailResult> {
+  return postMail('/api/open-notices/mail', {
+    profile: { ...profile, user_id: 'search' },
+    pan_id: panId,
+    to,
+    today: today || null,
+  })
+}
+
 // 한 줄 조건 읽기 (#19). 카카오와 같은 규칙으로 읽어 프로필로 돌려준다. 저장하지 않는다.
 export async function parseConditions(text: string): Promise<ParsedConditions> {
   const res = await fetch('/api/parse-conditions', {

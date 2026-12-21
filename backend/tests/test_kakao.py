@@ -280,3 +280,43 @@ def test_uncovered_region_is_told():
         skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")
     )
     assert "인천 공고는 아직 다루지 않아요" in text
+
+
+# B10·B11 (#150): 소득·자산·차 뒤 '없/x'는 0이고 화면에는 '없음'으로 보인다. 월세·보증금은 '없'을 상한으로 보지 않는다.
+@pytest.mark.parametrize(
+    "text,field,said",
+    [
+        ("무주택 미혼 월소득은 없어", "monthly_income", "월소득 없음"),
+        ("수입이 없어요", "monthly_income", "월소득 없음"),
+        ("자산 없음", "total_assets", "자산 없음"),
+        ("자산은 없고 차 300", "total_assets", "자산 없음"),
+        ("차 X", "car_value", "차 없음"),
+        ("차 없음", "car_value", "차 없음"),
+        ("차x자산 0", "car_value", "차 없음"),
+    ],
+)
+def test_none_words_are_zero(text, field, said):
+    p = kakao.parse(text, TODAY)
+    assert p.profile[field] == 0
+    assert said in p.said
+
+
+def test_parent_income_none_is_zero():
+    p = kakao.parse("부모 소득 없음", TODAY)
+    assert p.profile["parents"]["monthly_income"] == 0
+    assert "부모 월소득 없음" in p.said
+
+
+def test_rent_none_is_not_a_cap():
+    p = kakao.parse("월세 없어 서울", TODAY)
+    assert "max_monthly_rent" not in p.profile
+
+
+def test_income_40_assets_none_car_x():
+    p = kakao.parse("소득 40 자산 없음 차 X", TODAY)
+    assert (
+        p.profile["monthly_income"],
+        p.profile["total_assets"],
+        p.profile["car_value"],
+    ) == (400000, 0, 0)
+    assert {"자산 없음", "차 없음"} <= set(p.said)

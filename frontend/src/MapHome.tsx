@@ -197,7 +197,14 @@ export default function MapHome({
   }
 
   const count = (area: string) => all.filter((n) => inArea(n, area)).length
-  const listed = picked ? all.filter((n) => inArea(n, picked)) : all
+  // 서울·경기 보기를 바꾸면 목록도 그 시·도만 (#150 B2)
+  const viewSido = view === 'seoul' ? SEOUL : view === 'gyeonggi' ? GYEONGGI : null
+  const listed = picked
+    ? all.filter((n) => inArea(n, picked))
+    : viewSido
+      ? all.filter((n) => n.region === viewSido)
+      : all
+  const viewLabel = view === 'seoul' ? '서울' : view === 'gyeonggi' ? '경기' : '서울·경기'
   // 아래 그린 것이 위에 오므로 고른 지역을 마지막에
   const areas = [...MAP.areas].sort((a, b) => Number(a.name === picked) - Number(b.name === picked))
   const unit = Number(BOX[view].split(' ')[2]) / 1000
@@ -294,14 +301,16 @@ export default function MapHome({
             })}
           </svg>
           <p className="map-legend">
-            <span className="key has" /> 공고 있음 <span className="key watched" /> 관심 지역 · 지역을
-            누르면 그곳 공고만 봅니다
+            <span className="key has" /> 공고 있음 <span className="key watched" /> 관심 지역 ·
+            지역을 누르면 그곳 공고만 봅니다
           </p>
         </div>
 
         <div className="map-panel">
           <div className="panel-head">
-            <h2>{picked ?? '서울·경기'} 공고 {listed.length}건</h2>
+            <h2>
+              {picked ?? viewLabel} 공고 {listed.length}건
+            </h2>
             {picked && (
               <button type="button" className="link" onClick={() => setPicked(null)}>
                 전체 보기

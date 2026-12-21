@@ -1,7 +1,8 @@
 // 대화형 찾기 (#126). 말하면 에이전트가 알아들은 것을 말하고, 진행 단계를 보여 주고,
 // 빠진 정보를 되묻고, 답하면 결과를 갈아 끼운다. 대화는 화면에만 있고 저장하지 않는다.
 import { useEffect, useRef, useState } from 'react'
-import { sendChat } from './api'
+import { mailChat, sendChat } from './api'
+import MailBox from './MailBox'
 import { dday, seoulToday } from './format'
 import type { ChatEvent, ChatResult } from './types'
 
@@ -78,6 +79,8 @@ export default function Chat({
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const conversation = useRef<string | null>(null)
+  // 화면에 쓰는 대화 id (메일 받기). ref는 렌더 중에 읽지 않는다
+  const [cid, setCid] = useState<string | null>(null)
   // '새 대화'를 누른 뒤에 도착한 이전 대화의 이벤트는 버린다
   const generation = useRef(0)
   const lastText = useRef('')
@@ -101,8 +104,10 @@ export default function Chat({
     setItems((list) =>
       list.some((x) => x.kind === 'typing') ? list.filter((x) => x.kind !== 'typing') : list,
     )
-    if (e.type === 'start') conversation.current = e.conversation_id
-    else if (e.type === 'step')
+    if (e.type === 'start') {
+      conversation.current = e.conversation_id
+      setCid(e.conversation_id)
+    } else if (e.type === 'step')
       setItems((list) => {
         const last = list[list.length - 1]
         return last?.kind === 'steps'
@@ -148,12 +153,14 @@ export default function Chat({
   function reset() {
     generation.current += 1
     conversation.current = null
+    setCid(null)
     setItems([])
     setDraft('')
     setBusy(false)
   }
 
   const today = seoulToday()
+  const lastAsk = items.map((x) => x.kind).lastIndexOf('ask')
 
   return (
     <section className="card chat">
@@ -188,20 +195,21 @@ export default function Chat({
                 {x}
               </button>
             ))}
-            {kakaoUrl && (
-              <a className="small" href={kakaoUrl} target="_blank" rel="noopener">
-                카카오톡 채널에서 물어보기 ↗
-              </a>
-            )}
           </div>
         )}
         {items.map((it, i) => {
-          if (it.kind === 'user' || it.kind === 'agent')
+          if (it.kind === 'user' || it.kind === 'agent') {
+            // 승인해 캘린더 파일을 만들었으면 바로 아래에서 메일로 받는다 (#150)
+            const calendar = it.kind === 'agent' && it.text.includes('/api/outbox/')
             return (
-              <div key={i} className={`bubble ${it.kind}`}>
-                {it.kind === 'agent' ? <Linked text={it.text} /> : it.text}
+              <div key={i}>
+                <div className={`bubble ${it.kind}`}>
+                  {it.kind === 'agent' ? <Linked text={it.text} /> : it.text}
+                </div>
+                {calendar && cid && <MailBox send={(to) => mailChat(cid, to)} />}
               </div>
             )
+          }
           if (it.kind === 'typing')
             return (
               <div key={i} className="bubble agent typing">
@@ -226,7 +234,8 @@ export default function Chat({
                       key={x}
                       type="button"
                       className="secondary small-btn"
-                      disabled={busy}
+                      // 이미 답한 질문의 버튼은 누를 수 없다 (#150 B4)
+                      disabled={busy || i !== lastAsk}
                       onClick={() => void send(x)}
                     >
                       {x}
@@ -288,7 +297,14 @@ export default function Chat({
           보내기
         </button>
       </form>
-      <p className="muted small">대화는 저장하지 않아요. 새로고침하면 사라져요.</p>
+      <p className="muted small chat-foot">
+        대화는 저장하지 않아요. 새로고침하면 사라져요.
+        {kakaoUrl && (
+          <a href={kakaoUrl} target="_blank" rel="noopener">
+            카카오톡 채널에서 물어보기 ↗
+          </a>
+        )}
+      </p>
     </section>
   )
 }
