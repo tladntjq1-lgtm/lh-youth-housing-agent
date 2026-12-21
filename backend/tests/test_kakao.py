@@ -180,8 +180,9 @@ def test_skill_answers_condition_search():
     text = text_of(
         skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")
     )
-    # 청년 매입임대 2, 기숙사형 2, 부천 행복주택 1
-    assert "신청할 수 있어요 (5)" in text and len(text) <= 1000
+    # 청년 매입임대 2, 서울 기숙사형, 부천 행복주택. 구리 기숙사형은 남성전용이라 성별을 물어본다.
+    assert "신청할 수 있어요 (4)" in text and len(text) <= 1000
+    assert "확인이 더 필요해요 (1)" in text and "필요: 성별" in text
     assert "3순위" in text and "공고문" in text
     assert "청년 계층 (순위는 사는 곳 따라)" in text and "None" not in text
     assert "마감 12/23" in text and "0시" not in text

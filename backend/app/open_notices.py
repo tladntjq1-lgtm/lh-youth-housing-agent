@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from . import houses as hs
 from .agents import tools as agent_tools
 from .config import MANUAL_DIR, VAR_DIR
-from .contracts import Action, Decision, NoticeEvent, UserProfile
+from .contracts import Action, Criterion, Decision, NoticeEvent, UserProfile
 from .places import SIDO_OF, place_of
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -107,6 +107,56 @@ def rules_for(event: NoticeEvent, prepare: bool = False) -> tuple[dict | None, s
     return None, "none"
 
 
+# 공급주택목록의 '성별용도 구분'. 남성전용 집에 여성이, 여성전용 집에 남성이 신청하면 부적격이다 (공고문 1쪽).
+OTHER_ONLY = {"male": "여성전용", "female": "남성전용"}
+GENDER_NAME = {"male": "남성", "female": "여성"}
+
+
+def gender_fits(house: hs.House, gender: str | None) -> bool:
+    return gender is None or house.gender != OTHER_ONLY[gender]
+
+
+def gender_criterion(houses: list[hs.House], gender: str | None) -> Criterion | None:
+    """성별 때문에 신청할 집이 없거나, 성별을 몰라 판정할 수 없으면 기준 하나를 돌려준다."""
+    kinds = {h.gender for h in houses}
+    only = (
+        next(iter(kinds))
+        if len(kinds) == 1 and kinds <= {"남성전용", "여성전용"}
+        else None
+    )
+    rule = (
+        f"{only} 주택만 공급 (공급주택목록)"
+        if only
+        else "남성전용·여성전용 주택은 그 성별만 신청"
+    )
+    if gender is None:
+        if only is None:
+            return None
+        return Criterion(
+            criterion="성별", result="unknown", user_value="모름", rule=rule
+        )
+    if any(gender_fits(h, gender) for h in houses):
+        return None
+    return Criterion(
+        criterion="성별", result="fail", user_value=GENDER_NAME[gender], rule=rule
+    )
+
+
+def apply_criterion(decision: Decision, c: Criterion) -> None:
+    """공급주택목록에서 나온 기준을 판정에 더한다. 실패면 SILENT, 모르면 ACTION을 HOLD로."""
+    decision.eligibility.append(c)
+    if c.result == "fail":
+        decision.action = "SILENT"
+        decision.eligible_rank = None
+    elif c.result == "unknown" and decision.action == "ACTION":
+        decision.action = "HOLD"
+        decision.eligible_rank = None
+        decision.missing_info = sorted({*decision.missing_info, "성별"})
+        decision.reason = (
+            "남성전용·여성전용 주택만 있는 공고라 성별을 알려 주면 판정할 수 있어요."
+        )
+
+
 def judge_open_notices(
     profile: dict | UserProfile,
     today: dt.date | None = None,
@@ -142,6 +192,10 @@ def judge_open_notices(
         # 이 공고의 시·도 안에서 고른 구·시. 없으면 시·도 전체를 본다.
         places = [x for x in p.wanted_places if SIDO_OF.get(x) == event.region]
         if house_list is not None:
+            gender_rule = gender_criterion(house_list, p.gender)
+            if gender_rule is not None:
+                apply_criterion(decision, gender_rule)
+            house_list = [h for h in house_list if gender_fits(h, p.gender)]
             counts: dict[str, int] = {}
             for h in house_list:
                 key = place_of(h.address) or "기타"

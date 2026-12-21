@@ -120,6 +120,7 @@ export interface ParentsInfo {
 
 export type WelfareStatus = 'none' | 'basic_livelihood' | 'near_poverty' | 'single_parent'
 export type StudentStatus = 'none' | 'university' | 'job_seeker'
+export type Gender = 'male' | 'female'
 
 export interface UserProfile {
   user_id: string
@@ -134,6 +135,8 @@ export interface UserProfile {
   car_value?: number | null
   welfare_status?: WelfareStatus
   student_status?: StudentStatus
+  // 남성전용·여성전용 집을 가른다. 모르면 null
+  gender?: Gender | null
   parents: ParentsInfo
   current_region?: string | null
   current_place?: string | null

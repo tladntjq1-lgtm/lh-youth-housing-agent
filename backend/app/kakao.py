@@ -206,6 +206,13 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["is_married"] = not single
         said.append("미혼" if single else "기혼")
 
+    # 성별: 남성전용·여성전용 집이 있는 공고를 가른다. '남성전용' 같은 집 이름은 조건이 아니다.
+    g = re.search(r"(?<![가-힣])(남자|남성|여자|여성)(?!전용)", t)
+    if g:
+        male = g.group(1) in ("남자", "남성")
+        prof["gender"] = "male" if male else "female"
+        said.append("남성" if male else "여성")
+
     homeless = yes_no(r"무주택")
     if homeless is None and re.search(r"유주택|(?:집|주택)\s*(?:있|소유|보유)", t):
         homeless = False
