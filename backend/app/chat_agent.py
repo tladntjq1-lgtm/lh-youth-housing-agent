@@ -915,6 +915,9 @@ def allowed_tools(messages: list, turn: Turn | None = None) -> set[str]:
     names = set(TOOL_NAMES) - used
     if not reader_allowed(turn):
         names.discard("task")
+    if turn is not None and not (HYPO.search(turn.raw) and turn.conv.results):
+        # 12/21 공개 E2E P2: '종로구에 월세 60만 원 이하 공고 있어?'에 가정 판정을 불러 '가정해 봤어요'가 나왔다
+        names.discard("what_if")
     return names
 
 
@@ -925,6 +928,7 @@ ONCE = {
     "find_and_judge_notices",
     "prepare_application",
     "ask_user",
+    "what_if",  # 12/21 공개 E2E P1: 가정 판정을 두 번 불러 같은 안내가 두 번 나왔다
     "task",  # 12/21 E2E B7: 판정 뒤 서브에이전트를 이유 없이 2~3번 불러 26초가 걸렸다
 }
 

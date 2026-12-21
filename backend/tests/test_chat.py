@@ -1009,3 +1009,18 @@ def test_mark_applied_once_per_message():
     ]
     names = chat_agent.allowed_tools(msgs)
     assert "mark_applied" not in names and "find_and_judge_notices" in names
+
+
+def test_what_if_only_for_hypothetical_and_once():
+    """P1·P2: 가정 판정은 가정 질문일 때만, 메시지당 한 번."""
+    conv = chat_agent.Conversation(id="c-w", guest=None)
+    conv.results = [{"action": "HOLD", "pan_id": "a"}]
+    hypo = chat_agent.Turn(conv, "월소득 400이면 어떻게 돼?")
+    plain = chat_agent.Turn(conv, "종로구에 월세 60만 원 이하 공고 있어?")
+    msgs = [HumanMessage("q")]
+    assert "what_if" in chat_agent.allowed_tools(msgs, hypo)
+    assert "what_if" not in chat_agent.allowed_tools(msgs, plain)
+    used = msgs + [
+        AIMessage(content="", tool_calls=[{"name": "what_if", "args": {}, "id": "w1"}])
+    ]
+    assert "what_if" not in chat_agent.allowed_tools(used, hypo)
