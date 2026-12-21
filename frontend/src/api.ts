@@ -176,10 +176,24 @@ export async function searchNotices(
   return res.json()
 }
 
-// 화면이 쓰는 공개 설정 (#48): 카카오톡 채널 채팅방 주소
-export async function getConfig(): Promise<{ kakao_channel_url: string | null }> {
+// 화면이 쓰는 공개 설정 (#48): 카카오톡 채널 채팅방 주소, 메일 보내기가 켜져 있는지 (#112)
+export async function getConfig(): Promise<{
+  kakao_channel_url: string | null
+  mail_enabled?: boolean
+}> {
   const res = await fetch('/api/config')
-  if (!res.ok) return { kakao_channel_url: null }
+  if (!res.ok) return { kakao_channel_url: null, mail_enabled: false }
+  return res.json()
+}
+
+// 승인한 공고의 캘린더 파일과 판정 보고서를 메일로 받기 (#112). 주소는 서버가 저장하지 않는다.
+export async function sendMail(threadId: string, to: string): Promise<{ to: string }> {
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}/mail`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
+    body: JSON.stringify({ to }),
+  })
+  if (!res.ok) throw new Error(await failMessage(res))
   return res.json()
 }
 

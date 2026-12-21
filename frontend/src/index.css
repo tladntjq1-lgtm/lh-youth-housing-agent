@@ -1403,3 +1403,15 @@ button.link {
     font-size: 14px;
   }
 }
+
+/* 메일로 받기 (#112) */
+.mail-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+.mail-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
