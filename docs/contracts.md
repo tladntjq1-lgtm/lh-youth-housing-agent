@@ -127,7 +127,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 | `parents` | 2순위는 본인과 부모 소득·자산을 합산한다. `included: false`면 2순위 판정은 `unknown` (p3) |
 | `subscription_count` | 청약통장 납입 횟수. 동순위 배점용, 판정에는 안 쓴다 (p4) |
 | `max_monthly_rent`, `max_deposit` | 조건 검색 필터 |
-| `applied_pan_ids` | 이미 신청한 공고는 SILENT |
+| `applied_pan_ids` | 신청 이력. 이미 신청한 공고는 SILENT (`신청이력` 항목 fail). 공고 규칙 없이 알 수 있어 판정 사전 확인(`judge.py`의 희망 지역·신청 이력 확인)에서 먼저 본다. 평가 사례 S05-05a/b는 이것만 다르다. 대화 비서에서는 "이미 신청했어"라고 말하면 대화 동안만 넣는다 (8절) |
 
 ## 4. 판정 출력 `Decision`
 
