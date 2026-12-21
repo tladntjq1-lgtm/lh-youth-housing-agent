@@ -1,0 +1,247 @@
+// 대화형 찾기 (#126). 말하면 에이전트가 알아들은 것을 말하고, 진행 단계를 보여 주고,
+// 빠진 정보를 되묻고, 답하면 결과를 갈아 끼운다. 대화는 화면에만 있고 저장하지 않는다.
+import { useEffect, useRef, useState } from 'react'
+import { sendChat } from './api'
+import { dday, seoulToday } from './format'
+import type { ChatEvent, ChatResult } from './types'
+
+type Item =
+  | { kind: 'user' | 'agent'; text: string }
+  | { kind: 'steps'; steps: string[] }
+  | { kind: 'ask'; question: string; examples: string[] }
+  | { kind: 'results'; items: ChatResult[] }
+  | { kind: 'error'; text: string }
+
+const EXAMPLES = [
+  '99년생이고 서울 살아, 월 250 벌어',
+  '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주',
+  '05년생 대학생이야, 경기 공고 알려 줘',
+  '종로구에 월세 60만 원 이하 공고 있어?',
+]
+
+const BADGE = { ACTION: '신청 가능', HOLD: '확인 필요', SILENT: '대상 아님' } as const
+
+function ResultCard({ r, today }: { r: ChatResult; today: string }) {
+  const tone = r.action === 'ACTION' ? 'action' : r.action === 'HOLD' ? 'hold' : 'silent'
+  return (
+    <li className={`ncard ${tone}`}>
+      <div className="ncard-head">
+        <span className={`badge ${tone}`}>{BADGE[r.action]}</span>
+        <div>
+          <strong className="ncard-title">{r.title}</strong>
+          <div className="facts">
+            <span>{r.agency}</span>
+            {r.apply_end && <span>{dday(r.apply_end, today)}</span>}
+            {r.rank != null && r.action === 'ACTION' && (
+              <span className="fact-strong">{r.rank}순위</span>
+            )}
+            {(r.pages?.length ?? 0) > 0 && <span>근거 공고문 {r.pages?.join('·')}쪽</span>}
+          </div>
+        </div>
+      </div>
+      {r.reason && <p className="chat-reason">{r.reason}</p>}
+      {(r.missing_info?.length ?? 0) > 0 && (
+        <p className="need">더 알려 주세요: {r.missing_info?.join(', ')}</p>
+      )}
+    </li>
+  )
+}
+
+export default function Chat({
+  kakaoUrl,
+  onForm,
+}: {
+  kakaoUrl: string | null
+  // 입력칸 화면으로 바꾼다. 문장을 주면 '한 줄로 말하기' 칸에 채운다
+  onForm: (line?: string) => void
+}) {
+  const [items, setItems] = useState<Item[]>([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const conversation = useRef<string | null>(null)
+  // '새 대화'를 누른 뒤에 도착한 이전 대화의 이벤트는 버린다
+  const generation = useRef(0)
+  const lastText = useRef('')
+  const end = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (items.length > 0) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [items])
+
+  function apply(e: ChatEvent) {
+    if (e.type === 'start') conversation.current = e.conversation_id
+    else if (e.type === 'step')
+      setItems((list) => {
+        const last = list[list.length - 1]
+        return last?.kind === 'steps'
+          ? [...list.slice(0, -1), { kind: 'steps', steps: [...last.steps, e.text] }]
+          : [...list, { kind: 'steps', steps: [e.text] }]
+      })
+    else if (e.type === 'message') setItems((l) => [...l, { kind: 'agent', text: e.text }])
+    else if (e.type === 'ask')
+      setItems((l) => [...l, { kind: 'ask', question: e.question, examples: e.examples ?? [] }])
+    else if (e.type === 'results')
+      // 결과는 늘 한 벌만 둔다
+      setItems((l) => [
+        ...l.filter((x) => x.kind !== 'results'),
+        { kind: 'results', items: e.items },
+      ])
+    else if (e.type === 'error') setItems((l) => [...l, { kind: 'error', text: e.message }])
+  }
+
+  async function send(text: string) {
+    const message = text.trim()
+    if (!message || busy) return
+    const mine = generation.current
+    lastText.current = message
+    setDraft('')
+    setBusy(true)
+    setItems((l) => [...l, { kind: 'user', text: message }])
+    let finished = false
+    try {
+      await sendChat(conversation.current, message, (e) => {
+        if (generation.current !== mine) return
+        if (e.type === 'done' || e.type === 'error') finished = true
+        apply(e)
+      })
+      if (!finished && generation.current === mine)
+        apply({ type: 'error', message: '답이 중간에 끊겼어요.' })
+    } catch (err) {
+      if (generation.current === mine) apply({ type: 'error', message: (err as Error).message })
+    } finally {
+      if (generation.current === mine) setBusy(false)
+    }
+  }
+
+  function reset() {
+    generation.current += 1
+    conversation.current = null
+    setItems([])
+    setDraft('')
+    setBusy(false)
+  }
+
+  const today = seoulToday()
+
+  return (
+    <section className="card chat">
+      <div className="card-head">
+        <h3>말로 찾기</h3>
+        <div className="buttons">
+          {items.length > 0 && (
+            <button type="button" className="secondary small-btn" onClick={reset}>
+              새 대화
+            </button>
+          )}
+          <button type="button" className="secondary small-btn" onClick={() => onForm()}>
+            칸에 직접 넣기
+          </button>
+        </div>
+      </div>
+
+      <div className="chat-log" aria-live="polite">
+        <div className="bubble agent">
+          나이, 사는 곳, 소득을 편하게 말해 주세요. 열린 공고를 찾아 판정하고, 빠진 정보는 다시
+          여쭤볼게요.
+        </div>
+        {items.length === 0 && (
+          <div className="chat-examples">
+            {EXAMPLES.map((x) => (
+              <button
+                key={x}
+                type="button"
+                className="secondary small-btn"
+                onClick={() => void send(x)}
+              >
+                {x}
+              </button>
+            ))}
+            {kakaoUrl && (
+              <a className="small" href={kakaoUrl} target="_blank" rel="noopener">
+                카카오톡 채널에서 물어보기 ↗
+              </a>
+            )}
+          </div>
+        )}
+        {items.map((it, i) => {
+          if (it.kind === 'user' || it.kind === 'agent')
+            return (
+              <div key={i} className={`bubble ${it.kind}`}>
+                {it.text}
+              </div>
+            )
+          if (it.kind === 'steps')
+            return (
+              <ul key={i} className="chat-steps">
+                {it.steps.map((s, k) => (
+                  <li key={k}>✓ {s}</li>
+                ))}
+              </ul>
+            )
+          if (it.kind === 'ask')
+            return (
+              <div key={i} className="chat-ask">
+                <div className="bubble agent">{it.question}</div>
+                <div className="chat-examples">
+                  {it.examples.map((x) => (
+                    <button
+                      key={x}
+                      type="button"
+                      className="secondary small-btn"
+                      disabled={busy}
+                      onClick={() => void send(x)}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          if (it.kind === 'results')
+            return it.items.length > 0 ? (
+              <ul key={i} className="ncards chat-results">
+                {it.items.map((r) => (
+                  <ResultCard key={r.pan_id} r={r} today={today} />
+                ))}
+              </ul>
+            ) : (
+              <div key={i} className="bubble agent">
+                조건에 맞는 공고가 없어요.
+              </div>
+            )
+          return (
+            <div key={i} className="chat-error">
+              <p className="error-text">{it.text}</p>
+              <button type="button" className="secondary" onClick={() => onForm(lastText.current)}>
+                한 줄로 찾기로 돌아가기
+              </button>
+            </div>
+          )
+        })}
+        {busy && <div className="chat-wait muted small">답을 준비하고 있어요…</div>}
+        <div ref={end} />
+      </div>
+
+      <form
+        className="chat-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send(draft)
+        }}
+      >
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={300}
+          placeholder="예: 99년생이고 서울 살아, 월 250 벌어"
+          aria-label="메시지"
+          autoComplete="off"
+        />
+        <button type="submit" disabled={busy || !draft.trim()}>
+          보내기
+        </button>
+      </form>
+      <p className="muted small">대화는 저장하지 않아요. 새로고침하면 사라져요.</p>
+    </section>
+  )
+}

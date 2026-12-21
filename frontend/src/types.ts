@@ -240,3 +240,25 @@ export interface AskAnswer {
   eligible_rank?: number | null
   model?: string | null
 }
+
+// 대화형 찾기 (#126). POST /api/chat 의 SSE 한 줄
+export interface ChatResult {
+  pan_id: string
+  title: string
+  agency: string
+  action: Action
+  rank?: number | null
+  pages?: number[]
+  apply_end?: string | null
+  missing_info?: string[]
+  reason?: string | null
+}
+
+export type ChatEvent =
+  | { type: 'start'; conversation_id: string }
+  | { type: 'step'; text: string }
+  | { type: 'message'; text: string }
+  | { type: 'ask'; question: string; fields?: string[]; examples?: string[] }
+  | { type: 'results'; items: ChatResult[] }
+  | { type: 'done' }
+  | { type: 'error'; message: string }
