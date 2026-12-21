@@ -125,7 +125,7 @@ def test_asks_when_info_is_missing(client):
     (ask,) = of(ev, "ask")
     assert ask["question"] == Q
     assert "homeless" in ask["fields"]
-    assert len(ask["examples"]) == len(ask["fields"])
+    assert len(ask["examples"]) >= len(ask["fields"])
     assert of(ev, "message")[-1]["text"].startswith("확인이 필요한 공고")
 
 
@@ -324,3 +324,78 @@ def test_code_question_counts_only_answerable():
 def test_code_question_josa():
     assert chat_agent.code_question(["parents"], []) == "부모 정보를 알려 주세요."
     assert chat_agent.code_question(["assets"], []) == "총자산을 알려 주세요."
+
+
+def test_gender_offers_both_examples():
+    """성별을 물을 때 답 예시는 남성·여성 둘 다 준다."""
+    conv = chat_agent.Conversation(id="c-g", guest=None, said={"x": "1999년생"})
+    conv.results = [
+        {
+            "pan_id": "1",
+            "title": "t",
+            "agency": "LH",
+            "action": "HOLD",
+            "rank": None,
+            "pages": [],
+            "apply_end": None,
+            "missing_info": ["성별"],
+            "reason": "",
+        }
+    ]
+    turn_events = list(
+        chat_agent.run_turn(
+            conv, "안녕", ToolFakeModel(messages=iter([AIMessage(content="네.")]))
+        )
+    )
+    (ask,) = [e for e in turn_events if e["type"] == "ask"]
+    assert ask["fields"] == ["gender"] and ask["examples"] == ["남성", "여성"]
+
+
+def test_question_not_repeated_in_message():
+    """되물을 때 설명 끝의 질문은 빼서 같은 질문이 말풍선 두 개로 나오지 않게 한다."""
+    d = chat_agent.drop_questions
+    assert d("확인이 필요한 공고 2건이에요. 무주택인지 알려 주시면 마저 볼게요.") == (
+        "확인이 필요한 공고 2건이에요."
+    )
+    assert d("신청할 수 있는 공고는 4건이에요. 성별을 알려 주시겠어요?") == (
+        "신청할 수 있는 공고는 4건이에요."
+    )
+    assert d("3순위로 신청할 수 있어요.") == "3순위로 신청할 수 있어요."
+    two = "공고 4건이에요.\n· 가: 3순위로 신청할 수 있어요"
+    assert d(two) == two  # 줄바꿈은 그대로
+
+
+def test_rank3_income_pass_is_not_called_over():
+    """본인 소득이 3순위 기준 이하인데 자산을 모를 때 '3순위 초과'라고 하지 않고 부모 정보도 묻지 않는다."""
+    profile = UserProfile(
+        user_id="chat",
+        birth_date="1999-01-01",
+        birth_until="1999-12-31",
+        is_married=False,
+        is_homeless=True,
+        monthly_income=2_500_000,
+    )
+    for r in judge_open_notices(profile, today=TODAY, include_hidden=True):
+        if r.pan_id not in ("2015122300021160", "2015122300021154"):
+            continue
+        assert r.action == "HOLD"
+        assert "3순위 초과" not in r.decision.reason
+        assert not any(m.startswith("부모") for m in r.decision.missing_info)
+        assert "자산 (3순위)" in r.decision.missing_info
+        income = next(c for c in r.decision.eligibility if c.criterion == "소득")
+        assert income.result == "pass"
+
+
+def test_reason_does_not_repeat_criterion_name():
+    profile = UserProfile(
+        user_id="chat",
+        birth_date="1999-01-01",
+        birth_until="1999-12-31",
+        is_married=False,
+        is_homeless=True,
+        monthly_income=2_500_000,
+        total_assets=30_000_000,
+        car_value=0,
+    )
+    for r in judge_open_notices(profile, today=TODAY):
+        assert "무주택 무주택" not in r.decision.reason

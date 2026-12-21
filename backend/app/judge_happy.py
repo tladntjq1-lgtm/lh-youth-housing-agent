@@ -19,6 +19,7 @@ from .contracts import (
     ScheduleItem,
     UserProfile,
 )
+from .judge import label
 from .notices import find_quote
 
 
@@ -249,11 +250,7 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
     if chosen is None:
         why = "; ".join(
             f"{c.group}: "
-            + ", ".join(
-                f"{x.criterion} {x.user_value}"
-                for x in c.criteria
-                if x.result == "fail"
-            )
+            + ", ".join(label(x) for x in c.criteria if x.result == "fail")
             for c in checks
         )
         criteria.append(
@@ -301,9 +298,7 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
         reason = f"{chosen.group} 자격 충족 · {reason_rank}"
     elif action == "SILENT":
         reason = "자격 미충족: " + "; ".join(
-            f"{c.criterion} {c.user_value} ({c.rule})"
-            for c in criteria
-            if c.result == "fail"
+            f"{label(c)} ({c.rule})" for c in criteria if c.result == "fail"
         )
     else:
         reason = "판단 보류: " + ", ".join(missing)
