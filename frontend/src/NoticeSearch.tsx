@@ -469,6 +469,7 @@ function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
 }
 
 function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
+  const agency = o.agency ?? 'LH'
   return (
     <li className="ncard other">
       <div className="ncard-head">
@@ -476,6 +477,7 @@ function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
         <div>
           <strong className="ncard-title">{o.title}</strong>
           <div className="facts">
+            <span className="agency">{agency}</span>
             <span>{SHORT(o.region)}</span>
             <span>{o.supply_type}</span>
             {o.apply_end && <span>{dday(o.apply_end, today)}</span>}
@@ -496,7 +498,7 @@ function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
       </Fold>
       {o.detail_url && (
         <a className="source" href={o.detail_url} target="_blank" rel="noreferrer">
-          LH 공고 원문 보기 ↗
+          {agency} 공고 원문 보기 ↗
         </a>
       )}
     </li>

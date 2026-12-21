@@ -5,6 +5,8 @@
 
 - 목록은 data/manual/other_notices.json 스냅숏이다. 공개 서버에는 공공데이터 키가 없어서 적재할 때 만든다.
   새로 만들기: cd backend && ..\\.venv\\Scripts\\python -m app.other_notices
+- SH·GH 공고는 data/manual/other_notices_{sh,gh}.json에 따로 두고 LH 목록과 합쳐 읽는다 (#113, #114).
+  공고 번호는 'SH-...', 'GH-...'로 시작하고, agency 칸이 없으면 LH로 본다.
 - 안내는 유형별 일반 규칙이다. 공고마다 다를 수 있으니 항상 '공고문 확인'과 함께 보여 준다.
 """
 
@@ -20,6 +22,10 @@ from .config import MANUAL_DIR
 from .places import find_places
 
 SNAPSHOT = MANUAL_DIR / "other_notices.json"
+AGENCY_SNAPSHOTS = {
+    "SH": MANUAL_DIR / "other_notices_sh.json",
+    "GH": MANUAL_DIR / "other_notices_gh.json",
+}
 SKIP_TYPES = {"가정어린이집", "상가", "토지", "분양주택"}
 
 
@@ -88,6 +94,38 @@ GUIDES: dict[str, Guide] = {
             "소득·자산 기준과 임대조건 표",
         ],
     ),
+    "장기안심주택": Guide(
+        who="서울에 사는 무주택세대구성원. 공급유형별 자격과 소득·자산 기준이 있어요 (SH)",
+        youth="확인",
+        student="확인",
+        check=[
+            "'신청자격' 장에서 내 공급유형(청년·신혼부부 등)의 요건",
+            "소득·자산 기준 표",
+            "보증금 지원 한도와 대상 주택 조건",
+        ],
+    ),
+    "의료안심주택": Guide(
+        who="의료 욕구 판정 대상자나 만 50~64세 1~2인 무주택 가구 (SH)",
+        youth="어려움",
+        student="어려움",
+        check=["'신청자격' 장의 순위와 거주지 요건", "소득·자산 기준 표"],
+    ),
+    "수요자맞춤형": Guide(
+        who="공고 이름에 대상이 있어요(신혼부부·한부모 등) (SH)",
+        youth="어려움",
+        student="어려움",
+        check=["'신청자격' 장의 대상 요건", "소득·자산 기준 표", "접수 방법(우편 등)"],
+    ),
+    "특화형 매입임대": Guide(
+        who="운영기관이 따로 뽑고 계약해요. 청년형은 운영기관이 정한 청년 요건이 있어요 (SH)",
+        youth="확인",
+        student="확인",
+        check=[
+            "공고문의 운영기관 자격요건과 선정기준",
+            "신청 방법(운영기관에 직접 지원)과 서류",
+            "보증금·임대료와 운영기관 지원 조건",
+        ],
+    ),
     "매입임대": Guide(
         who="공고 이름에 대상이 있어요(청년·신혼·신생아·일반 등)",
         youth="확인",
@@ -127,6 +165,7 @@ def guide_for(supply_type: str, title: str) -> Guide:
 
 
 class OtherNotice(BaseModel):
+    agency: str = Field(default="LH", description="공고 기관: LH, SH, GH")
     pan_id: str
     title: str
     region: str
@@ -158,9 +197,7 @@ def load_other_notices(
     places: list[str] | None = None,
 ) -> list[OtherNotice]:
     """열린(마감 전) 판정 안 하는 공고. 희망 시·도와 구·시로 거른다 (공고 이름에 구·시가 있을 때만)."""
-    if not SNAPSHOT.exists():
-        return []
-    rows = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["notices"]
+    rows = _rows()
     # 정정공고가 있으면 원 공고 대신 정정공고만 남긴다
     latest: dict[str, dict] = {}
     for r in rows:
@@ -184,6 +221,17 @@ def load_other_notices(
             )
         )
     return sorted(out, key=lambda o: o.apply_end or "9999")
+
+
+def _rows() -> list[dict]:
+    """LH 스냅숏과 SH·GH 목록을 합친다. 파일이 없으면 건너뛴다."""
+    rows: list[dict] = []
+    for agency, path in [("LH", SNAPSHOT), *AGENCY_SNAPSHOTS.items()]:
+        if not path.exists():
+            continue
+        for r in json.loads(path.read_text(encoding="utf-8"))["notices"]:
+            rows.append({**r, "agency": r.get("agency") or agency})
+    return rows
 
 
 def _base(title: str) -> str:
