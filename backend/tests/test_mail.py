@@ -113,3 +113,25 @@ def test_send_failure_hides_address(client, monkeypatch, sent, caplog):
     r = client.post(f"/api/threads/{TID}/mail", json={"to": TO})
     assert r.status_code == 502 and TO not in r.text
     assert TO not in caplog.text
+
+
+def test_mock_mode_never_touches_smtp(client, monkeypatch):
+    for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("MAIL_MODE", "mock")
+
+    def boom(*a, **k):
+        raise AssertionError("mock 모드에서는 SMTP에 접속하지 않는다")
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP", boom)
+    monkeypatch.setattr(mailer.smtplib, "SMTP_SSL", boom)
+    assert client.get("/api/config").json()["mail_enabled"] is True
+    run(client)
+    r = client.post(f"/api/threads/{TID}/mail", json={"to": TO})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["sent"] is False and body["mock"] is True
+    assert body["preview"]["to"] == "so***@example.com"
+    assert "청년 매입임대" in body["preview"]["subject"]
+    assert body["preview"]["attachments"] == ["lh-schedule.ics", "lh-report.md"]
+    assert TO not in r.text

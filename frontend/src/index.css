@@ -1542,3 +1542,38 @@ aside[hidden],
   border: 1px solid var(--line);
   background: #fbfcfd;
 }
+
+/* 모의 발송함, 예제 표시 (#129) */
+.mail-preview {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  font-size: 14px;
+}
+
+.mail-preview p {
+  margin: 0 0 8px;
+}
+
+.mail-preview dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.mail-preview dt {
+  color: var(--muted);
+}
+
+.mail-preview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.example-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
