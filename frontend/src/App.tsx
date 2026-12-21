@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Login from './Login'
 import {
   askQuestion,
   downloadReport,
@@ -608,6 +609,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <Login />
         <p className="side-foot">
           판정은 코드가, 결정은 내가 해요.
           <br />

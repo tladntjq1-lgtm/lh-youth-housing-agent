@@ -1,8 +1,9 @@
 // 내 조건으로 찾기 (#19). 조건을 한 줄로 말하거나 입력칸에 넣으면 열린 공고를 모두 판정해
 // 신청 가능 / 확인 필요 / 넘긴 공고 / 직접 확인할 공고(판정하지 않는 유형)로 나눠 보여 준다.
 // 넘긴 공고도 이유와 함께 보여 줘서, 틀린 판정을 사용자가 알아챌 수 있게 한다 (fix-later 4).
-import { useEffect, useState, type ReactNode } from 'react'
-import { getConfig, parseConditions, searchNotices } from './api'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { getConfig, mailSearch, parseConditions, searchNotices } from './api'
+import MailBox from './MailBox'
 import Chat from './Chat'
 import { dday, seoulToday } from './format'
 import { PLACES, sidoOf } from './places'
@@ -371,7 +372,16 @@ function rankLabel(n: OpenNotice): string | null {
   return d.eligible_rank ? `${d.eligible_rank}순위` : null
 }
 
-function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
+function NoticeCard({
+  n,
+  today,
+  mail,
+}: {
+  n: OpenNotice
+  today: string
+  // 신청할 수 있는 공고면 캘린더 파일과 보고서를 메일로 받는다 (#150)
+  mail?: (to: string) => ReturnType<typeof mailSearch>
+}) {
   const d = n.decision
   const tone = n.action === 'ACTION' ? 'action' : n.action === 'HOLD' ? 'hold' : 'silent'
   const failed = d.eligibility.filter((c) => c.result === 'fail')
@@ -481,6 +491,14 @@ function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
           </Fold>
         )}
       </div>
+      {mail && n.action === 'ACTION' && (
+        <Fold title="메일로 받기" badge="캘린더·보고서">
+          <MailBox
+            send={mail}
+            note="누르면 이 공고의 접수 일정 캘린더 파일(.ics)과 판정 보고서를 보내요. 주소는 저장하지 않아요."
+          />
+        </Fold>
+      )}
       {n.detail_url && (
         <a className="source" href={n.detail_url} target="_blank" rel="noreferrer">
           LH 공고 원문 보기 ↗
@@ -556,7 +574,7 @@ const ONE_LINE_EXAMPLES: [string, string][] = [
   ['99년생 청년', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
   [
     '3인 가족 2순위',
-    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
+    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울 경기',
   ],
   [
     '대학생',
@@ -575,6 +593,8 @@ export default function NoticeSearch({
   hidden?: boolean
 }) {
   const [form, setForm] = useState<Form>(EMPTY)
+  // 결과를 낸 조건 (메일로 받을 때 서버가 같은 조건으로 다시 판정한다)
+  const searched = useRef<ReturnType<typeof toProfile> | null>(null)
   const [line, setLine] = useState('')
   const [heard, setHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
   const [today, setToday] = useState(seoulToday())
@@ -628,7 +648,8 @@ export default function NoticeSearch({
     setBusy(true)
     setError(null)
     try {
-      setResult(await searchNotices(toProfile(f), day))
+      searched.current = toProfile(f)
+      setResult(await searchNotices(searched.current, day))
       // 넓은 입력 화면에서 처음 찾으면 아래쪽에 있을 수 있어 결과 위로 올린다
       if (!result) window.scrollTo({ top: 0 })
     } catch (e) {
@@ -1103,7 +1124,14 @@ export default function NoticeSearch({
             >
               <ul className="ncards">
                 {yes.map((n) => (
-                  <NoticeCard key={`${n.pan_id}-${n.version}`} n={n} today={day} />
+                  <NoticeCard
+                    key={`${n.pan_id}-${n.version}`}
+                    n={n}
+                    today={day}
+                    mail={(to) =>
+                      mailSearch(searched.current ?? toProfile(form), n.pan_id, to, day)
+                    }
+                  />
                 ))}
               </ul>
             </Section>

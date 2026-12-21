@@ -7,7 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.outputs import ChatGenerationChunk
 
 from app import api, chat_agent, chat_api
@@ -832,3 +832,180 @@ def test_guard_checks_total_of_applicable():
         )
         == []
     )
+
+
+# ---------- #150 공개 서버 E2E 버그 ----------
+
+
+def test_guard_blocks_rank_near_title():
+    """B12: '두 공고 모두 2순위'인데 카드가 3순위·2순위면 막고, 이름 근처 순위가 틀려도 막는다."""
+    items = [
+        {
+            "action": "ACTION",
+            "rank": 3,
+            "pan_id": "a",
+            "title": "[경기북부] 2026년 3차 청년 매입임대주택 예비입주자 모집공고",
+        },
+        {
+            "action": "ACTION",
+            "rank": 2,
+            "pan_id": "b",
+            "title": "[정정공고]20261207_부천시 행복주택 예비입주자 모집공고",
+        },
+    ]
+    facts = "3순위 2순위"
+    g = chat_agent.guard_reply
+    assert g("두 공고 모두 2순위로 신청할 수 있어요.", facts, items)
+    assert g("매입임대는 2순위, 부천 행복주택은 2순위예요.", facts, items)
+    assert g("매입임대는 3순위, 부천 행복주택은 2순위예요.", facts, items) == []
+    assert g("매입임대 3순위고 부천은 2순위로 신청할 수 있어요.", facts, items) == []
+
+
+def test_task_once_and_only_for_notice_questions():
+    """B7: 서브에이전트(task)는 메시지당 한 번, 공고문 내용 질문일 때만 보인다."""
+    conv = chat_agent.Conversation(id="c-x", guest=None)
+    asked = chat_agent.Turn(conv, "부천 행복주택 임대료는 얼마야?")
+    plain = chat_agent.Turn(conv, "무주택 미혼 월소득은 없어")
+    msgs = [HumanMessage("q")]
+    assert "task" in chat_agent.allowed_tools(msgs, asked)
+    assert "task" not in chat_agent.allowed_tools(msgs, plain)
+    used = msgs + [
+        AIMessage(content="", tool_calls=[{"name": "task", "args": {}, "id": "t1"}])
+    ]
+    assert "task" not in chat_agent.allowed_tools(used, asked)
+    # 모두 '해당 없음'이면 공고문 질문이어도 맡기지 않는다
+    conv.results = [{"action": "SILENT", "pan_id": "a"}]
+    assert "task" not in chat_agent.allowed_tools(msgs, asked)
+
+
+def test_search_capped_at_two(monkeypatch):
+    """B7: 서브에이전트의 공고문 검색은 메시지당 두 번까지."""
+    conv = chat_agent.Conversation(id="c-y", guest=None)
+    turn = chat_agent.Turn(conv, "임대료 얼마야")
+    turn.searched = ["a", "b"]
+    assert "두 번까지" in turn.search("x", "임대료")
+
+
+def test_applied_talk_does_not_add_region(client, monkeypatch, tmp_path):
+    """B5: '부천 행복주택은 이미 신청했어'의 부천은 희망 지역이 아니다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    conv = chat_agent.store._items[cid]
+    before = conv.profile.get("wanted_regions")
+    say(client, "지금은 안 만들래", cid=cid)
+    say(
+        client,
+        "부천 행복주택은 이미 신청했어",
+        cid=cid,
+        script=[AIMessage(content="알겠어요.")],
+    )
+    assert conv.profile.get("wanted_regions") == before
+    assert "wanted_places" not in conv.profile
+    turn = chat_agent.Turn(conv, "부천 행복주택은 이미 신청했어")
+    turn.understand("")
+    assert "wanted_places" not in conv.profile
+
+
+def test_prepare_twice_shows_plan_once(client, monkeypatch, tmp_path):
+    """B6: 이미 챙긴 공고를 다시 챙기면 같은 준비 안내가 또 나오지 않는다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    conv = chat_agent.store._items[ev[0]["conversation_id"]]
+    (pid,) = conv.prepared
+    turn = chat_agent.Turn(conv, "다시 챙겨 줘")
+    out = turn.prepare(pid)
+    assert "이미 신청 준비를 챙겼어요" in out
+    assert not [e for e in turn.events if e["type"] == "message"]
+
+
+def test_mail_question_does_not_rejudge(client, monkeypatch, tmp_path):
+    """B13: 메일로 받을 수 있냐고 물으면 판정·준비를 다시 하지 않고 안내와 승인 질문만."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    ev2 = say(
+        client, "캘린더파일로 만들어서 메일로 받아볼 수 있어?", cid=cid, script=[]
+    )
+    assert not of(ev2, "results")
+    assert not [m for m in of(ev2, "message") if "신청 준비를 챙겼어요" in m["text"]]
+    assert "메일" in of(ev2, "message")[0]["text"]
+    assert of(ev2, "ask")[0]["fields"] == ["approve"]
+
+
+def test_ask_examples_start_with_combined():
+    """B3: 여러 항목을 물으면 첫 예시가 모두 담긴 한 줄이다."""
+    conv = chat_agent.Conversation(id="c-z", guest=None)
+    ev = chat_agent.ask_event(conv, ["homeless", "married", "assets"])
+    assert ev["examples"][0] == "무주택 미혼 자산 3000"
+
+
+def test_summary_names_region_when_all_outside():
+    """B8: 모두 희망 지역 밖이면 그 지역을 말한다."""
+    items = [
+        {
+            "action": "SILENT",
+            "rank": None,
+            "pan_id": "a",
+            "title": "x",
+            "reason": "희망 지역 밖",
+            "pages": [],
+            "missing_info": [],
+            "apply_end": None,
+        },
+    ]
+    text = chat_agent.summary_text(
+        items, {"wanted_regions": ["서울특별시"], "wanted_places": ["종로구"]}
+    )
+    assert text.startswith("종로구에는 지금 열린 공고가 없어요")
+
+
+def test_hypothetical_never_becomes_condition(client, monkeypatch, tmp_path):
+    """E1: 가정 질문에 모델이 조건 읽기까지 불러도 조건은 바뀌지 않는다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    conv = chat_agent.store._items[cid]
+    say(client, "지금은 안 만들래", cid=cid)
+    before = conv.profile.get("monthly_income")
+    say(
+        client,
+        "월소득 400이면 어떻게 돼?",
+        cid=cid,
+        script=[
+            call("what_if", change="월소득 400"),
+            call("understand_conditions", rewrite="월소득 400"),
+            AIMessage(content="가정해 봤어요."),
+        ],
+    )
+    assert conv.profile.get("monthly_income") == before
+
+
+def test_notice_question_does_not_add_region(client, monkeypatch, tmp_path):
+    """E2: 공고문 질문의 공고 이름(부천)을 서버 안전망이 희망 지역으로 넣지 않는다."""
+    ev = judged(client, monkeypatch, tmp_path)
+    cid = ev[0]["conversation_id"]
+    conv = chat_agent.store._items[cid]
+    say(client, "지금은 안 만들래", cid=cid)
+    before = conv.profile.get("wanted_regions")
+    ev2 = say(
+        client,
+        "부천 행복주택 임대료는 얼마야?",
+        cid=cid,
+        script=[AIMessage(content="공고문에서 찾지 못했어요.")],
+    )
+    assert conv.profile.get("wanted_regions") == before
+    assert "wanted_places" not in conv.profile
+    assert not of(ev2, "results")
+
+
+def test_mark_applied_once_per_message():
+    """E3: 신청 표시는 메시지당 한 번이고, 그 뒤 판정은 한 번 더 할 수 있다."""
+    msgs = [
+        HumanMessage("q"),
+        AIMessage(
+            content="",
+            tool_calls=[{"name": "find_and_judge_notices", "args": {}, "id": "a"}],
+        ),
+        AIMessage(
+            content="", tool_calls=[{"name": "mark_applied", "args": {}, "id": "b"}]
+        ),
+    ]
+    names = chat_agent.allowed_tools(msgs)
+    assert "mark_applied" not in names and "find_and_judge_notices" in names
