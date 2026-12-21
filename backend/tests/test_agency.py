@@ -46,8 +46,10 @@ def test_judge_for_uses_kind_then_agency_module(monkeypatch):
 
     assert judge.judge_for(lh, {"kind": "happy_housing"}) is judge_happy
     assert judge.judge_for(lh, {}) is None
-    # judge_sh.py가 없으면 LH 기본 판정
-    assert judge.judge_for(sh, {}) is None
+    # SH는 judge_sh.py의 judge_sh를 쓴다 (#114)
+    from app.judge_sh import judge_sh
+
+    assert judge.judge_for(sh, {}) is judge_sh
 
     # judge_gh.py를 추가하면 등록 없이 쓰인다
     fake = types.ModuleType("app.judge_gh")
