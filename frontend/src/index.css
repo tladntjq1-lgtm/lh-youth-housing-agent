@@ -1038,6 +1038,26 @@ span.pchip {
 }
 
 /* 카톡으로 이어서 물어보기 (#48) */
+.kakao-channel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.kakao-button {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #fee500;
+  color: #191919;
+  font-weight: 600;
+  text-decoration: none;
+}
+.kakao-button:hover {
+  filter: brightness(0.95);
+}
 .kakao-go {
   margin-left: auto;
 }
