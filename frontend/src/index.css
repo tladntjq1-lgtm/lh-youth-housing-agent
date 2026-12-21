@@ -1415,3 +1415,30 @@ button.link {
   flex: 1 1 220px;
   min-width: 0;
 }
+
+/* 검색 전: 안내는 위에, 조건 입력은 아래에 세로 한 줄로 넓게 */
+@media (min-width: 861px) {
+  main.search.before {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main.search.before .result {
+    order: -1;
+  }
+
+  main.search.before aside {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  main.search.before .empty {
+    padding: 20px 16px;
+  }
+
+  main.search.before .empty p {
+    margin: 8px 0 0;
+  }
+}

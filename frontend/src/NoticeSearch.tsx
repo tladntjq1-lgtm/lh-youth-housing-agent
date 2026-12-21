@@ -605,6 +605,8 @@ export default function NoticeSearch({
     setError(null)
     try {
       setResult(await searchNotices(toProfile(f), day))
+      // 넓은 입력 화면에서 처음 찾으면 아래쪽에 있을 수 있어 결과 위로 올린다
+      if (!result) window.scrollTo({ top: 0 })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -668,7 +670,7 @@ export default function NoticeSearch({
   const placeSido = form.wanted.filter((r) => PLACES[r])
 
   return (
-    <main hidden={off} className="search">
+    <main hidden={off} className={result || error ? 'search' : 'search before'}>
       <aside>
         <section className="card one-line">
           <h3>한 줄로 말하기</h3>
@@ -1004,7 +1006,7 @@ export default function NoticeSearch({
           <div className="card empty">
             <h3>내가 신청할 수 있는 공고를 찾아 드려요</h3>
             <p className="muted">
-              왼쪽에 조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
+              조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
               공고문 쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
             </p>
             {kakaoUrl && (
