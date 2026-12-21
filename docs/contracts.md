@@ -260,3 +260,73 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 
 - `type`: `step` / `decision` / `approval_required` / `done` / `error`.
 - 승인·거절은 `POST /threads/{thread_id}/approval` 본문 `{"approval": "approved" | "rejected"}`로 보낸다.
+
+## 8. 대화 비서 `POST /api/chat` (화면·백엔드 공통 약속, #128)
+
+화면(채팅)과 백엔드(대화 에이전트)가 이 약속으로만 맞물린다. 바꿀 때는 양쪽이 함께 바꾼다.
+
+요청
+
+- 헤더 `X-Guest-Id` (게스트 ID, 6~40자 영문·숫자·`_`·`-`)
+- 본문 `{"conversation_id": string | null, "message": string}` (메시지 1~300자)
+- 첫 메시지는 `conversation_id: null`. 서버가 새 id를 만들어 `start`로 알려 준다.
+
+응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
+
+```json
+{"type": "start", "conversation_id": "c-..."}
+{"type": "step", "text": "조건을 알아들었어요"}
+{"type": "message", "text": "..."}
+{"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
+{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION|HOLD|SILENT", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
+{"type": "done"}
+{"type": "error", "message": "..."}
+```
+
+- `step`, `message`는 여러 번 올 수 있다. `results`는 올 때마다 목록 전체를 바꾼다.
+- 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
+- `ask.fields` 값: `birth`(출생 연도), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `region`(희망 지역).
+- 오류: 게스트 ID 형식 400, 다른 게스트의 대화 403, OpenAI 키 없음 503, 횟수 초과 429 (`Retry-After`).
+
+서버가 지키는 것
+
+- 판정 값(`action`, `rank`, `pages`)은 코드 판정(`judge_open_notices`) 그대로다. 모델은 조건을 알아듣고, 묻고, 설명만 한다.
+- 모델의 마지막 답에 판정에 없는 숫자, 실제와 다른 건수·순위가 있으면 서버가 코드로 쓴 문장으로 바꾼다.
+- 대화 조건은 서버 메모리에만 둔다. 마지막 메시지 뒤 30분이 지나면 지운다. DB와 로그에 남기지 않는다.
+
+## 8. 대화 비서 `POST /api/chat` (#128)
+
+화면(대화 창)과 백엔드가 맞물리는 약속이다. 바꾸려면 둘이 같이 바꾼다.
+
+- 요청: 헤더 `X-Guest-Id`, 본문 `{"conversation_id": string | null, "message": string}`.
+  첫 메시지는 `conversation_id`를 `null`로 보내고, 그 뒤로는 `start`에서 받은 값을 보낸다.
+- 응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
+
+```json
+{"type": "start", "conversation_id": "c-..."}
+{"type": "step", "text": "조건을 알아들었어요"}
+{"type": "message", "text": "..."}
+{"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
+{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
+{"type": "done"}
+{"type": "error", "message": "..."}
+```
+
+- `start`: 매 메시지의 첫 이벤트. 첫 메시지에서 새 id를 만든다.
+- `step`: 진행 상황. 여러 번 올 수 있다. 첫 `step`은 모델을 부르기 전에 바로 보낸다.
+- `message`: 비서의 말. 여러 번 올 수 있다 (알아들은 조건 → 판정 설명).
+- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `region` 중에서 고른다.
+  화면은 `examples`를 눌러 바로 답할 수 있게 보여 줘도 된다. 답이 오면 같은 대화에서 다시 판정한다.
+- `results`: 열린 공고 판정 목록. 올 때마다 목록 전체를 바꾼다. `action`, `rank`, `pages`는 코드 판정 값 그대로다.
+  `agency`는 `LH` 또는 `SH`. 마감된 공고는 넣지 않는다.
+- `done`: 마지막 이벤트. `error` 뒤에도 온다.
+- 돈은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
+- 오류: 게스트 형식이 틀리면 400, 다른 게스트의 대화면 403, 횟수 초과면 429 (`Retry-After`), OpenAI 키가 없으면 503.
+
+지키는 것
+
+- 판정(신청 가능 여부, 순위, 쪽수)과 숫자 비교는 코드가 한다. 모델은 조건을 알아듣고, 묻고, 설명만 한다.
+- 모델의 마지막 말에 판정에 없는 숫자·건수·순위가 있으면 서버가 코드로 쓴 문장으로 바꾼다.
+- 대화 조건은 서버 메모리에만 두고, 마지막 메시지 뒤 30분이 지나면 지운다. DB와 로그에 남기지 않는다.
+  LangSmith 추적에는 남으므로 공개 서버에서는 가짜 프로필로만 시험한다.
+- '이미 신청한 공고'라고 말하면 그 공고를 신청 이력(3절 `applied_pan_ids`)에 넣고 다시 판정한다. 그 공고는 `SILENT`가 된다.
