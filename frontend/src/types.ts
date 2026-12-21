@@ -1,264 +1,276 @@
 // docs/contracts.md 와 backend/app/contracts.py 를 따른다
 
-export type Action = 'ACTION' | 'SILENT' | 'HOLD'
-export type Result = 'pass' | 'fail' | 'unknown'
+export type Action = "ACTION" | "SILENT" | "HOLD";
+export type Result = "pass" | "fail" | "unknown";
 
 export interface Citation {
-  pan_id: string
-  version: number
-  page: number
-  quote: string
-  chunk_id?: string | null
+  pan_id: string;
+  version: number;
+  page: number;
+  quote: string;
+  chunk_id?: string | null;
 }
 
 export interface Criterion {
-  criterion: string
-  result: Result
-  user_value: string
-  rule: string
-  citation?: Citation | null
+  criterion: string;
+  result: Result;
+  user_value: string;
+  rule: string;
+  citation?: Citation | null;
 }
 
 // 순위 하나의 결과 (#19): 왜 이 순위인지, 다른 순위는 왜 안 되는지
 export interface RankCheck {
-  rank: number
-  group?: string | null // 행복주택 계층 (예: 청년 계층)
-  result: Result
-  title: string
-  page?: number | null
-  criteria: Criterion[]
-  note?: string | null
+  rank: number;
+  group?: string | null; // 행복주택 계층 (예: 청년 계층)
+  result: Result;
+  title: string;
+  page?: number | null;
+  criteria: Criterion[];
+  note?: string | null;
 }
 
 export interface ParsedConditions {
-  profile: UserProfile
-  said: string[]
-  missing: string[]
-  today: string
+  profile: UserProfile;
+  said: string[];
+  missing: string[];
+  today: string;
 }
 
 // 모델이 쓴 설명(제안)과 서버가 확정한 설명, 바꾼 이유 (#91)
 export interface ExplanationCheck {
-  proposal?: string | null
-  final: string
-  overrides: string[]
-  model?: string | null
+  proposal?: string | null;
+  final: string;
+  overrides: string[];
+  model?: string | null;
 }
 
 export interface Decision {
-  decision_id: string
-  event_id: string
-  pan_id: string
-  version: number
-  user_id: string
-  action: Action
-  reason: string
-  eligible_rank?: number | null
-  eligibility: Criterion[]
-  documents: { name: string; citation?: Citation | null }[]
+  decision_id: string;
+  event_id: string;
+  pan_id: string;
+  version: number;
+  user_id: string;
+  action: Action;
+  reason: string;
+  eligible_rank?: number | null;
+  eligibility: Criterion[];
+  documents: { name: string; citation?: Citation | null }[];
   schedule: {
-    name: string
-    start?: string | null
-    end?: string | null
-    citation?: Citation | null
-  }[]
-  missing_info: string[]
-  proposed_action?: { type: string; status: string } | null
-  decided_at: string
-  model?: string | null
-  trace_id?: string | null
+    name: string;
+    start?: string | null;
+    end?: string | null;
+    citation?: Citation | null;
+  }[];
+  missing_info: string[];
+  proposed_action?: { type: string; status: string } | null;
+  decided_at: string;
+  model?: string | null;
+  trace_id?: string | null;
   // 정정으로 글이 바뀐 공고문 쪽 (#17)
-  changed_pages?: number[]
-  rank_checks?: RankCheck[]
-  explanation_check?: ExplanationCheck | null
+  changed_pages?: number[];
+  rank_checks?: RankCheck[];
+  explanation_check?: ExplanationCheck | null;
 }
 
 export interface OutboxItem {
-  id: string
-  event_id: string
-  decision_id: string
-  user_id: string
-  type: string
-  created_at: string
-  payload_path: string
+  id: string;
+  event_id: string;
+  decision_id: string;
+  user_id: string;
+  type: string;
+  created_at: string;
+  payload_path: string;
 }
 
 export type StreamEvent =
-  | { type: 'step'; node: string; message: string }
-  | { type: 'decision'; decision: Decision }
-  | { type: 'approval_required'; thread_id: string; proposed_action: { type: string } }
-  | { type: 'done'; action: Action | null; approval: string; outbox: OutboxItem[] }
-  | { type: 'error'; message: string }
+  | { type: "step"; node: string; message: string }
+  | { type: "decision"; decision: Decision }
+  | {
+      type: "approval_required";
+      thread_id: string;
+      proposed_action: { type: string };
+    }
+  | {
+      type: "done";
+      action: Action | null;
+      approval: string;
+      outbox: OutboxItem[];
+    }
+  | { type: "error"; message: string };
 
 export interface Example<T> {
-  id: string
-  note: string | null
-  data: T
+  id: string;
+  note: string | null;
+  data: T;
 }
 
 export interface NoticeEvent {
-  event_id: string
-  event_type: 'new' | 'correction' | 'duplicate'
-  pan_id: string
-  title: string
-  region: string
-  supply_type: string
-  apply_start?: string | null
-  apply_end?: string | null
-  version: number
-  detail_url?: string | null
+  event_id: string;
+  event_type: "new" | "correction" | "duplicate";
+  pan_id: string;
+  title: string;
+  region: string;
+  supply_type: string;
+  apply_start?: string | null;
+  apply_end?: string | null;
+  version: number;
+  detail_url?: string | null;
 }
 
 export interface ParentsInfo {
-  included: boolean
-  household_size?: number | null
-  monthly_income?: number | null
-  total_assets?: number | null
-  car_value?: number | null
-  is_homeless?: boolean | null
+  included: boolean;
+  household_size?: number | null;
+  monthly_income?: number | null;
+  total_assets?: number | null;
+  car_value?: number | null;
+  is_homeless?: boolean | null;
 }
 
-export type WelfareStatus = 'none' | 'basic_livelihood' | 'near_poverty' | 'single_parent'
-export type StudentStatus = 'none' | 'university' | 'job_seeker'
-export type Gender = 'male' | 'female'
+export type WelfareStatus =
+  "none" | "basic_livelihood" | "near_poverty" | "single_parent";
+export type StudentStatus = "none" | "university" | "job_seeker";
+export type Gender = "male" | "female";
 
 export interface UserProfile {
-  user_id: string
-  birth_date?: string | null
+  user_id: string;
+  birth_date?: string | null;
   // 생일을 정확히 모를 때 가장 늦은 출생일 (birth_date는 가장 이른 출생일)
-  birth_until?: string | null
-  is_married?: boolean | null
-  is_homeless?: boolean | null
-  household_size: number
-  monthly_income?: number | null
-  total_assets?: number | null
-  car_value?: number | null
-  welfare_status?: WelfareStatus
-  student_status?: StudentStatus
+  birth_until?: string | null;
+  is_married?: boolean | null;
+  is_homeless?: boolean | null;
+  household_size: number;
+  monthly_income?: number | null;
+  total_assets?: number | null;
+  car_value?: number | null;
+  welfare_status?: WelfareStatus;
+  student_status?: StudentStatus;
   // 남성전용·여성전용 집을 가른다. 모르면 null
-  gender?: Gender | null
-  parents: ParentsInfo
-  current_region?: string | null
-  current_place?: string | null
-  wanted_regions: string[]
-  wanted_places?: string[]
-  max_monthly_rent?: number | null
-  max_deposit?: number | null
+  gender?: Gender | null;
+  parents: ParentsInfo;
+  current_region?: string | null;
+  current_place?: string | null;
+  wanted_regions: string[];
+  wanted_places?: string[];
+  max_monthly_rent?: number | null;
+  max_deposit?: number | null;
 }
 
 // 조건 검색 (#19). backend/app/open_notices.py NoticeResult
 export interface House {
-  address: string
-  unit: string
-  house_type: string
-  gender: string
-  area?: number | null
-  deposit: number
-  monthly_rent: number
+  address: string;
+  unit: string;
+  house_type: string;
+  gender: string;
+  area?: number | null;
+  deposit: number;
+  monthly_rent: number;
 }
 
 export interface OpenNotice {
-  pan_id: string
-  version: number
-  title: string
-  region: string
-  supply_type: string
-  apply_end?: string | null
-  detail_url?: string | null
-  rules_source: 'agent' | 'manual' | 'none'
-  action: Action
-  shown: boolean
-  filtered_reason?: string | null
-  decision: Decision
+  pan_id: string;
+  version: number;
+  title: string;
+  region: string;
+  supply_type: string;
+  apply_end?: string | null;
+  detail_url?: string | null;
+  rules_source: "agent" | "manual" | "none";
+  action: Action;
+  shown: boolean;
+  filtered_reason?: string | null;
+  decision: Decision;
   rent: {
-    known: boolean
-    total: number
-    affordable: number
-    cheapest: House[]
-    by_place?: Record<string, number>
-    places?: string[]
-    in_places?: number | null
-  }
+    known: boolean;
+    total: number;
+    affordable: number;
+    cheapest: House[];
+    by_place?: Record<string, number>;
+    places?: string[];
+    in_places?: number | null;
+  };
 }
 
 // 판정하지 않는 공고와 '공고문 어디를 확인하라' 안내 (#19). backend/app/other_notices.py
-export type Fit = '가능' | '확인' | '어려움'
+export type Fit = "가능" | "확인" | "어려움";
 export interface OtherNotice {
-  pan_id: string
-  title: string
-  region: string
-  supply_type: string
-  apply_end?: string | null
-  detail_url?: string | null
-  places: string[]
-  guide: { who: string; youth: Fit; student: Fit; check: string[] }
+  pan_id: string;
+  title: string;
+  region: string;
+  supply_type: string;
+  apply_end?: string | null;
+  detail_url?: string | null;
+  places: string[];
+  guide: { who: string; youth: Fit; student: Fit; check: string[] };
 }
 
 export interface SearchResult {
-  today: string
-  notices: OpenNotice[]
-  others?: OtherNotice[]
+  today: string;
+  notices: OpenNotice[];
+  others?: OtherNotice[];
 }
 
 export interface HistoryItem {
-  version: number
-  decision_id?: string | null
-  action?: Action | null
-  approval: string
-  outbox_ids: string[]
-  at: string
+  version: number;
+  decision_id?: string | null;
+  action?: Action | null;
+  approval: string;
+  outbox_ids: string[];
+  at: string;
 }
 
 // 예제 재생 (#22). data/manual/scenarios.json
 export interface Expect {
-  action?: Action
-  waiting?: boolean
-  searched?: boolean
-  outbox?: number
-  invalidated?: number
+  action?: Action;
+  waiting?: boolean;
+  searched?: boolean;
+  outbox?: number;
+  invalidated?: number;
 }
 
 export type ScenarioStep =
-  | { type: 'run'; event_id: string; profile_id: string; expect?: Expect }
-  | { type: 'approval'; value: 'approved' | 'rejected'; expect?: Expect }
+  | { type: "run"; event_id: string; profile_id: string; expect?: Expect }
+  | { type: "approval"; value: "approved" | "rejected"; expect?: Expect };
 
 export interface Scenario {
-  id: string
-  name: string
-  summary: string
-  say: string
-  steps: ScenarioStep[]
+  id: string;
+  name: string;
+  summary: string;
+  say: string;
+  steps: ScenarioStep[];
 }
 
 // 자격 질문 (#26). backend/app/ask.py AskAnswer
 export interface AskAnswer {
-  kind: 'eligibility' | 'notice'
-  question: string
-  text: string
-  citations: Citation[]
-  action?: Action | null
-  eligible_rank?: number | null
-  model?: string | null
+  kind: "eligibility" | "notice";
+  question: string;
+  text: string;
+  citations: Citation[];
+  action?: Action | null;
+  eligible_rank?: number | null;
+  model?: string | null;
 }
 
 // 대화형 찾기 (#126). POST /api/chat 의 SSE 한 줄
 export interface ChatResult {
-  pan_id: string
-  title: string
-  agency: string
-  action: Action
-  rank?: number | null
-  pages?: number[]
-  apply_end?: string | null
-  missing_info?: string[]
-  reason?: string | null
+  pan_id: string;
+  title: string;
+  agency: string;
+  action: Action;
+  rank?: number | null;
+  pages?: number[];
+  apply_end?: string | null;
+  missing_info?: string[];
+  reason?: string | null;
 }
 
 export type ChatEvent =
-  | { type: 'start'; conversation_id: string }
-  | { type: 'step'; text: string }
-  | { type: 'message'; text: string }
-  | { type: 'ask'; question: string; fields?: string[]; examples?: string[] }
-  | { type: 'results'; items: ChatResult[] }
-  | { type: 'done' }
-  | { type: 'error'; message: string }
+  | { type: "start"; conversation_id: string }
+  | { type: "step"; text: string }
+  | { type: "message"; text: string }
+  // 마지막 답의 글 조각 (#146). 검사를 거친 최종 답은 뒤따르는 message로 온다
+  | { type: "delta"; text: string }
+  | { type: "ask"; question: string; fields?: string[]; examples?: string[] }
+  | { type: "results"; items: ChatResult[] }
+  | { type: "done" }
+  | { type: "error"; message: string };
