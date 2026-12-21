@@ -319,3 +319,8 @@ def test_code_question_counts_only_answerable():
     assert chat_agent.code_question(["gender"], items) == (
         "성별을 알려 주세요. 확인이 필요한 공고 1건도 마저 판정할게요."
     )
+
+
+def test_code_question_josa():
+    assert chat_agent.code_question(["parents"], []) == "부모 정보를 알려 주세요."
+    assert chat_agent.code_question(["assets"], []) == "총자산을 알려 주세요."

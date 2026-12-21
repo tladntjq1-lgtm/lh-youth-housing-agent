@@ -250,7 +250,9 @@ def code_question(fields: list[str], items: list[dict]) -> str:
         if it["action"] == "HOLD" and any(field_of(m) for m in it["missing_info"])
     )
     tail = f" 확인이 필요한 공고 {hold}건도 마저 판정할게요." if hold else ""
-    return f"{', '.join(names)}을 알려 주세요.{tail}"
+    last = names[-1][-1]
+    josa = "을" if "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 else "를"
+    return f"{', '.join(names)}{josa} 알려 주세요.{tail}"
 
 
 def guard_reply(text: str, facts: str, items: list[dict]) -> list[str]:
