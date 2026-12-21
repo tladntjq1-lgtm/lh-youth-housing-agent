@@ -27,6 +27,8 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+# 첫 메시지의 첫 진행 표시를 1초 안에 보내려고, 모델 모듈(읽는 데 약 0.85초)을 서버 시작 때 읽어 둔다.
+import langchain_openai  # noqa: F401
 from deepagents import create_deep_agent
 from langchain.agents.middleware import AgentMiddleware, TodoListMiddleware
 from langchain_core.messages import AIMessage, HumanMessage
