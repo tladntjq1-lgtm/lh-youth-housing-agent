@@ -7,6 +7,7 @@
   4. search_notice: 공고문 원문을 쪽수와 함께 찾는다
   5. mark_applied: 이미 신청한 공고를 신청 이력에 넣는다 (이력이 바뀌면 판정이 바뀐다)
   6. prepare_application: 신청할 수 있는 공고의 접수 일정·준비 서류·캘린더 초안을 스스로 챙긴다 (#140)
+  7. what_if: '월소득 300이면?'처럼 가정해서 물으면 조건을 바꾸지 않고 판정해 지금과 비교한다 (#142)
 
 캘린더 파일은 사용자가 승인해야 만든다. 모델에는 만드는 도구가 없고, 승인 여부는 사용자의 답을 코드가
 읽어 정한다 (새 공고 알림의 승인 interrupt와 같은 원칙).
@@ -261,6 +262,25 @@ def plan_text(title: str, decision) -> str:
     return "\n".join(lines)
 
 
+# '월소득 300이면 어떻게 돼?', '결혼하면?', '자산이 1억이라면' 같은 가정 질문
+HYPO = re.compile(
+    r"(이라면|라면|이면\s*(어떻게|어때|돼|될|되)|하면\s*(어떻게|어때|돼|될|되)|면\s*\?|만약)"
+)
+
+
+def dday(apply_end: str | None, today: dt.date) -> str:
+    if not apply_end:
+        return ""
+    n = (dt.date.fromisoformat(apply_end) - today).days
+    if n < 0:
+        return ""
+    return (
+        "청약 신청이 오늘 마감이에요."
+        if n == 0
+        else f"청약 신청 마감까지 {n}일 남았어요."
+    )
+
+
 YES = re.compile(
     r"^\s*(응|네|넹|예|좋아|그래|ㅇㅇ|ok|오케이|승인|부탁|만들어|캘린더\s*만들)",
     re.IGNORECASE,
@@ -329,7 +349,9 @@ def code_question(fields: list[str], items: list[dict]) -> str:
     return f"{', '.join(names)}{josa} 알려 주세요.{tail}"
 
 
-def guard_reply(text: str, facts: str, items: list[dict]) -> list[str]:
+def guard_reply(
+    text: str, facts: str, items: list[dict], extra_counts: set[int] | None = None
+) -> list[str]:
     """모델 문장이 판정과 맞는지 본다. 바꿀 이유 코드 목록 (비었으면 그대로 써도 됨).
 
     - 판정·사용자 말·공고문 검색 결과 어디에도 없는 숫자
@@ -347,7 +369,14 @@ def guard_reply(text: str, facts: str, items: list[dict]) -> list[str]:
             + ",".join(str(int(n) if n == int(n) else n) for n in bad)
         )
     c = counts_of(items)
-    ok_counts = set(c.values()) | {len(items)}
+    # 전체·판정별 건수, 신청 가능 중 순위별 건수, 가정 판정의 건수
+    by_rank = {}
+    for it in items:
+        if it["action"] == "ACTION" and it["rank"]:
+            by_rank[it["rank"]] = by_rank.get(it["rank"], 0) + 1
+    ok_counts = (
+        set(c.values()) | {len(items)} | set(by_rank.values()) | (extra_counts or set())
+    )
     wrong = [n for n in re.findall(r"(\d+)\s*건", text) if int(n) not in ok_counts]
     if wrong:
         out.append("WRONG_COUNT:" + ",".join(wrong))
@@ -384,6 +413,8 @@ class Turn:
         self.prepared: list[
             str
         ] = []  # 이번 메시지에서 챙긴 준비 정리 (답 검사의 사실에 넣는다)
+        self.whatifs: list[str] = []  # 이번 메시지의 가정 판정 결과
+        self.extra_counts: set[int] = set()  # 가정 판정에서 나온 건수 (답 검사가 인정)
 
     def _with_context(self, text: str) -> str:
         """'3000'처럼 숫자만 답하면, 되물은 돈 항목이 하나일 때 그 이름을 붙인다."""
@@ -457,15 +488,19 @@ class Turn:
             "note": note,
         }
 
-    def judge(self) -> dict:
-        self.judged = True
-        profile = UserProfile(**{**self.conv.profile, "user_id": "chat"})
+    def _judge(self, profile_dict: dict) -> tuple[list, list[dict]]:
+        profile = UserProfile(**{**profile_dict, "user_id": "chat"})
         results = judge_open_notices(profile, today=self.today, include_hidden=True)
         items = [
             item_of(r)
             for r in results
             if not (r.filtered_reason or "").startswith("신청 마감")
         ]
+        return results, items
+
+    def judge(self) -> dict:
+        self.judged = True
+        results, items = self._judge(self.conv.profile)
         self.conv.results = items
         self.conv.decisions = {r.pan_id: (r.decision, r.title) for r in results}
         self.step(f"열린 공고 {len(items)}건을 코드로 판정했어요")
@@ -532,6 +567,10 @@ class Turn:
             return f"신청할 수 있는 공고만 준비할 수 있어요: {', '.join(ok) or '없음'}"
         decision, title = self.conv.decisions[pan_id]
         text = plan_text(title, decision)
+        left = dday(it["apply_end"], self.today)
+        if left:
+            first, rest = text.split("\n", 1)
+            text = f"{first} {left}\n{rest}"
         self.prepared.append(text)
         if pan_id not in self.conv.prepared:
             self.conv.prepared.append(pan_id)
@@ -545,6 +584,59 @@ class Turn:
             + "\n(서버가 사용자에게 캘린더를 만들지 승인을 물어요. 너는 만들지 않는다.)"
         )
 
+    def what_if(self, change: str) -> str:
+        """가정한 조건으로 판정해 지금 판정과 비교한다. 대화 조건은 바꾸지 않는다."""
+        change = (change or "").strip()[:200]
+        if not self.conv.results:
+            return "먼저 지금 조건으로 판정해야 비교할 수 있어요. 조건을 알려 달라고 하세요."
+        p = kakao.parse(change, self.today)
+        if not p.said:
+            return "가정할 조건을 알아듣지 못했어요. 예: '월소득 300', '자산 5000', '기혼'."
+        profile = json.loads(json.dumps(self.conv.profile))
+        for k, v in p.profile.items():
+            if k == "user_id":
+                continue
+            if k == "parents":
+                profile.setdefault("parents", {}).update(v or {})
+            else:
+                profile[k] = v
+        _, items = self._judge(profile)
+        before = {it["pan_id"]: it for it in self.conv.results}
+
+        def label(it: dict) -> str:
+            rank = (
+                f" ({it['rank']}순위)"
+                if it["action"] == "ACTION" and it["rank"]
+                else ""
+            )
+            return KO_ACTION[it["action"]] + rank
+
+        changes = [
+            f"· {short_title(it['title'])}: {label(before[it['pan_id']])} → {label(it)}"
+            for it in items
+            if it["pan_id"] in before and label(before[it["pan_id"]]) != label(it)
+        ]
+        moved: dict[str, int] = {}
+        for it in items:
+            if (
+                it["pan_id"] in before
+                and before[it["pan_id"]]["action"] != it["action"]
+            ):
+                moved[it["action"]] = moved.get(it["action"], 0) + 1
+        self.extra_counts |= (
+            set(counts_of(items).values()) | {len(changes)} | set(moved.values())
+        )
+        head = f"가정해 봤어요: {' · '.join(p.said)}이면 (지금 조건은 그대로예요)"
+        text = head + (
+            "\n" + "\n".join(changes) if changes else "\n· 판정이 바뀌는 공고는 없어요."
+        )
+        self.whatifs.append(text)
+        self.step(
+            f"가정해서 다시 판정했어요: {' · '.join(p.said)} (바뀐 공고 {len(changes)}건)"
+        )
+        self.events.append({"type": "message", "text": text})
+        return text + "\n(이 결과는 가정이다. 대화 조건과 판정 목록은 그대로다.)"
+
     def facts(self) -> str:
         return json.dumps(
             {
@@ -556,6 +648,7 @@ class Turn:
                 "user": self.conv.user_texts,
                 "search": self.searched,
                 "prepared": self.prepared,
+                "what_if": self.whatifs,
             },
             ensure_ascii=False,
         )
@@ -601,6 +694,12 @@ def build_tools(turn: Turn) -> list:
         캘린더 파일은 만들지 않는다. 만들지는 서버가 사용자에게 승인을 묻는다."""
         return turn.prepare(pan_id)
 
+    @tool
+    def what_if(change: str) -> str:
+        """'월소득 300이면?', '결혼하면?'처럼 사용자가 가정해서 물을 때, change(예: '월소득 300', '기혼')를
+        더한 조건으로 판정해 지금 판정과 비교한다. 대화 조건은 바꾸지 않는다. 이때 understand_conditions는 부르지 않는다."""
+        return turn.what_if(change)
+
     return [
         understand_conditions,
         find_and_judge_notices,
@@ -608,6 +707,7 @@ def build_tools(turn: Turn) -> list:
         search_notice,
         mark_applied,
         prepare_application,
+        what_if,
     ]
 
 
@@ -619,6 +719,7 @@ TOOL_NAMES = {
     "search_notice",
     "mark_applied",
     "prepare_application",
+    "what_if",
 }
 
 
@@ -647,6 +748,8 @@ PROMPT = """너는 LH·SH 청년 임대 공고 대화 비서의 조정자다. �
 5. 어떤 공고를 이미 신청했다고 하면 mark_applied 뒤에 find_and_judge_notices를 다시 부른다.
 6. 판정 결과에 신청할 수 있는 공고가 있으면, 사용자가 시키지 않아도 마감이 가장 가까운 공고 하나에 prepare_application을 불러 신청 준비(일정, 서류, 캘린더 초안)를 챙긴다.
    이미 챙긴 공고(prepared_before)는 다시 챙기지 않는다. 캘린더를 만들지는 서버가 사용자에게 묻는다.
+7. 사용자가 '월소득 300이면?', '결혼하면 어떻게 돼?'처럼 가정해서 물으면 understand_conditions를 부르지 말고 what_if로 판정해 비교한다.
+   가정은 대화 조건을 바꾸지 않는다. 마지막 답에서 가정 결과라는 것을 밝힌다.
 
 마지막 답은 쉬운 한국어 두세 문장이다. 되물을 질문은 ask_user에만 쓰고 마지막 답에는 쓰지 않는다 (서버가 따로 보낸다). 판정, 건수, 순위, 쪽수는 도구 결과 그대로 쓰고 바꾸지 않는다. 도구 결과에 없는 숫자를 쓰지 않는다.
 ACTION/HOLD/SILENT 대신 '신청할 수 있어요/확인이 필요해요/해당되지 않아요'라고 쓴다.
@@ -790,12 +893,18 @@ def run_turn(
     yield from turn.drain()
 
     # 서버 안전망: 모델이 조건을 읽지 않았거나 판정을 빼먹어도 사용자 말은 코드로 반영한다
-    if not turn.understood:
-        turn.understand("")
+    server_whatif = False
+    if not turn.understood and not turn.whatifs:
+        if HYPO.search(turn.raw) and conv.results:
+            # 가정 질문을 조건으로 넣으면 안 된다. 모델이 빼먹으면 서버가 가정 판정만 한다
+            turn.what_if(turn.raw)
+            server_whatif = True
+        else:
+            turn.understand("")
     if turn.added and not turn.judged:
         turn.judge()
         overrides.append("SERVER_JUDGED")
-    server_steps = []
+    server_steps = ["SERVER_WHAT_IF"] if server_whatif else []
     if turn.judged and not turn.prepared:
         todo = [
             it
@@ -810,10 +919,16 @@ def run_turn(
 
     final = final.replace("**", "").strip()
     proposal = final
+    if turn.whatifs and not turn.judged and not overrides:
+        # 가정 결과는 코드 문장(위 message)만 믿는다. 12/21 실측: 모델이 '확인 필요'로 바뀐 공고를
+        # '신청할 수 있어요'라고 거꾸로 설명했는데 숫자는 맞아 검사를 통과했다.
+        overrides = ["WHAT_IF_CODE_TEXT"]
     if not overrides:
-        overrides = guard_reply(final, turn.facts(), conv.results)
+        overrides = guard_reply(final, turn.facts(), conv.results, turn.extra_counts)
     if overrides:
-        if conv.results and (turn.judged or not turn.searched):
+        if turn.whatifs and not turn.judged:
+            final = "위의 가정 결과를 확인해 보세요. 지금 조건의 판정은 그대로예요."
+        elif conv.results and (turn.judged or not turn.searched):
             final = summary_text(conv.results)
         elif turn.searched:
             pages = sorted(set(re.findall(r", (\d+)쪽\]", "\n".join(turn.searched))))
