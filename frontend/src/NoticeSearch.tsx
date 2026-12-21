@@ -3,6 +3,8 @@
 // 넘긴 공고도 이유와 함께 보여 줘서, 틀린 판정을 사용자가 알아챌 수 있게 한다 (fix-later 4).
 import { useEffect, useState, type ReactNode } from 'react'
 import { getConfig, parseConditions, searchNotices } from './api'
+import Chat from './Chat'
+import { dday, seoulToday } from './format'
 import { PLACES, sidoOf } from './places'
 import type {
   Criterion,
@@ -245,21 +247,8 @@ function kakaoLine(f: Form, day: string, today: string): string {
   return out.join(' ')
 }
 
-function seoulToday(): string {
-  // sv-SE 형식이 YYYY-MM-DD다
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
-}
-
 function wonText(n: number) {
   return `${n.toLocaleString('ko-KR')}원`
-}
-
-function dday(end: string | null | undefined, today: string): string {
-  if (!end) return ''
-  const days = Math.round((Date.parse(end.slice(0, 10)) - Date.parse(today)) / 86400000)
-  const date = `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}`
-  if (days < 0) return `${date} 마감됨`
-  return days === 0 ? `${date} 오늘 마감` : `${date} 마감 (D-${days})`
 }
 
 const MARK = { pass: '✓', fail: '✗', unknown: '?' } as const
@@ -561,6 +550,8 @@ export default function NoticeSearch({
   const [error, setError] = useState<string | null>(null)
   const [kakaoUrl, setKakaoUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  // 처음에는 대화(#126), '칸에 직접 넣기'나 대화가 안 될 때는 입력칸 화면
+  const [mode, setMode] = useState<'chat' | 'form'>('chat')
 
   useEffect(() => {
     getConfig()
@@ -669,9 +660,24 @@ export default function NoticeSearch({
 
   const placeSido = form.wanted.filter((r) => PLACES[r])
 
+  const formClass = result || error ? 'search' : 'search before'
+
   return (
-    <main hidden={off} className={result || error ? 'search' : 'search before'}>
-      <aside>
+    <main hidden={off} className={mode === 'chat' ? 'chat-main' : formClass}>
+      {/* 입력칸 화면에 다녀와도 대화가 남도록 숨기기만 한다 */}
+      <div className="chat-wrap" hidden={mode !== 'chat'}>
+        <Chat
+          kakaoUrl={kakaoUrl}
+          onForm={(text) => {
+            if (text) setLine(text)
+            setMode('form')
+          }}
+        />
+      </div>
+      <aside hidden={mode !== 'form'}>
+        <button type="button" className="secondary" onClick={() => setMode('chat')}>
+          ← 대화로 찾기
+        </button>
         <section className="card one-line">
           <h3>한 줄로 말하기</h3>
           <form
@@ -1000,14 +1006,14 @@ export default function NoticeSearch({
         </section>
       </aside>
 
-      <div className="result">
+      <div className="result" hidden={mode !== 'form'}>
         {error && <div className="card error">{error}</div>}
         {!result && !error && (
           <div className="card empty">
             <h3>내가 신청할 수 있는 공고를 찾아 드려요</h3>
             <p className="muted">
-              조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
-              공고문 쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
+              조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을 공고문
+              쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
             </p>
             {kakaoUrl && (
               <p className="kakao-channel">

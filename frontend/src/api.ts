@@ -1,5 +1,6 @@
 import type {
   AskAnswer,
+  ChatEvent,
   Example,
   HistoryItem,
   NoticeEvent,
@@ -117,7 +118,7 @@ export async function askQuestion(
 }
 
 // POST 응답의 SSE(data: ...) 줄을 하나씩 읽어 onEvent로 넘긴다
-async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void) {
+async function stream<E = StreamEvent>(url: string, body: unknown, onEvent: (e: E) => void) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...GUEST_HEADER },
@@ -135,7 +136,7 @@ async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => v
     buffer = parts.pop() ?? ''
     for (const part of parts) {
       const line = part.split('\n').find((l) => l.startsWith('data: '))
-      if (line) onEvent(JSON.parse(line.slice(6)) as StreamEvent)
+      if (line) onEvent(JSON.parse(line.slice(6)) as E)
     }
   }
 }
@@ -206,4 +207,73 @@ export async function parseConditions(text: string): Promise<ParsedConditions> {
   })
   if (!res.ok) throw new Error(await failMessage(res))
   return res.json()
+}
+
+// 대화형 찾기 (#126). 조건은 저장하지 않는다.
+export function sendChat(
+  conversationId: string | null,
+  message: string,
+  onEvent: (e: ChatEvent) => void,
+) {
+  if (import.meta.env.VITE_CHAT_MOCK === '1') return mockChat(conversationId, message, onEvent)
+  return stream<ChatEvent>('/api/chat', { conversation_id: conversationId, message }, onEvent)
+}
+
+// 개발용 가짜 스트림. 백엔드 없이 화면을 만들 때만 VITE_CHAT_MOCK=1로 켠다.
+// '자산'을 말하기 전에는 되묻고, '오류'라고 말하면 error를 보낸다.
+async function mockChat(
+  conversationId: string | null,
+  message: string,
+  onEvent: (e: ChatEvent) => void,
+) {
+  const wait = () => new Promise((r) => setTimeout(r, 500))
+  const emit = async (e: ChatEvent) => {
+    await wait()
+    onEvent(e)
+  }
+  await emit({ type: 'start', conversation_id: conversationId ?? 'c-mock' })
+  if (message.includes('오류')) {
+    await emit({ type: 'error', message: '지금은 대화로 찾을 수 없어요.' })
+    return
+  }
+  const known = message.includes('자산')
+  if (!conversationId)
+    await emit({
+      type: 'message',
+      text: '99년생, 서울 거주, 월소득 250만 원으로 열린 공고를 찾아볼게요.',
+    })
+  for (const text of ['조건 해석', '공고 찾기', '판정']) await emit({ type: 'step', text })
+  await emit({
+    type: 'results',
+    items: [
+      {
+        pan_id: 'mock-1',
+        title: '[예시] 서울 청년 매입임대 모집공고',
+        agency: 'LH',
+        action: known ? 'ACTION' : 'HOLD',
+        rank: known ? 3 : null,
+        pages: [3, 6],
+        apply_end: '2026-12-16',
+        missing_info: known ? [] : ['총자산'],
+        reason: known ? '나이·소득·자산 기준을 모두 통과했어요.' : '총자산을 알아야 판정해요.',
+      },
+      {
+        pan_id: 'mock-2',
+        title: '[예시] 행복주택 예비입주자 모집공고',
+        agency: 'LH',
+        action: 'SILENT',
+        pages: [4],
+        apply_end: '2026-12-23',
+        reason: '거주지 조건이 맞지 않아요.',
+      },
+    ],
+  })
+  if (!known)
+    await emit({
+      type: 'ask',
+      question: '총자산이 얼마인가요?',
+      fields: ['assets'],
+      examples: ['자산 3000'],
+    })
+  await emit({ type: 'done' })
 }
