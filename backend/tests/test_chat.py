@@ -1034,3 +1034,8 @@ def test_hypothetical_turn_only_compares():
     names = chat_agent.allowed_tools([HumanMessage("q")], hypo)
     assert "what_if" in names
     assert not names & {"understand_conditions", "find_and_judge_notices", "prepare_application"}
+
+
+def test_reader_prompt_prefers_youth_rate():
+    """임대료처럼 계층마다 다른 값은 청년 계층 값을 먼저 (#156, P6)."""
+    assert "청년 계층 값을 먼저" in chat_agent.READER_PROMPT
