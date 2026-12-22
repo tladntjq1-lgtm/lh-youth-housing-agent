@@ -2,12 +2,17 @@
 
 mailer.py(메일 만들기·보내기)와 api.py의 기존 mail 함수는 고치지 않고 가져다 쓴다.
 받는 주소는 저장하거나 로그에 남기지 않는다. 화면에는 가린 주소만 돌려준다.
+공개 서버는 모의 발송이지만, 받는 주소가 보내는 계정(SMTP_USER) 자신이면 진짜로 보낸다 (#158).
+아무 주소로나 보내지 않으면서 시연에서 실제 도착을 보여 주려는 것이다.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import smtplib
+import ssl
+from email.utils import formataddr
 
 from fastapi import HTTPException, Request
 
@@ -55,9 +60,43 @@ def send_decision(
     return deliver(cfg, msg, to)
 
 
-def deliver(cfg: mailer.MailConfig, msg, to: str) -> dict:
+def team_inbox(to: str) -> mailer.MailConfig | None:
+    """모의 발송 중이라도 받는 주소가 보내는 계정 자신이면 진짜 접속 정보를 돌려준다."""
+    host = os.getenv("SMTP_HOST", "").strip()
+    user = os.getenv("SMTP_USER", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "").strip()
+    if not (host and user and password) or to.strip().lower() != user.lower():
+        return None
     try:
-        mailer.send(cfg, msg)
+        port = int(os.getenv("SMTP_PORT", "587"))
+    except ValueError:
+        port = 587
+    return mailer.MailConfig(host, port, user, password, os.getenv("MAIL_FROM", "").strip() or user)
+
+
+def send_real(cfg: mailer.MailConfig, msg, timeout: float = 20) -> None:
+    """mailer.send와 같지만 모의 발송 설정을 보지 않는다 (프로젝트 계정에만 쓴다)."""
+    del msg["From"]
+    msg["From"] = formataddr((mailer.FROM_NAME, cfg.sender))
+    context = ssl.create_default_context()
+    if cfg.port == 465:
+        with smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=context) as s:
+            s.login(cfg.user, cfg.password)
+            s.send_message(msg)
+        return
+    with smtplib.SMTP(cfg.host, cfg.port, timeout=timeout) as s:
+        s.starttls(context=context)
+        s.login(cfg.user, cfg.password)
+        s.send_message(msg)
+
+
+def deliver(cfg: mailer.MailConfig, msg, to: str) -> dict:
+    real = team_inbox(to) if mailer.is_mock() else None
+    try:
+        if real:
+            send_real(real, msg)
+        else:
+            mailer.send(cfg, msg)
     except (
         OSError,
         smtplib.SMTPException,
@@ -66,7 +105,7 @@ def deliver(cfg: mailer.MailConfig, msg, to: str) -> dict:
         raise HTTPException(
             502, "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요"
         ) from None
-    if mailer.is_mock():
+    if mailer.is_mock() and not real:
         return {
             "sent": False,
             "mock": True,
