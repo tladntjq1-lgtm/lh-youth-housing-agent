@@ -2022,3 +2022,26 @@ button.secondary {
     display: none;
   }
 }
+
+/* 넓은 화면: 본문이 메뉴 옆 칸을 꽉 채우게 (#160) */
+@media (min-width: 861px) {
+  .shell > .page {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+  .shell > .page.wide-page {
+    max-width: none;
+  }
+  .map-home {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 24vw, 460px);
+  }
+  .chat-wrap {
+    max-width: none;
+  }
+  .chat-log {
+    height: calc(100dvh - 360px);
+    min-height: 320px;
+    max-height: none;
+  }
+}
