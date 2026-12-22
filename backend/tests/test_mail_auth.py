@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -175,3 +177,61 @@ def test_code_expires_and_limits_tries():
 
 def test_providers_kakao_later(client):
     assert client.get("/api/auth/providers").json() == {"email": True, "kakao": False}
+
+
+TEAM = "team.inbox@example.com"
+
+
+class FakeSMTP:
+    sent: ClassVar[list] = []
+
+    def __init__(self, *a, **k):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self, **k):
+        pass
+
+    def login(self, user, password):
+        pass
+
+    def send_message(self, msg):
+        FakeSMTP.sent.append(msg)
+
+
+@pytest.fixture
+def team_smtp(monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_USER", TEAM)
+    monkeypatch.setenv("SMTP_PASSWORD", "test-only")
+    FakeSMTP.sent = []
+    monkeypatch.setattr("smtplib.SMTP", FakeSMTP)
+
+
+def test_team_inbox_gets_real_mail_others_preview(client, team_smtp):
+    """모의 발송이어도 프로젝트 계정 주소로는 진짜 보내고, 다른 주소는 미리보기만 (#158)."""
+    cid = approved_conversation(client)
+    say(client, "캘린더 만들어 줘", cid=cid)
+    r = client.post(f"/api/chat/{cid}/mail", json={"to": TEAM.upper()}, headers=GUEST)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"sent": True, "to": "TE***@EXAMPLE.COM"}
+    assert len(FakeSMTP.sent) == 1
+    msg = FakeSMTP.sent[0]
+    assert TEAM in str(msg["From"]) and "example.invalid" not in str(msg["From"])
+    assert [p.get_filename() for p in msg.iter_attachments()] == ["lh-schedule.ics", "lh-report.md"]
+
+    r = client.post(f"/api/chat/{cid}/mail", json={"to": ME}, headers=GUEST)
+    assert r.json()["mock"] and len(FakeSMTP.sent) == 1
+
+
+def test_login_code_to_team_inbox_is_mailed_not_shown(client, team_smtp):
+    r = client.post("/api/auth/email/start", json={"email": TEAM})
+    assert r.status_code == 200, r.text
+    assert "code" not in r.json() and len(FakeSMTP.sent) == 1
+    r = client.post("/api/auth/email/start", json={"email": ME})
+    assert "code" in r.json() and len(FakeSMTP.sent) == 1
