@@ -1974,8 +1974,20 @@ button.secondary {
 .login + .side-foot {
   margin-top: 0;
 }
-.shell:not(.open) .login {
-  display: none;
+.login-folded {
+  justify-items: center;
+}
+.side-icon {
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.side-icon:hover {
+  background: var(--soft, rgba(0, 0, 0, 0.05));
+  color: inherit;
 }
 .link-btn {
   background: none;

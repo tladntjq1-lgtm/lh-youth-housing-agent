@@ -609,7 +609,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <Login />
+        <Login folded={!menuOpen} onUnfold={() => setMenuOpen(true)} />
         <p className="side-foot">
           판정은 코드가, 결정은 내가 해요.
           <br />

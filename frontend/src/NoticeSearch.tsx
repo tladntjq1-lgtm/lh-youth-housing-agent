@@ -501,7 +501,7 @@ function NoticeCard({
       )}
       {n.detail_url && (
         <a className="source" href={n.detail_url} target="_blank" rel="noreferrer">
-          LH 공고 원문 보기 ↗
+          {n.detail_url.includes('i-sh.co.kr') ? 'SH' : 'LH'} 공고 원문 보기 ↗
         </a>
       )}
     </li>
@@ -536,7 +536,7 @@ function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
       </Fold>
       {o.detail_url && (
         <a className="source" href={o.detail_url} target="_blank" rel="noreferrer">
-          LH 공고 원문 보기 ↗
+          {o.detail_url.includes('i-sh.co.kr') ? 'SH' : 'LH'} 공고 원문 보기 ↗
         </a>
       )}
     </li>

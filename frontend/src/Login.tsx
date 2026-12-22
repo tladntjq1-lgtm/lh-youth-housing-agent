@@ -2,7 +2,16 @@
 import { useEffect, useState } from 'react'
 import { loadMe, logout, startLogin, useUser, verifyLogin } from './auth'
 
-export default function Login() {
+const PERSON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'
+
+// 메뉴가 접혀 있으면 사람 아이콘만 보인다. 누르면 메뉴를 펼치고 로그인 칸을 연다 (#156).
+export default function Login({
+  folded = false,
+  onUnfold,
+}: {
+  folded?: boolean
+  onUnfold?: () => void
+}) {
   const { user } = useUser()
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -14,6 +23,26 @@ export default function Login() {
   useEffect(() => {
     void loadMe()
   }, [])
+
+  if (folded)
+    return (
+      <div className="login login-folded">
+        <button
+          type="button"
+          className="side-icon"
+          title={user ? user.email : '로그인'}
+          aria-label={user ? '로그인 정보 보기' : '로그인'}
+          onClick={() => {
+            if (!user) setOpen(true)
+            onUnfold?.()
+          }}
+        >
+          <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={PERSON} />
+          </svg>
+        </button>
+      </div>
+    )
 
   if (user)
     return (

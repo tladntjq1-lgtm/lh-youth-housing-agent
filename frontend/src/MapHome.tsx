@@ -378,7 +378,7 @@ export default function MapHome({
                 </span>
                 {n.detail_url && (
                   <a href={n.detail_url} target="_blank" rel="noreferrer">
-                    LH 공고 원문
+                    {n.detail_url.includes('i-sh.co.kr') ? 'SH' : 'LH'} 공고 원문
                   </a>
                 )}
               </li>
