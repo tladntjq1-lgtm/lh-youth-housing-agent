@@ -68,7 +68,7 @@
 ["여친이랑 내년에 결혼하려고 해요 지금은 미혼", {"marriage_planned": true, "is_married": false}],
 ["월세는 30만원 밑으로, 지역은 상관없어요", {"max_monthly_rent": 300000}],
 ["28살 여자고 월 220 벌고 저축 1500 차 없고 무주택이고 미혼이에요 대구 살아요", {"gender": "female", "monthly_income": 2200000, "total_assets": 15000000, "car_value": 0, "is_homeless": true, "is_married": false, "current_region": "대구광역시"}],
-["99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울", {"is_married": false, "is_homeless": true, "monthly_income": 2500000, "total_assets": 30000000, "car_value": 0, "wanted_regions": ["서울특별시"]}],
+["99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울", {"is_married": false, "is_homeless": true, "monthly_income": 2500000, "total_assets": 30000000, "car_value": 0, "wanted_regions": ["서울특별시"]}],
 ["서른한 살 미혼 남자이고 월급 290이에요", {"gender": "male", "is_married": false, "monthly_income": 2900000}],
 ["이번에 졸업해서 취준하고 있어요 포항 살아요", {"current_place": "포항시", "student_status": "job_seeker"}],
 ["월급은 세전 320, 적금 부은 거 1800 있어요", {"monthly_income": 3200000, "total_assets": 18000000}],

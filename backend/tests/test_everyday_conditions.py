@@ -46,8 +46,8 @@ def test_reads_everyday_words(text, want):
 @pytest.mark.parametrize(
     "text",
     [
-        "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15",
-        "05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15",
+        "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 경기 기준 12/15",
+        "05년생 대학생 미혼 무주택 소득 0 자산 300 차 없음 서울 기준 12/15",
     ],
 )
 def test_standard_words_stay(text):

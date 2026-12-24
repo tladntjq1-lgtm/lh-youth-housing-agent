@@ -200,7 +200,7 @@ def test_server_values_win(client):
     """판정 값 보호: 모델이 건수·순위를 바꿔 말해도 화면에는 코드 판정만 나간다."""
     ev = say(
         client,
-        "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울",
+        "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울",
         script=[
             call("understand_conditions"),
             # 판정 도구는 인자를 받지 않는다. 모델이 값을 넣어도 무시된다.
@@ -245,7 +245,7 @@ def test_server_judges_when_model_skips_tools(client):
 
 def test_history_changes_result(client):
     """이력 개인화: 같은 조건이라도 이미 신청한 공고라고 말하면 그 공고는 해당 없음이 된다."""
-    line = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울"
+    line = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울"
     ev = say(
         client,
         line,
@@ -441,7 +441,7 @@ def test_reason_does_not_repeat_criterion_name():
         assert "무주택 무주택" not in r.decision.reason
 
 
-FULL = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주"
+FULL = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주"
 
 
 def judged(client, monkeypatch, tmp_path, script=None):
@@ -723,7 +723,7 @@ def test_final_answer_streams_in_pieces(client):
     """마지막 답은 글 조각(delta)으로 먼저 오고, 검사를 거친 같은 답이 message로 온다 (#146)."""
     ev = say(
         client,
-        "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주",
+        "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주",
         script=[
             calls(
                 (

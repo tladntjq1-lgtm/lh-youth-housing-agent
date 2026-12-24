@@ -67,7 +67,7 @@ def test_parse_home_and_wanted_places():
 
 
 def test_dorm_youth_gets_rank3_without_asset_rule():
-    r = results("27세 미혼 무주택 월소득 250 자산 50000 차 0 서울")[SEOUL_DORM]
+    r = results("27세 미혼 무주택 월소득 250 자산 50000 차 없음 서울")[SEOUL_DORM]
     d = r.decision
     # 기숙사형은 자산 기준이 없다. 자산 5억이어도 3순위
     assert r.action == "ACTION" and d.eligible_rank == 3
@@ -77,7 +77,7 @@ def test_dorm_youth_gets_rank3_without_asset_rule():
 
 def test_male_only_dorm_needs_gender():
     """구리 기숙사형은 남성전용 1호뿐이다 (공급주택목록). 성별을 모르면 확인 필요, 여성이면 넘김."""
-    base = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 경기"
+    base = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 경기"
     unknown = results(base)[NORTH_DORM]
     assert unknown.action == "HOLD" and "성별" in unknown.decision.missing_info
     male = results(base + " 남자")[NORTH_DORM]
@@ -89,7 +89,7 @@ def test_male_only_dorm_needs_gender():
 
 def test_mixed_dorm_shows_only_matching_houses():
     """서울 기숙사형은 남성전용·여성전용이 섞여 있다. 성별을 모르면 그대로, 알면 맞는 집만 센다."""
-    base = "27세 미혼 무주택 월소득 250 자산 0 차 0 서울"
+    base = "27세 미혼 무주택 월소득 250 자산 0 차 없음 서울"
     assert results(base)[SEOUL_DORM].action == "ACTION"
     female = results(base + " 여성")[SEOUL_DORM]
     assert female.action == "ACTION"
@@ -105,32 +105,32 @@ def test_parse_gender_ignores_house_names():
 
 def test_dorm_rank2_is_for_students_only():
     youth = results(
-        "27세 미혼 무주택 월소득 650 자산 0 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울"
+        "27세 미혼 무주택 월소득 650 자산 0 차 없음 부모 2인 부모 소득 100 부모 자산 0 부모 차 없음 서울"
     )[SEOUL_DORM]
     assert youth.action == "SILENT"
     assert (
         youth.decision.rank_checks[1].criteria[0].user_value == "대학생·대학원생 아님"
     )
     student = results(
-        "대학생 21살 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 0 부모 차 0 서울"
+        "대학생 21살 미혼 무주택 소득 0 자산 300 차 없음 부모 2인 부모 소득 300 부모 자산 0 부모 차 없음 서울"
     )[SEOUL_DORM]
     assert student.action == "ACTION" and student.decision.eligible_rank == 2
     assert any("재학증명서" in x.name for x in student.decision.documents)
 
 
 def test_place_filter_counts_houses():
-    r = results("27세 미혼 무주택 월소득 250 자산 3000 차 0 종로구")
+    r = results("27세 미혼 무주택 월소득 250 자산 3000 차 없음 종로구")
     dorm = r[SEOUL_DORM]
     assert dorm.rent.places == ["종로구"] and dorm.rent.in_places == 14
     assert dorm.rent.by_place["종로구"] == 14 and dorm.shown
     # 서울 청년 매입임대에는 구로구 집이 없다
-    none = results("27세 미혼 무주택 월소득 250 자산 3000 차 0 구로구")
+    none = results("27세 미혼 무주택 월소득 250 자산 3000 차 없음 구로구")
     assert not none["2015122300021160"].shown
     assert "구로구" in none["2015122300021160"].filtered_reason
 
 
 def test_happy_youth_rank_by_home():
-    r = results("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 경기")[HAPPY]
+    r = results("27세 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주 경기")[HAPPY]
     d = r.decision
     assert r.action == "ACTION" and d.eligible_rank == 1
     assert [(c.group, c.result) for c in d.rank_checks] == [
@@ -138,13 +138,13 @@ def test_happy_youth_rank_by_home():
         ("청년 계층", "pass"),
     ]
     assert any("청약통장" in x.name for x in d.documents)
-    far = results("27세 미혼 무주택 월소득 250 자산 3000 차 0 수원 거주 경기")[HAPPY]
+    far = results("27세 미혼 무주택 월소득 250 자산 3000 차 없음 수원 거주 경기")[HAPPY]
     assert far.decision.eligible_rank == 2
 
 
 def test_happy_student_needs_no_car():
     r = results(
-        "대학생 21살 미혼 무주택 소득 0 자산 300 차 500 부모 2인 부모 소득 300 부모 자산 0 부모 차 0 경기"
+        "대학생 21살 미혼 무주택 소득 0 자산 300 차 500 부모 2인 부모 소득 300 부모 자산 0 부모 차 없음 경기"
     )[HAPPY]
     uni = r.decision.rank_checks[0]
     assert uni.result == "fail"
@@ -152,7 +152,7 @@ def test_happy_student_needs_no_car():
 
 
 def test_happy_income_too_high_is_silent_with_one_reason():
-    r = results("27세 미혼 무주택 월소득 600 자산 3000 차 0 경기")[HAPPY]
+    r = results("27세 미혼 무주택 월소득 600 자산 3000 차 없음 경기")[HAPPY]
     assert r.action == "SILENT"
     fails = [c for c in r.decision.eligibility if c.result == "fail"]
     assert len(fails) == 1 and "청년 계층: 소득" in fails[0].user_value
@@ -196,7 +196,7 @@ def _age(r):
 
 
 def test_birth_year_on_boundary_is_unknown():
-    base = "미혼 무주택 월소득 250 자산 3000 차 0 서울"
+    base = "미혼 무주택 월소득 250 자산 3000 차 없음 서울"
     edge = results(f"86년생 {base}")[SEOUL_YOUTH]
     assert _age(edge).result == "unknown" and "생일까지" in _age(edge).user_value
     assert edge.decision.action != "ACTION"
@@ -223,7 +223,7 @@ def test_ask_answers_place_and_documents(monkeypatch):
     )
     a = ask_mod.ask(
         event,
-        profile("99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울"),
+        profile("99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울"),
         "구로구에 집 있어?",
     )
     assert a.model is None and "구로구" in a.text

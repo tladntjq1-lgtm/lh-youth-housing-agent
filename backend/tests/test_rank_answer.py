@@ -9,7 +9,7 @@ from app.contracts import UserProfile
 from app.open_notices import judge_open_notices
 
 DAY = dt.date(2026, 12, 15)
-YOUTH = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주"
+YOUTH = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주"
 
 
 def state(text):
@@ -45,7 +45,7 @@ def test_only_the_asked_rank_or_notice():
 
 def test_second_rank_with_parents():
     text = ask(
-        "99년생 미혼 무주택 월소득 250 자산 3000 차 0 부모 2인 부모 소득 300 부모 자산 10000 부모 차 0"
+        "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 부모 2인 부모 소득 300 부모 자산 10000 부모 차 없음"
         " 부모 무주택 부천 거주",
         "왜 2순위야?",
     )
@@ -54,7 +54,7 @@ def test_second_rank_with_parents():
 
 def test_student_only_first_rank_says_so():
     """기숙사형 1순위는 대학생만 된다. '차상위만 되는데 내 조건은 차상위'로 보이면 안 된다."""
-    text = ask("99년생 미혼 무주택 차상위 월소득 90 자산 0 차 0 서울 거주", "기숙사형은 왜 1순위가 아니야?")
+    text = ask("99년생 미혼 무주택 차상위 월소득 90 자산 0 차 없음 서울 거주", "기숙사형은 왜 1순위가 아니야?")
     assert "'수급자·차상위·한부모 가구의 대학생·대학원생'만" in text
     assert "'차상위, 대학생·대학원생 아님'" in text
 
@@ -94,11 +94,11 @@ M, P = 10_000, "parents"
 @pytest.mark.parametrize(
     "text,income,assets,size",
     [
-        ("부모님 두 분이고 소득 300 자산 1억 차 0 무주택이야", 300, 10000, 2),
+        ("부모님 두 분이고 소득 300 자산 1억 차 없음 무주택이야", 300, 10000, 2),
         ("부모님 두 분 계시고 월 300 버시고 재산은 1억이에요", 300, 10000, 2),
         ("부모님 소득 300 자산 1억", 300, 10000, None),
         ("엄마 아빠 합쳐서 월 500 벌어", 500, None, 2),
-        ("부모 2인 부모 소득 300 부모 자산 10000 부모 차 0 부모 무주택", 300, 10000, 2),
+        ("부모 2인 부모 소득 300 부모 자산 10000 부모 차 없음 부모 무주택", 300, 10000, 2),
     ],
 )
 def test_parents_figures_are_not_mine(text, income, assets, size):
