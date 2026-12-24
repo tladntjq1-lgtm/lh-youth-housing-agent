@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import published
 from .config import MANUAL_DIR
-from .places import NATIONWIDE, find_places
+from .places import NATIONWIDE, SIDO_OF, find_places
 
 SNAPSHOT = MANUAL_DIR / "other_notices.json"
 AGENCY_SNAPSHOTS = {
@@ -256,9 +256,13 @@ def load_other_notices(
             continue
         if r["apply_end"] and r["apply_end"] < today.isoformat():
             continue
+        found = r.pop("places", None) or find_places(r["title"])
+        # LH가 지역을 '전국'으로 적었어도 공고 이름에 구·시가 있으면 그 시·도 공고다 (#166)
+        sidos = {SIDO_OF[p] for p in found if p in SIDO_OF}
+        if r["region"] == NATIONWIDE and len(sidos) == 1:
+            r["region"] = sidos.pop()
         if regions and r["region"] not in (*regions, NATIONWIDE):
             continue
-        found = r.pop("places", None) or find_places(r["title"])
         if places and found and not set(found) & set(places):
             continue
         out.append(

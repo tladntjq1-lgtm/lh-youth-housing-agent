@@ -472,7 +472,7 @@ function NoticeCard({
       <div className="folds">
         {(d.rank_checks?.length ?? 0) > 0 && (
           <Fold
-            title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인 (1·2·3순위)'}
+            title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인'}
           >
             <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
           </Fold>
@@ -661,6 +661,7 @@ const ONE_LINE_EXAMPLES: [string, string][] = [
     '05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
   ],
   ['종로구만', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
+  ['신혼부부', '2024년 5월 혼인신고 자녀 없음 맞벌이 무주택 월소득 400 자산 10000 차 0 충북'],
 ]
 
 // ---------- 화면 ----------

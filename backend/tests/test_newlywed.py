@@ -9,7 +9,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from app import chat_agent, collect, houses
+from app import chat_agent, collect, houses, other_notices
 from app.agents.rules import missing_rules
 from app.agents.tools import decide
 from app.contracts import NoticeEvent, UserProfile
@@ -438,3 +438,18 @@ def test_unreadable_house_list_means_unknown_rent(tmp_path, monkeypatch, rows):
     path = sheet(tmp_path / "x.xlsx", rows)
     monkeypatch.setattr(houses, "house_list_path", lambda *a, **k: path)
     assert houses.houses_for(None) is None
+
+
+def test_nationwide_notice_named_after_one_city(monkeypatch):
+    """LH가 지역을 '전국'으로 적은 '(경기도 김포시)' 공고는 충북에 보이지 않는다."""
+    row = {"supply_type": "매입임대", "apply_end": None, "detail_url": None}
+    rows = [
+        {**row, "pan_id": "1", "region": "전국", "title": "특화형 주택(경기도 김포시)"},
+        {**row, "pan_id": "2", "region": "전국", "title": "든든전세 모집"},
+    ]
+    monkeypatch.setattr(other_notices, "_rows", lambda: [dict(r) for r in rows])
+    day = dt.date(2026, 12, 24)
+    seen = {o.pan_id: o.region for o in other_notices.load_other_notices(day)}
+    assert seen == {"1": "경기도", "2": "전국"}
+    found = other_notices.load_other_notices(day, regions=["충청북도"])
+    assert [o.pan_id for o in found] == ["2"]
