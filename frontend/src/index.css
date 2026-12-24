@@ -1942,6 +1942,15 @@ button.secondary {
 .map-views button:last-child {
   border-radius: 0 10px 10px 0;
 }
+.map-views button:only-child {
+  border-radius: 10px;
+}
+.map-inset {
+  fill: none;
+  stroke: #cbd6bf;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
 .wide-page header.top .crumb {
   display: block;
 }
@@ -2060,5 +2069,25 @@ button.secondary {
     height: calc(100dvh - 360px);
     min-height: 320px;
     max-height: none;
+  }
+}
+
+/* 좁은 화면: 지도 모양만큼만 높이를 쓰고 이름을 키운다 (#170) */
+@media (max-width: 860px) {
+  .map-home {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .map-stage {
+    height: auto;
+    min-height: auto;
+    padding: 64px 0 36px;
+  }
+  .map-stage svg {
+    height: auto;
+    max-height: 68dvh;
+  }
+  .map-stage .label {
+    font-size: 32px;
   }
 }

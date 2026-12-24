@@ -1,14 +1,24 @@
-// 첫 화면 지도. 서울 25개 구와 경기 31개 시·군 위에 열린 공고를 표시하고, 다른 시·도는 이름으로 고른다.
+// 첫 화면 지도. 전국 시·도 위에 열린 공고 수를 표시하고, 시·도를 누르면 그 안의 시·군·구를 크게 보여 준다 (#170).
 // 고른 관심 지역에 새 공고가 생기면 알려 준다. 관심 지역은 이 브라우저에만 저장한다.
-// 지도 경계: 통계청 2018 행정구역 (github.com/southkorea/southkorea-maps), 서울·경기만 추림.
+// 지도 경계: 통계청 2018 행정구역을 scripts/build_map.py가 지금 행정구역으로 합친 것.
 import { useCallback, useEffect, useState } from 'react'
 import { searchNotices } from './api'
-import MAP from './mapAreas.json'
+import MAP_JSON from './mapAreas.json'
 import { REGIONS, SHORT, sidoOf } from './places'
 import type { SearchResult, UserProfile } from './types'
 
 const SEOUL = '서울특별시'
 const GYEONGGI = '경기도'
+
+interface AreaMap {
+  width: number
+  height: number
+  areas: { name: string; x: number; y: number; d: string }[]
+  // 멀리 떨어진 섬을 옮겨 그린 칸 [x, y, 너비, 높이]
+  inset?: number[]
+}
+const MAP = MAP_JSON as { nation: AreaMap; sidos: Record<string, AreaMap> }
+
 const WATCH_KEY = 'lh-watch'
 const SEEN_KEY = 'lh-seen'
 const POLL_MS = 60_000
@@ -35,8 +45,6 @@ export interface MapNotice {
   // 구·시별 집 수. 공급주택목록이 없으면 비어 있고, 수를 모르면 0
   places: [string, number][]
 }
-
-type View = 'all' | 'seoul' | 'gyeonggi'
 
 function toNotices(r: SearchResult): MapNotice[] {
   const judged = r.notices.map((n) => ({
@@ -65,8 +73,8 @@ function toNotices(r: SearchResult): MapNotice[] {
       ? n
       : {
           ...n,
-          places: MAP.areas
-            .filter((a) => a.sido === n.region && n.title.includes(a.name))
+          places: (MAP.sidos[n.region]?.areas ?? [])
+            .filter((a) => new RegExp(`(^|[^가-힣])${a.name}`).test(n.title))
             .map((a): [string, number] => [a.name, 0]),
         },
   )
@@ -74,11 +82,26 @@ function toNotices(r: SearchResult): MapNotice[] {
 }
 
 const isSido = (area: string) => REGIONS.includes(area)
+// 부산 남구와 광주 남구처럼 이름이 겹치는 구는 '부산광역시 남구'로 적는다. 세종은 나누지 않는다
+const areaId = (sido: string, name: string) =>
+  name === '세종시' ? sido : sidoOf(name) === sido ? name : `${sido} ${name}`
+const nameOf = (area: string) => area.split(' ').pop() ?? area
+const sidoOfArea = (area: string) =>
+  isSido(area) ? area : area.includes(' ') ? area.split(' ')[0] : sidoOf(area)
+const areaLabel = (area: string) =>
+  isSido(area)
+    ? `${SHORT(area)} 전체`
+    : area.includes(' ')
+      ? `${SHORT(area.split(' ')[0])} ${nameOf(area)}`
+      : area
 // '전국' 공고는 어느 시·도를 골라도 보인다 (#166)
 const inArea = (n: MapNotice, area: string) =>
   isSido(area)
     ? n.region === area || n.region === '전국'
-    : n.places.some(([p]) => p === area) && (sidoOf(area) ?? n.region) === n.region
+    : n.region === sidoOfArea(area) && n.places.some(([p]) => p === nameOf(area))
+// 지도에 쓰는 짧은 이름: 강원, 전남, 수원, 중구
+const mapName = (name: string) =>
+  isSido(name) ? SHORT(name).slice(0, 2) : name.replace(/(?<=..)[시군구]$/, '')
 
 function load(key: string): string[] {
   try {
@@ -97,20 +120,6 @@ function save(key: string, v: string[]) {
   }
 }
 
-function boxOf(sido?: string): string {
-  if (!sido) return `-10 -10 ${MAP.width + 20} ${MAP.height + 20}`
-  const nums = MAP.areas
-    .filter((a) => a.sido === sido)
-    .flatMap((a) => a.d.split(/[MLZ]/).filter(Boolean))
-    .map((p) => p.split(' ').map(Number))
-  const xs = nums.map((p) => p[0])
-  const ys = nums.map((p) => p[1])
-  const x = Math.min(...xs) - 8
-  const y = Math.min(...ys) - 8
-  return `${x} ${y} ${Math.max(...xs) - x + 8} ${Math.max(...ys) - y + 8}`
-}
-
-const BOX: Record<View, string> = { all: boxOf(), seoul: boxOf(SEOUL), gyeonggi: boxOf(GYEONGGI) }
 const due = (end: string | null) =>
   end ? `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))} 마감` : '마감일 확인 필요'
 
@@ -125,7 +134,8 @@ export default function MapHome({
 }) {
   const [notices, setNotices] = useState<MapNotice[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [view, setView] = useState<View>('all')
+  // 크게 보는 시·도. null이면 전국
+  const [view, setView] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [watch, setWatch] = useState(() => load(WATCH_KEY))
   const [seen, setSeen] = useState(() => load(SEEN_KEY))
@@ -187,34 +197,43 @@ export default function MapHome({
 
   function showSample() {
     const area = watch[0]
-    const sido = isSido(area) ? area : MAP.areas.find((a) => a.name === area)?.sido
+    const sido = sidoOfArea(area)
     if (!sido) return
     setSample({
       key: `sample-${Date.now()}`,
       agency: 'LH',
-      title: `[예제] ${area} 청년 매입임대 모집공고`,
+      title: `[예제] ${areaLabel(area)} 청년 매입임대 모집공고`,
       region: sido,
       supply_type: '예제 알림',
       apply_end: null,
       detail_url: null,
-      places: area === sido ? [] : [[area, 0]],
+      places: area === sido ? [] : [[nameOf(area), 0]],
     })
   }
 
   const count = (area: string) => all.filter((n) => inArea(n, area)).length
-  // 서울·경기 보기를 바꾸면 목록도 그 시·도만 (#150 B2)
-  const viewSido = view === 'seoul' ? SEOUL : view === 'gyeonggi' ? GYEONGGI : null
-  const listed = picked
-    ? all.filter((n) => inArea(n, picked))
-    : viewSido
-      ? all.filter((n) => inArea(n, viewSido))
-      : all
-  const viewLabel = view === 'seoul' ? '서울' : view === 'gyeonggi' ? '경기' : '전국'
-  // 지도에 그리지 않는 시·도는 이름과 공고 수로 고른다 (#166)
-  const elsewhere = REGIONS.filter((r) => r !== SEOUL && r !== GYEONGGI)
-  // 아래 그린 것이 위에 오므로 고른 지역을 마지막에
-  const areas = [...MAP.areas].sort((a, b) => Number(a.name === picked) - Number(b.name === picked))
-  const unit = Number(BOX[view].split(' ')[2]) / 1000
+  // 시·도를 크게 보면 목록도 그 시·도만 (#150 B2)
+  const shown = picked ?? view
+  const listed = shown ? all.filter((n) => inArea(n, shown)) : all
+  const map = view ? MAP.sidos[view] : MAP.nation
+  // 관심 지역으로 등록할 수 있는 곳. 세종은 고른 지역과 시·도가 같다
+  const watchable = [...new Set([picked, ...(view ? [view] : [SEOUL, GYEONGGI])])].filter(
+    (a) => a !== null,
+  )
+  // 전국에서는 시·도, 시·도 안에서는 시·군·구. 아래 그린 것이 위에 오므로 고른 지역을 마지막에
+  const areas = map.areas
+    .map((a) => ({ ...a, id: view ? areaId(view, a.name) : a.name }))
+    .sort((a, b) => Number(a.id === picked) - Number(b.id === picked))
+
+  function openSido(sido: string | null) {
+    setView(sido)
+    setPicked(null)
+  }
+
+  function pickArea(id: string) {
+    if (!view) openSido(id)
+    else setPicked(picked === id ? null : id)
+  }
 
   return (
     <>
@@ -228,7 +247,7 @@ export default function MapHome({
             type="button"
             className="link"
             onClick={() => {
-              setPicked(null)
+              openSido(null)
               onShow()
             }}
           >
@@ -243,65 +262,67 @@ export default function MapHome({
       <section className="map-home" hidden={hidden}>
         <div className="map-stage">
           <div className="map-views">
-            {(
-              [
-                ['all', '서울·경기'],
-                ['seoul', '서울'],
-                ['gyeonggi', '경기'],
-              ] as [View, string][]
-            ).map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                className={view === v ? 'on' : ''}
-                onClick={() => setView(v)}
-              >
-                {label}
+            <button type="button" className={view ? '' : 'on'} onClick={() => openSido(null)}>
+              {view ? '← 전국' : '전국'}
+            </button>
+            {view && (
+              <button type="button" className="on" onClick={() => setPicked(null)}>
+                {SHORT(view)}
               </button>
-            ))}
+            )}
           </div>
-          <svg viewBox={BOX[view]} role="group" aria-label="서울·경기 공고 지도">
+          <svg
+            viewBox={`-10 -10 ${map.width + 20} ${map.height + 20}`}
+            role="group"
+            aria-label={`${view ?? '전국'} 공고 지도`}
+          >
+            {map.inset && (
+              <rect
+                className="map-inset"
+                x={map.inset[0]}
+                y={map.inset[1]}
+                width={map.inset[2]}
+                height={map.inset[3]}
+              />
+            )}
             {areas.map((a) => {
-              const n = count(a.name)
+              const n = count(a.id)
               const cls = [
                 'area',
                 n > 0 ? 'has' : '',
-                watch.includes(a.name) || watch.includes(a.sido) ? 'watched' : '',
-                picked === a.name ? 'picked' : '',
+                watch.includes(a.id) || (view && watch.includes(view)) ? 'watched' : '',
+                picked === a.id ? 'picked' : '',
               ].join(' ')
               return (
                 <path
-                  key={a.sido + a.name}
+                  key={a.id}
                   className={cls}
                   d={a.d}
                   fillRule="evenodd"
                   tabIndex={0}
                   role="button"
                   aria-label={`${a.name} 공고 ${n}건`}
-                  onClick={() => setPicked(picked === a.name ? null : a.name)}
+                  onClick={() => pickArea(a.id)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      setPicked(picked === a.name ? null : a.name)
+                      pickArea(a.id)
                     }
                   }}
                 />
               )
             })}
-            {MAP.areas.map((a) => {
-              const n = count(a.name)
-              // 전체 보기에서는 서울 구 이름이 겹치므로 공고 수만 적는다
-              const named = view === 'seoul' || a.sido === GYEONGGI
-              if (!named && n === 0) return null
+            {areas.map((a) => {
+              const n = count(a.id)
               return (
                 <text
-                  key={a.sido + a.name}
+                  key={a.id}
                   className={n > 0 ? 'label has' : 'label'}
                   x={a.x}
                   y={a.y}
-                  fontSize={(view === 'all' ? 17 : 20) * Math.max(unit, 0.3)}
+                  fontSize={26}
                 >
-                  {named ? a.name.replace(/(?<=..)[시군구]$/, '') : ''}
+                  {mapName(a.name)}
                   {n > 0 ? ` ${n}` : ''}
                 </text>
               )
@@ -309,30 +330,34 @@ export default function MapHome({
           </svg>
           <p className="map-legend">
             <span className="key has" /> 공고 있음 <span className="key watched" /> 관심 지역 ·
-            지역을 누르면 그곳 공고만 봅니다
+            {view ? '시·군·구를 누르면 그곳 공고만 봅니다' : '시·도를 누르면 크게 봅니다'}
           </p>
         </div>
 
         <div className="map-panel">
           <div className="panel-head">
             <h2>
-              {picked ?? viewLabel} 공고 {listed.length}건
+              {picked ? areaLabel(picked) : view ? SHORT(view) : '전국'} 공고 {listed.length}건
             </h2>
-            {picked && (
-              <button type="button" className="link" onClick={() => setPicked(null)}>
-                전체 보기
+            {shown && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => (picked ? setPicked(null) : openSido(null))}
+              >
+                {picked && view ? `${SHORT(view)} 전체 보기` : '전국 보기'}
               </button>
             )}
           </div>
 
-          <div className="map-regions" role="group" aria-label="다른 시·도 공고">
-            {elsewhere.map((r) => (
+          <div className="map-regions" role="group" aria-label="시·도 고르기">
+            {REGIONS.map((r) => (
               <button
                 key={r}
                 type="button"
-                className={`pchip small${picked === r ? ' on' : ''}`}
+                className={`pchip small${view === r ? ' on' : ''}`}
                 aria-label={`${r} 공고 ${count(r)}건`}
-                onClick={() => setPicked(picked === r ? null : r)}
+                onClick={() => openSido(view === r ? null : r)}
               >
                 {SHORT(r)} {count(r)}
               </button>
@@ -342,7 +367,7 @@ export default function MapHome({
           <div className="watch">
             <p className="watch-title">관심 지역 알림</p>
             <div className="watch-add">
-              {[...(picked ? [picked] : []), SEOUL, GYEONGGI].map((area) => (
+              {watchable.map((area) => (
                 <button
                   key={area}
                   type="button"
@@ -351,7 +376,7 @@ export default function MapHome({
                   onClick={() => toggleWatch(area)}
                 >
                   {watch.includes(area) ? '✓ ' : '+ '}
-                  {isSido(area) ? `${SHORT(area)} 전체` : area}
+                  {areaLabel(area)}
                 </button>
               ))}
             </div>
@@ -359,7 +384,7 @@ export default function MapHome({
               <ul className="watch-list">
                 {watch.map((w) => (
                   <li key={w}>
-                    {w}
+                    {areaLabel(w)}
                     <button type="button" className="link" onClick={() => toggleWatch(w)}>
                       해제
                     </button>
@@ -367,7 +392,7 @@ export default function MapHome({
                 ))}
               </ul>
             ) : (
-              <p className="muted small">지도에서 구·시를 누른 뒤 관심 지역으로 등록하세요.</p>
+              <p className="muted small">지도에서 지역을 누른 뒤 관심 지역으로 등록하세요.</p>
             )}
             <p className="muted small">
               알림은 이 화면을 열어 둔 동안 1분마다 확인해요. 관심 지역은 이 브라우저에만 저장해요.
