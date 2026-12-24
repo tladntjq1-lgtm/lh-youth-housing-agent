@@ -128,7 +128,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 | `parents` | 2순위는 본인과 부모 소득·자산을 합산한다. `included: false`면 2순위 판정은 `unknown` (p3) |
 | `subscription_count` | 청약통장 납입 횟수. 동순위 배점용, 판정에는 안 쓴다 (p4) |
 | `max_monthly_rent`, `max_deposit` | 조건 검색 필터 |
-| `applied_pan_ids` | 이미 신청한 공고는 SILENT |
+| `applied_pan_ids` | 신청 이력. 이미 신청한 공고는 SILENT (`신청이력` 항목 fail). 공고 규칙 없이 알 수 있어 판정 사전 확인(`judge.py`의 희망 지역·신청 이력 확인)에서 먼저 본다. 평가 사례 S05-05a/b는 이것만 다르다. 대화 비서에서는 "이미 신청했어"라고 말하면 대화 동안만 넣는다 (8절) |
 
 ## 4. 판정 출력 `Decision`
 
@@ -169,7 +169,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 
 - `action`: `ACTION` / `SILENT` / `HOLD`.
 - `eligibility[].result`: `pass` / `fail` / `unknown`.
-- `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` 중 하나.
+- `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` / `성별` / `대상` / `사는 곳`(행복주택에서 1순위만 모집할 때, #164) 중 하나.
 - `eligible_rank`: 해당하는 가장 높은 순위(1~3). 자격이 없거나 모르면 `null`.
 - `action`이 `HOLD`이면 `missing_info`를 반드시 채운다. 예: `["부모 월소득 (2순위 판정)", "공고문 소득 기준표 쪽"]`.
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
@@ -261,3 +261,89 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 
 - `type`: `step` / `decision` / `approval_required` / `done` / `error`.
 - 승인·거절은 `POST /threads/{thread_id}/approval` 본문 `{"approval": "approved" | "rejected"}`로 보낸다.
+
+## 8. 대화 비서 `POST /api/chat` (화면·백엔드 공통 약속, #128)
+
+화면(채팅)과 백엔드(대화 에이전트)가 이 약속으로만 맞물린다. 바꿀 때는 양쪽이 함께 바꾼다.
+
+요청
+
+- 헤더 `X-Guest-Id` (게스트 ID, 6~40자 영문·숫자·`_`·`-`)
+- 본문 `{"conversation_id": string | null, "message": string}` (메시지 1~300자)
+- 첫 메시지는 `conversation_id: null`. 서버가 새 id를 만들어 `start`로 알려 준다.
+
+응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
+
+```json
+{"type": "start", "conversation_id": "c-..."}
+{"type": "step", "text": "조건을 알아들었어요"}
+{"type": "message", "text": "..."}
+{"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
+{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION|HOLD|SILENT", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
+{"type": "done"}
+{"type": "error", "message": "..."}
+```
+
+- `step`, `message`는 여러 번 올 수 있다. `results`는 올 때마다 목록 전체를 바꾼다.
+- 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
+- `ask.fields` 값: `birth`(출생 연도), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `home`(사는 곳, #164), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
+- 오류: 게스트 ID 형식 400, 다른 게스트의 대화 403, OpenAI 키 없음 503, 횟수 초과 429 (`Retry-After`).
+
+서버가 지키는 것
+
+- 판정 값(`action`, `rank`, `pages`)은 코드 판정(`judge_open_notices`) 그대로다. 모델은 조건을 알아듣고, 묻고, 설명만 한다.
+- 모델의 마지막 답에 판정에 없는 숫자, 실제와 다른 건수·순위가 있으면 서버가 코드로 쓴 문장으로 바꾼다.
+- 대화 조건은 서버 메모리에만 둔다. 마지막 메시지 뒤 30분이 지나면 지운다. DB와 로그에 남기지 않는다.
+
+## 8. 대화 비서 `POST /api/chat` (#128)
+
+화면(대화 창)과 백엔드가 맞물리는 약속이다. 바꾸려면 둘이 같이 바꾼다.
+
+- 요청: 헤더 `X-Guest-Id`, 본문 `{"conversation_id": string | null, "message": string}`.
+  첫 메시지는 `conversation_id`를 `null`로 보내고, 그 뒤로는 `start`에서 받은 값을 보낸다.
+- 응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
+
+```json
+{"type": "start", "conversation_id": "c-..."}
+{"type": "step", "text": "조건을 알아들었어요"}
+{"type": "delta", "text": "신청할 수 있는"}
+{"type": "message", "text": "..."}
+{"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
+{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
+{"type": "done"}
+{"type": "error", "message": "..."}
+```
+
+- `start`: 매 메시지의 첫 이벤트. 첫 메시지에서 새 id를 만든다.
+- `step`: 진행 상황. 여러 번 올 수 있다. 첫 `step`은 모델을 부르기 전에 바로 보낸다.
+- `delta`: 마지막 답의 글 조각 (#146). 모델이 쓰는 대로 먼저 보낸다. 화면은 이어 붙여 임시로 보여 주다가 다음 이벤트가 오면 지운다.
+  검사를 거친 최종 답은 뒤따르는 `message`로 다시 온다 (검사에 걸리면 글이 바뀔 수 있다). 모르는 화면은 무시해도 된다.
+- `message`: 비서의 말. 여러 번 올 수 있다 (알아들은 조건 → 판정 설명).
+- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `home`, `region` 중에서 고른다.
+  화면은 `examples`를 눌러 바로 답할 수 있게 보여 줘도 된다. 답이 오면 같은 대화에서 다시 판정한다.
+  `fields`가 `["approve"]`이면 캘린더 파일을 만들지 승인을 묻는 것이다 (#140). `examples`는 `["캘린더 만들어 줘", "지금은 안 만들래"]`.
+- `results`: 열린 공고 판정 목록. 올 때마다 목록 전체를 바꾼다. `action`, `rank`, `pages`는 코드 판정 값 그대로다.
+  `agency`는 `LH` 또는 `SH`. 마감된 공고는 넣지 않는다.
+- `done`: 마지막 이벤트. `error` 뒤에도 온다.
+- 돈은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
+- 오류: 게스트 형식이 틀리면 400, 다른 게스트의 대화면 403, 횟수 초과면 429 (`Retry-After`), OpenAI 키가 없으면 503.
+
+지키는 것
+
+- 판정(신청 가능 여부, 순위, 쪽수)과 숫자 비교는 코드가 한다. 모델은 조건을 알아듣고, 묻고, 설명만 한다.
+- 모델의 마지막 말에 판정에 없는 숫자·건수·순위가 있으면 서버가 코드로 쓴 문장으로 바꾼다.
+- 신청할 수 있는 공고가 나오면 비서가 그중 하나의 접수 일정·준비 서류·캘린더 초안을 스스로 챙겨 `message`로 보여 주고,
+  `ask`(`fields: ["approve"]`)로 승인을 묻는다 (#140). 모델이 빼먹으면 서버가 마감이 가장 가까운 공고를 챙긴다.
+- 캘린더 파일은 사용자가 승인해야 만든다. 승인 여부는 사용자의 답을 코드가 읽어 정하고(모델을 부르지 않는다),
+  승인하면 발송함에 `.ics`를 만들어 `message`에 받을 주소(`/api/outbox/{id}`)를 준다. 조건이 바뀌어 그 공고를
+  신청할 수 없게 되면 승인 대기 초안은 지운다.
+- '월소득 300이면?'처럼 가정해서 물으면 대화 조건을 바꾸지 않고 가정한 조건으로 판정해, 바뀌는 공고를 코드 문장(`message`)으로
+  보여 준다 (#142). `results`는 보내지 않는다(목록은 지금 조건 그대로). 가정 결과 설명은 모델 말 대신 코드 문장을 쓴다.
+- 공고문 내용 질문은 조정자가 `task`로 `notice-reader` 서브에이전트에게 맡긴다 (#144). 맡기는 순간 `step`을 보낸다.
+- 한 메시지에서 할 일 적기, 조건 해석, 판정, 되묻기, 신청 준비는 한 번씩만 한다 (#146). 신청 준비 뒤에는 마지막 답만 쓴다.
+  신청 이력 표시(`mark_applied`)는 사용자가 그 메시지에서 신청했다고 말했을 때만 하고, 표시한 뒤에는 다시 판정할 수 있다.
+  신청 준비는 Deep Agents 작업 파일(`/chat/<대화>/<공고>/checklist.md`, `calendar-draft.ics`, `decision.json`)로도 남는다.
+  작업 파일은 그 메시지의 에이전트 상태에만 있다 (디스크·DB에 쓰지 않는다).
+- 대화 조건은 서버 메모리에만 두고, 마지막 메시지 뒤 30분이 지나면 지운다. DB와 로그에 남기지 않는다.
+  LangSmith 추적에는 남으므로 공개 서버에서는 가짜 프로필로만 시험한다.
+- '이미 신청한 공고'라고 말하면 그 공고를 신청 이력(3절 `applied_pan_ids`)에 넣고 다시 판정한다. 그 공고는 `SILENT`가 된다.

@@ -1,0 +1,52 @@
+# 새 공고 승인·반려 (#164)
+# collect.yml이 올린 이슈에 사람이 '공고 승인' 또는 '공고 반려' 라벨을 붙이면 돈다.
+# 라벨은 저장소 협업자만 붙일 수 있다. 다른 사람이 만든 이슈는 제목이 같아도 받지 않는다.
+name: 새 공고 승인
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  # 이슈마다 따로 둔다. 한 묶음이면 연달아 승인할 때 기다리던 승인이 취소된다.
+  group: notice-review-${{ github.event.issue.number }}-${{ github.event.label.name }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.event.issue.user.login == 'github-actions[bot]' &&
+      (github.event.label.name == '공고 승인' || github.event.label.name == '공고 반려')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+      LANGSMITH_TRACING: "false"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: ${{ github.event.issue.title }}
+      NUMBER: ${{ github.event.issue.number }}
+      CMD: ${{ github.event.label.name == '공고 승인' && 'approve' || 'reject' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r backend/requirements.txt
+      - name: 승인 또는 반려
+        working-directory: backend
+        run: |
+          set +e
+          python -m app.collect "$CMD" --title "$TITLE" > ../result.txt
+          code=$?
+          cd ..
+          cat result.txt
+          [ -s result.txt ] || echo "처리하지 못했어요. Actions 기록을 봐 주세요." > result.txt
+          gh issue comment "$NUMBER" --body-file result.txt
+          if [ $code -eq 0 ]; then gh issue close "$NUMBER"; fi
+          exit $code

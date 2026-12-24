@@ -23,6 +23,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from . import published
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .contracts import ParentsInfo, UserProfile
 from .graph import build_graph, config_for, default_checkpointer, resume, start
@@ -45,6 +46,7 @@ STEP_MESSAGES = {
 app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
+published.refresh_later()  # 서버가 뜨면 승인된 새 공고부터 받는다 (#164)
 limiter = RateLimiter()
 # 메일 보내기(#112)는 따로, 더 좁게 센다. 공개 서버에서 남에게 메일을 퍼붓는 데 쓰이지 않게 막는다.
 mail_limiter = RateLimiter(
@@ -499,6 +501,13 @@ def mail(
         raise HTTPException(
             502, "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요"
         ) from None
+    if mailer.is_mock():
+        return {
+            "sent": False,
+            "mock": True,
+            "to": mailer.mask(to),
+            "preview": mailer.preview(msg),
+        }
     return {"sent": True, "to": mailer.mask(to)}
 
 
@@ -518,6 +527,16 @@ def outbox_file(out_id: str) -> FileResponse:
         path, media_type="text/calendar", filename=f"lh-schedule-{out_id}.ics"
     )
 
+
+from .chat_api import router as chat_router  # 대화 비서 (#128)
+
+app.include_router(chat_router)
+
+from .auth import router as auth_router  # 로그인 (#150)
+from .mail_api import router as mail_router  # 메일로 바로 받기 (#150)
+
+app.include_router(auth_router)
+app.include_router(mail_router)
 
 # 배포 (#13): 빌드한 화면(frontend/dist)이 있으면 같은 주소에서 함께 내보낸다.
 # /api 경로를 모두 등록한 뒤에 붙여야 API가 가려지지 않는다. 개발 중에는 Vite(5173)가 화면을 맡는다.

@@ -8,9 +8,9 @@ cd backend
 ..\.venv\Scripts\python -m pytest tests/test_eval_cases.py -q
 ```
 
-## 지금 있는 사례 (27개)
+## 지금 있는 사례 (29개)
 
-공고 두 개를 쓴다. 서울 청년 매입임대 26년 4차 `2015122300021160`(20개), 경기북부 청년 매입임대 26년 3차 `2015122300021154`(7개, 표의 **경기** 표시).
+공고 두 개를 쓴다. 서울 청년 매입임대 26년 4차 `2015122300021160`(20개), 경기북부 청년 매입임대 26년 3차 `2015122300021154`(9개, 표의 **경기** 표시).
 경기북부 판정 규칙 `data/manual/notices/2015122300021154.json`은 공고 조사 서브에이전트(#14)가 뽑은 값을 사람이 공고문 PDF와 대조해 확인한 것이다.
 
 | 사례 | 담당 | 내용 | 정답 |
@@ -30,6 +30,7 @@ cd backend
 | S05-02a / b | 심우섭 | 부모만 주택 소유 / 본인 주택 소유 | ACTION 2순위 / SILENT |
 | S05-03a / b | 심우섭 | **경기** 1986.12.11. 출생 / 1986.12.10. 출생 (출생일 범위 첫날 경계) | ACTION / SILENT |
 | S05-04a / b | 심우섭 | **경기** 희망 지역에 경기도 있음 / 서울만 | ACTION / SILENT |
+| S05-05a / b | 심우섭 | **경기** 이 공고에 아직 신청 안 함 / 이미 신청함 (신청 이력만 다름) | ACTION / SILENT |
 | S02-01 | 장충만 | 승인 후 같은 해시로 다시 도착 | SILENT, 검색 없음, 발송 추가 0건 |
 | S02-02 | 심우섭 | 승인 대기 중 같은 공고가 다시 도착 | 검색 없음, 승인 대기 유지, 승인 후 발송 1건 |
 | S03-01 | 장충만 | 승인 대기 중 정정(v2) 도착 | v1 무효, 다시 판정해 승인 대기 |
@@ -57,6 +58,25 @@ cd backend
 | `action_match` | 마지막 판정 action이 정답과 같은가 (행동 일치율) |
 | `rank_match` | 정답에 순위가 있으면 순위가 같은가 |
 | `hit_at_3` | 사례의 근거 문장마다 "{근거 이름} 기준"으로 검색해 상위 3개 안에 그 쪽 문장이 나오는 비율. 근거가 없는 사례는 점수 없음 |
+
+### 12/21 실험 결과 (사례 29개, 설정 `hybrid_filter`)
+
+실험 `lh-agent-eval-hybrid_filter-c520b259`: 행동 일치율 1.0 (29/29), 순위 일치율 1.0, 근거 Hit@3 0.74.
+여기 Hit@3은 사례마다 적어 둔 근거 문장을 "{근거 이름} 기준" 한 줄로 찾은 값이라, 검색 질문 49개로 잰 Hit@3(0.959, docs/improvement-plan.md)과 다른 수치다.
+
+시나리오마다 대표 사례 하나의 실행 기록 (공개 링크, 가짜 프로필):
+
+| 시나리오 | 사례 | 기대 | 실제 | 실행 기록 |
+| --- | --- | --- | --- | --- |
+| S01 정상 | S01-01 27세 1인, 본인 소득 250만원 | ACTION 3순위 | ACTION 3순위 | [S01-01](https://apac.smith.langchain.com/public/734da54d-a94b-4a6a-a5b7-0e991ce275b6/r) |
+| S02 중복 | S02-01 승인 뒤 같은 공고가 다시 도착 | SILENT, 발송 추가 0건 | SILENT | [S02-01](https://apac.smith.langchain.com/public/974bbb00-0674-4249-a37c-47528529aec6/r) |
+| S03 정정 | S03-01 승인 대기 중 정정(v2) 도착 | v1 무효, 다시 판정해 ACTION | ACTION 3순위 | [S03-01](https://apac.smith.langchain.com/public/106a25eb-6559-421b-bcca-68aba2ff0d39/r) |
+| S04 근거 부족 | S04-01 본인 3순위 초과, 부모 정보 없음 | HOLD (부모 정보) | HOLD | [S04-01](https://apac.smith.langchain.com/public/6e22e9f3-b791-428d-a8d9-9273ecb0bf8b/r) |
+| S05 개인화 (이력) | S05-05b S05-05a와 같은 사람, 이 공고에 이미 신청함 | SILENT (S05-05a는 ACTION) | SILENT | [S05-05b](https://apac.smith.langchain.com/public/61029933-4ff4-4f0e-9bf3-4237c7c5bb09/r) |
+| S06 승인 | S06-01 ACTION 승인 | ACTION, 캘린더 1건 | ACTION 3순위 | [S06-01](https://apac.smith.langchain.com/public/507005e7-53d8-4f79-9fad-b9addcdd3e82/r) |
+| S07 거절 | S07-01 ACTION 거절 | ACTION, 캘린더 0건 | ACTION 3순위 | [S07-01](https://apac.smith.langchain.com/public/9f0c43e7-5832-4189-bd56-23712137ff70/r) |
+
+발송함 건수(S02, S06, S07)와 승인 무효(S03)는 LangSmith 평가 함수가 아니라 `backend/tests/test_eval_cases.py`가 확인한다.
 
 실험 1의 Hit@3은 질문 49개짜리 `eval/retrieval.json`으로 따로 잰다(`app.cli eval`). 데이터셋의 `hit_at_3`은 사례 근거 이름을 그대로 질문으로 써서 더 낮게 나온다.
 

@@ -154,6 +154,8 @@ if (-not $envVars) {
     $envVars["DATABASE_URL"] = $neon
     $envVars["CHECKPOINT_URL"] = $neon
 }
+# 공개 서버는 언제나 모의 발송이다 (#129, #133). .env에 메일 계정이 있어도 실제 메일을 보내지 않는다.
+$envVars["MAIL_MODE"] = "mock"
 Write-Host ("넣을 환경변수: " + (($envVars.Keys | Sort-Object) -join ", "))
 
 if ($DryRun) {

@@ -1,0 +1,369 @@
+"""새 공고 자동 수집 (#164). GitHub Actions가 매일 한 번 돌린다 (.github/workflows/collect.yml).
+
+1. LH 공고 목록에서 서울·경기 열린 공고를 찾아 '직접 확인' 목록을 새로 만든다.
+2. 청년 매입임대와 행복주택의 새 공고·정정 공고를 DB에 적재한다.
+3. 공고 조사 에이전트가 판정 규칙 초안을 만든다. 인용문과 숫자는 코드가 원문과 대조한다.
+4. 초안마다 확인표(md)를 쓴다. 워크플로가 이것으로 이슈를 연다.
+5. 사람이 이슈에 '공고 승인' 라벨을 붙이면 approve가 돈다. 그때부터 서버가 판정에 쓴다 (published.py).
+
+cd backend
+..\\.venv\\Scripts\\python -m app.collect run --out ..\\var\\review   # 수집 + 초안 + 확인표
+..\\.venv\\Scripts\\python -m app.collect approve 2015122300021142 1
+..\\.venv\\Scripts\\python -m app.collect reject 2015122300021142 1
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from .agents import tools as agent_tools
+from .agents.rules import missing_rules
+from .config import MANUAL_DIR
+from .ingest import lh, store
+from .ingest.pipeline import EVENTS_DIR, ingest_row, order_rows, write_event
+from .other_notices import listing_from_rows
+
+KST = dt.timezone(dt.timedelta(hours=9))
+# 한 번에 만드는 초안 수. 공고가 한꺼번에 몰려도 모델 비용이 튀지 않게 막는다. 나머지는 다음 날 만든다.
+MAX_DRAFTS = int(os.getenv("COLLECT_MAX_DRAFTS", "5"))
+
+# 자격 틀이 달라 초안을 만들지 않는 공고. '직접 확인' 목록에만 보여 준다.
+OTHER_FRAME = ("기숙사형", "기관공급", "완화", "신혼", "신생아", "동호지정")
+
+
+def kind_of(title: str, supply_type: str) -> str | None:
+    """초안을 만들 수 있는 유형: youth(청년 매입임대), happy(행복주택). 아니면 None."""
+    if any(w in title for w in OTHER_FRAME):
+        return None
+    if supply_type == "행복주택":
+        return "happy"
+    if supply_type == "매입임대" and "청년" in title:
+        return "youth"
+    return None
+
+
+def is_open(apply_end: str | None, today: dt.date) -> bool:
+    return apply_end is None or apply_end[:10] >= today.isoformat()
+
+
+def has_manual_rules(pan_id: str, version: int) -> bool:
+    path = MANUAL_DIR / "notices" / f"{pan_id}.json"
+    if not path.exists():
+        return False
+    return json.loads(path.read_text(encoding="utf-8")).get("version", 1) == version
+
+
+def make_draft(conn, event: dict, research=None) -> dict:
+    """에이전트에게 규칙을 뽑게 하고 초안으로 저장한다. 만든 규칙 파일은 지운다.
+    남겨 두면 같은 PC의 판정이 승인 안 된 규칙을 쓰기 때문이다."""
+    if research is None:
+        from .agents.subagents import research
+    pan_id, version = event["pan_id"], event["version"]
+    # 기준일 대조에 이벤트 파일이 필요하다. 다른 날 적재한 공고면 없어서 잠깐 만들었다가 지운다
+    event_file = EVENTS_DIR / f"{event['event_id']}.json"
+    borrowed = not event_file.exists()
+    if borrowed:
+        write_event(event)
+    rules_file = agent_tools.fs_path(agent_tools.rules_path(pan_id, version))
+    rules_file.unlink(missing_ok=True)
+    happy = kind_of(event["title"], event["supply_type"]) == "happy"
+    try:
+        research(pan_id, version, happy=happy)
+    finally:
+        if borrowed:
+            event_file.unlink(missing_ok=True)
+    if not rules_file.exists():
+        raise RuntimeError("에이전트가 규칙을 저장하지 않음")
+    rules = json.loads(rules_file.read_text(encoding="utf-8"))
+    dropped_file = rules_file.with_name("rejected.json")
+    dropped = json.loads(dropped_file.read_text(encoding="utf-8"))
+    rules_file.unlink()
+    store.save_draft(conn, pan_id, version, rules, dropped)
+    return rules
+
+
+def run(
+    conn, rows: list[dict], embedder, today: dt.date, research=None, ingest=ingest_row
+) -> int:
+    """수집 한 번. 돌려주는 값은 실패한 공고 수."""
+    store.save_listing(conn, today, listing_from_rows(rows))
+    failed = made = 0
+    for row in order_rows(rows):
+        f = lh.row_fields(row)
+        if not is_open(f["apply_end"], today) or not kind_of(
+            f["title"], f["supply_type"]
+        ):
+            continue
+        name = f"{row['PAN_ID']} {f['title'][:45]}"
+        try:
+            r = ingest(conn, row, embedder)
+            print(f"{r.event_type:10} v{r.version} {name}")
+            latest = store.latest_version(conn, r.pan_id)
+            if r.event_type == "skipped" or not latest or latest[0] != r.version:
+                continue  # 공고문 PDF가 없거나, 정정으로 바뀐 옛 공고
+            if has_manual_rules(r.pan_id, r.version) or store.get_rules(
+                conn, r.pan_id, r.version
+            ):
+                continue
+            if made >= MAX_DRAFTS:
+                print("  초안은 다음에 만듦 (하루 상한)")
+                continue
+            made += 1
+            rules = make_draft(
+                conn, store.load_event(conn, r.pan_id, r.version), research
+            )
+            print(f"  규칙 초안 저장, 못 뽑은 항목: {missing_rules(rules) or '없음'}")
+        except Exception as exc:  # noqa: BLE001  한 건이 실패해도 나머지는 계속
+            failed += 1
+            # 연결 주소나 키가 섞일 수 있는 예외 글은 남기지 않는다. 이 기록은 누구나 볼 수 있다.
+            print(f"실패       {name}: {type(exc).__name__}")
+    return failed
+
+
+# ---------- 사람이 볼 확인표 ----------
+
+
+WHO = {
+    "always": "모두",
+    "student": "대학생",
+    "student_university": "대학생",
+    "job_seeker": "취업준비생",
+    "student_job_seeker": "취업준비생",
+    "no_subscription": "청약통장 미가입자",
+    "has_subscription": "청약통장 가입자",
+    "rank1": "1순위",
+    "rank2": "2순위",
+}
+
+
+def _won(n) -> str:
+    return "제한 없음" if n is None else f"{n:,}원"
+
+
+def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
+    """(항목, 뽑은 값, 쪽이 든 dict, 인용문)"""
+    out = []
+    if rules.get("kind") == "happy_housing":
+        g = rules.get("groups", {})
+        if u := g.get("university"):
+            table = ", ".join(
+                f"{k}인 {_won(v)}" for k, v in u["income_by_household"].items()
+            )
+            out.append(("대학생 소득 (부모 합산)", table, u, u["quotes"]["소득"]))
+            out.append(
+                (
+                    "대학생 자산",
+                    f"{_won(u['total_assets_max'])}, 자동차 없음",
+                    u,
+                    u["quotes"]["자산"],
+                )
+            )
+        if y := g.get("youth"):
+            out.append(
+                (
+                    "청년 나이",
+                    f"{y['birth_from']} ~ {y['birth_to']} 출생",
+                    {"page": y["age_page"]},
+                    y["quotes"]["나이"],
+                )
+            )
+            out.append(
+                ("청년 소득 (본인)", _won(y["income_max"]), y, y["quotes"]["소득"])
+            )
+            out.append(
+                (
+                    "청년 자산",
+                    f"총자산 {_won(y['total_assets_max'])}, 자동차 {_won(y['car_value_max'])}",
+                    y,
+                    y["quotes"]["자산"],
+                )
+            )
+        if r := rules.get("residence_rank"):
+            out.append(("1순위 지역", r["labels"]["1"], r, r["quote"]))
+            if only := r.get("rank1_only"):
+                out.append(
+                    ("모집하는 순위", "**1순위만 모집**", only, only["quote"])
+                )
+            else:
+                out.append(("2순위 지역", r["labels"]["2"], {}, ""))
+    else:
+        if a := rules.get("birth_date_range"):
+            out.append(("나이", f"{a['from']} ~ {a['to']} 출생", a, a["quote"]))
+        if r := rules.get("rank1"):
+            out.append(("1순위", "수급자·차상위·한부모", r, r["quote"]))
+        if r := rules.get("rank2"):
+            table = ", ".join(
+                f"{k}인 {_won(v)}" for k, v in r["income_by_household"].items()
+            )
+            out.append(("2순위 소득 (부모 합산)", table, r, r["income_quote"]))
+            out.append(
+                (
+                    "2순위 자산",
+                    f"총자산 {_won(r['total_assets_max'])}, 자동차 {_won(r['car_value_max'])}",
+                    r,
+                    r["asset_quote"],
+                )
+            )
+        if r := rules.get("rank3"):
+            out.append(
+                ("3순위 소득 (본인)", _won(r["income_max"]), r, r["income_quote"])
+            )
+            out.append(
+                (
+                    "3순위 자산",
+                    f"총자산 {_won(r['total_assets_max'])}, 자동차 {_won(r['car_value_max'])}",
+                    r,
+                    r["asset_quote"],
+                )
+            )
+    for key, label in (("unmarried", "혼인"), ("homeless", "무주택")):
+        if x := rules.get(key):
+            out.append((label, x.get("rule", "필요"), x, x["quote"]))
+    return out
+
+
+def _cell(text: str, limit: int = 160) -> str:
+    text = " ".join(str(text).replace("|", " ").split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def review_title(event: dict) -> str:
+    return f"[공고 확인] {event['title']} ({event['pan_id']} v{event['version']})"
+
+
+def parse_title(title: str) -> tuple[str, int] | None:
+    m = re.search(r"\((\d{10,20}) v(\d{1,3})\)\s*$", title)
+    return (m[1], int(m[2])) if m else None
+
+
+def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
+    """이슈 본문. 뽑은 값마다 공고문 쪽과 원문을 붙여 사람이 PDF와 대조할 수 있게 한다."""
+    pdf = next((a for a in event["attachments"] if "pdf" in a["kind"]), None)
+    lacking = missing_rules(rules)
+    lines = [
+        "새 공고의 판정 규칙 초안이에요. 승인 전에는 '직접 확인' 목록에만 보여요.",
+        "**공고문과 대조한 뒤** 맞으면 `공고 승인`, 틀리면 `공고 반려` 라벨을 붙여 주세요.",
+        "",
+        f"- 접수 마감: {event.get('apply_end') or '모름'} · {event['region']} · {event['supply_type']}",
+        f"- [공고 화면]({event['detail_url']})"
+        + (f" · [공고문 PDF]({pdf['url']})" if pdf else ""),
+        "",
+    ]
+    if lacking:
+        lines += [
+            f"> 못 뽑은 항목이 있어 승인할 수 없어요: {', '.join(lacking)}",
+            "",
+        ]
+    lines += ["| 항목 | 뽑은 값 | 쪽 | 공고문 원문 |", "|---|---|---|---|"]
+    for name, value, where, quote in _rows_of(rules["rules"]):
+        lines.append(
+            f"| {name} | {_cell(value, 400)} | {where.get('page', '')} | {_cell(quote)} |"
+        )
+    lines += ["", "| 일정 | 때 | 쪽 |", "|---|---|---|"]
+    for s in rules["schedule"]:
+        when = s["start"][:16].replace("T", " ")
+        if s.get("end"):
+            when += " ~ " + s["end"][:16].replace("T", " ")
+        lines.append(f"| {_cell(s['name'])} | {when} | {s['page']} |")
+    lines += ["", "| 서류 | 누가 | 쪽 |", "|---|---|---|"]
+    for d in rules["documents"]:
+        lines.append(f"| {_cell(d['name'])} | {WHO[d['when']]} | {d['page']} |")
+    if dropped:
+        lines += ["", "코드가 버린 항목 (원문과 맞지 않음):", ""]
+        lines += [
+            f"- {x['field']}: {x['reason']} · {_cell(x['quote'], 80)}" for x in dropped
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def write_reviews(conn, out: Path, today: dt.date) -> int:
+    """확인을 기다리는 초안을 모두 파일로 쓴다. 이미 이슈가 있는지는 워크플로가 제목으로 본다."""
+    out.mkdir(parents=True, exist_ok=True)
+    waiting = store.drafts(conn, today)
+    for pan_id, version in waiting:
+        event = store.load_event(conn, pan_id, version)
+        r = store.get_rules(conn, pan_id, version)
+        base = out / f"{pan_id}-v{version}"
+        base.with_suffix(".title").write_text(review_title(event), encoding="utf-8")
+        base.with_suffix(".md").write_text(
+            review_text(event, r["rules"], r["dropped"]), encoding="utf-8"
+        )
+    return len(waiting)
+
+
+# ---------- 승인·반려 ----------
+
+
+def decide(conn, pan_id: str, version: int, status: str) -> tuple[bool, str]:
+    """(됐나, 알림 글). 못 뽑은 항목이 있거나 더 새 버전이 있으면 승인하지 않는다."""
+    r = store.get_rules(conn, pan_id, version)
+    if r is None:
+        return False, f"초안이 없어요: {pan_id} v{version}"
+    if status == "approved":
+        if lacking := missing_rules(r["rules"]):
+            return False, f"못 뽑은 항목이 있어 승인할 수 없어요: {', '.join(lacking)}"
+        latest = store.latest_version(conn, pan_id)
+        if latest and latest[0] != version:
+            return (
+                False,
+                f"정정공고 v{latest[0]}이 나왔어요. 새 초안을 확인해 주세요.",
+            )
+    store.review(conn, pan_id, version, status)
+    if status == "approved":
+        return True, "승인했어요. 사이트에는 10분쯤 뒤부터 판정 결과가 보여요."
+    return True, "반려했어요. '직접 확인' 목록에만 보여요."
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m app.collect")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="수집하고 초안을 만든다")
+    r.add_argument("--out", type=Path, help="확인표를 쓸 폴더")
+    for name in ("approve", "reject"):
+        a = sub.add_parser(name)
+        a.add_argument("pan_id", nargs="?")
+        a.add_argument("version", nargs="?", type=int)
+        a.add_argument("--title", help="이슈 제목에서 공고 번호와 버전을 읽는다")
+    args = p.parse_args(argv)
+
+    conn = store.connect()
+    store.init_schema(conn)
+    if args.cmd != "run":
+        target = (
+            parse_title(args.title) if args.title else (args.pan_id, args.version or 1)
+        )
+        if not target or not target[0]:
+            print("공고 번호를 읽지 못했어요.")
+            return 1
+        ok, text = decide(
+            conn, *target, "approved" if args.cmd == "approve" else "rejected"
+        )
+        print(text)
+        return 0 if ok else 1
+
+    from .ingest.embed import OpenAIEmbedder
+
+    today = dt.datetime.now(KST).date()
+    key = os.environ["DATA_GO_KR_SERVICE_KEY"].strip()
+    try:
+        rows = lh.list_notices(key, today=today)
+    except Exception as exc:  # noqa: BLE001  예외 글에 서비스 키가 든 주소가 있다
+        print(f"LH 공고 목록을 받지 못했어요: {type(exc).__name__}")
+        return 1
+    if not rows:
+        print("LH 공고 목록이 비어 있어요. 목록을 바꾸지 않아요.")
+        return 1
+    failed = run(conn, rows, OpenAIEmbedder(), today)
+    if args.out:
+        print(f"확인을 기다리는 초안 {write_reviews(conn, args.out, today)}건")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

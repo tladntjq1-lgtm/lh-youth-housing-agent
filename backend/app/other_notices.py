@@ -3,7 +3,8 @@
 판정 규칙을 정리한 공고(청년 매입임대, 기숙사형, 부천 행복주택)가 아닌 서울·경기 공고를 목록에 보여 준다.
 자격은 유형마다 틀이 달라 판정하지 않고, 유형별로 누가 대상인지와 공고문에서 확인할 곳을 알려 준다.
 
-- 목록은 data/manual/other_notices.json 스냅숏이다. 공개 서버에는 공공데이터 키가 없어서 적재할 때 만든다.
+- 목록은 매일 수집(collect.py, #164)이 DB에 두고 서버가 var로 내려받는다 (published.py).
+  받은 것이 없으면 data/manual/other_notices.json 스냅숏을 쓴다. 공개 서버에는 공공데이터 키가 없다.
   새로 만들기: cd backend && ..\\.venv\\Scripts\\python -m app.other_notices
 - SH·GH 공고는 data/manual/other_notices_{sh,gh}.json에 따로 두고 LH 목록과 합쳐 읽는다 (#113, #114).
   공고 번호는 'SH-...', 'GH-...'로 시작하고, agency 칸이 없으면 LH로 본다.
@@ -18,6 +19,7 @@ import os
 
 from pydantic import BaseModel, Field
 
+from . import published
 from .config import MANUAL_DIR
 from .places import find_places
 
@@ -224,28 +226,25 @@ def load_other_notices(
 
 
 def _rows() -> list[dict]:
-    """LH 스냅숏과 SH·GH 목록을 합친다. 파일이 없으면 건너뛴다."""
-    rows: list[dict] = []
-    for agency, path in [("LH", SNAPSHOT), *AGENCY_SNAPSHOTS.items()]:
+    """LH 목록(매일 수집한 것이 있으면 그것)과 SH·GH 목록을 합친다. 같은 공고는 먼저 읽은 것만 쓴다."""
+    first = published.LISTING if published.LISTING.exists() else SNAPSHOT
+    rows: dict[str, dict] = {}
+    for agency, path in [("LH", first), *AGENCY_SNAPSHOTS.items()]:
         if not path.exists():
             continue
         for r in json.loads(path.read_text(encoding="utf-8"))["notices"]:
-            rows.append({**r, "agency": r.get("agency") or agency})
-    return rows
+            rows.setdefault(r["pan_id"], {**r, "agency": r.get("agency") or agency})
+    return list(rows.values())
 
 
 def _base(title: str) -> str:
     return " ".join(title.replace("[정정공고]", "").split())
 
 
-def refresh() -> int:
-    """LH 공고 목록 API로 스냅숏을 다시 만든다 (적재하는 PC에서)."""
-    from dotenv import load_dotenv
-
+def listing_from_rows(rows: list[dict]) -> list[dict]:
+    """LH 공고 목록 API의 행을 '직접 확인' 목록으로 옮긴다. 상가·토지 등은 뺀다."""
     from .ingest import lh
 
-    load_dotenv(MANUAL_DIR.parents[1] / ".env")
-    rows = lh.list_notices(os.environ["DATA_GO_KR_SERVICE_KEY"].strip())
     notices = []
     for row in rows:
         f = lh.row_fields(row)
@@ -264,6 +263,18 @@ def refresh() -> int:
                 "detail_url": f.get("detail_url"),
             }
         )
+    return notices
+
+
+def refresh() -> int:
+    """LH 공고 목록 API로 스냅숏을 다시 만든다 (적재하는 PC에서)."""
+    from dotenv import load_dotenv
+
+    from .ingest import lh
+
+    load_dotenv(MANUAL_DIR.parents[1] / ".env")
+    rows = lh.list_notices(os.environ["DATA_GO_KR_SERVICE_KEY"].strip())
+    notices = listing_from_rows(rows)
     SNAPSHOT.write_text(
         json.dumps(
             {"made_at": dt.date.today().isoformat(), "notices": notices},

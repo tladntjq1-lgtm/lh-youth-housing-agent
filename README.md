@@ -14,6 +14,7 @@
 | 알림 (필수) | 프로필만 저장해 둔다 | 새 공고나 정정이 오면 자동 판정, ACTION / SILENT / HOLD |
 | 조건 검색 (추가) | "월세 30만원 이하, 서울·경기, 내 조건에 맞는 공고" | 열린 공고 전체를 판정해 해당 / 미해당 / 확인 필요로 나눔 |
 | 자격 질문 (추가) | "이 공고 나 해당돼? 왜 안 돼?" | 판정과 근거 조항(공고문 쪽수)을 인용해 답함 |
+| 대화 비서 (추가) | "99년생이고 서울 살아, 월 250 벌어"처럼 말로 | 조건을 알아듣고 열린 공고를 판정, 빠진 정보는 되묻고 답을 받아 다시 판정, 공고문 쪽수로 답함 |
 
 판정 결과는 세 가지다.
 
@@ -77,6 +78,31 @@ docs/           팀 문서 (역할, 일정, 약속, 개선 계획, 작업 일지
 | [docs/daily/](docs/daily/) | 하루 작업 일지 |
 
 ## 실행 방법
+
+### 심사용 재현 순서 (가짜 프로필만 씀)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r backend\requirements.txt pytest
+copy .env.example .env   # OPENAI_API_KEY, LANGSMITH_API_KEY를 넣는다 (LangSmith는 APAC 엔드포인트)
+cd backend
+..\.venv\Scripts\python -m pytest -q                         # 0. 시나리오 시험 (키 없이 돈다)
+..\.venv\Scripts\python -m app.cli agent --profile guest-a   # 1. Deep Agents: 계획 → 공고 조사 → 자격 판정 → 일정·서류
+..\.venv\Scripts\python -m app.cli run --profile guest-a     # 2. ACTION 3순위, 승인 대기에서 멈춤
+..\.venv\Scripts\python -m app.cli run --profile guest-b     #    SILENT (소득 초과)
+..\.venv\Scripts\python -m app.cli run --profile guest-c     #    HOLD (부모 정보 없음)
+..\.venv\Scripts\python -m app.cli resume --thread guest-a:2015122300021160 --approval approved   # 3. 승인 뒤 이어서 캘린더 파일
+..\.venv\Scripts\python -m app.cli chat                      # 4. 대화 비서: 조건 해석 → 판정 → 되묻기 → 답 받아 다시 판정
+..\.venv\Scripts\python -m app.cli chat "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 기준 12/15" "첫 번째 공고 소득 기준이 몇 쪽에 있어?"
+```
+
+- 서울 예제 공고 두 건(청년 매입임대·기숙사형 26년 4차)은 12/16에 마감해서, 열린 공고를 보는 기능(조건 검색, 대화 비서, 카카오)은 **12/15 기준**으로 봐야 같은 결과가 나온다. 대화 비서에는 '기준 12/15'를 붙이고, `POST /api/open-notices`에는 `"today": "2026-12-15"`를 넣는다. `run`/`resume`은 공고 도착 시각으로 보므로 날짜와 상관없다.
+- 다시 돌리려면 `app.cli reset --thread guest-a:2015122300021160`으로 체크포인트를 지운다 (안 지우면 같은 공고를 중복으로 보고 SILENT).
+- 대화 비서 API는 `POST /api/chat` (SSE). 이벤트 형식은 [docs/contracts.md](docs/contracts.md) 8절. 실제 모델로 세 번 주고받은 기록(가짜 프로필): [LangSmith 공개 실행](https://apac.smith.langchain.com/public/08908919-7418-4959-8d87-fdeb146b57f2/r)
+- 시나리오 7개 평가 결과와 실행 기록: [eval/README.md](eval/README.md)의 '12/21 실험 결과'.
+- 대화 비서는 판정을 하지 않는다. 판정과 숫자 비교는 코드(`judge.py`, `open_notices.py`)가 하고, 모델이 건수·순위·숫자를 바꿔 말하면 서버가 코드 문장으로 바꾼다.
+
+### 자세한 실행
 
 **얇은 전체 흐름**(#32): 서울 청년 매입임대 공고 1건으로 이벤트 → 검색 → 판정 → 승인 → 모의 발송함까지 돈다. 검색은 공고문 PDF에서 자동으로 만든 청크를 찾고(#11), 판정 규칙은 아직 사람이 정리한 `data/manual/`을 쓴다. 인용은 검색된 청크 안에서 규칙의 원문 문장을 찾아 그 쪽수를 단다.
 
@@ -148,10 +174,14 @@ Deep Agents 서브에이전트(#14)로 공고 조사 → 자격 판정을 돌리
 cd frontend; npm install; npm run dev                                        # 화면 http://localhost:5173
 ```
 
-화면에서 내 조건을 한 줄로 넣거나 가짜 프로필을 고르고 "공고 보내기"를 누르면 진행 단계, 판정 카드(항목별 근거 쪽수), 승인 버튼이 차례로 나온다. 승인하면 "캘린더에 추가"에 접수 일정과 캘린더 파일(.ics)이 나온다. 실제로 보내지는 않고, 카카오 알림톡·메일 발송은 다음 단계다. 같은 공고를 다시 보내면 에이전트가 중복(S02)으로 보고 조용히 넘긴다.
+화면에서 내 조건을 한 줄로 넣거나 가짜 프로필을 고르고 "공고 보내기"를 누르면 진행 단계, 판정 카드(항목별 근거 쪽수), 승인 버튼이 차례로 나온다. 승인하면 "캘린더에 추가"에 접수 일정과 캘린더 파일(.ics)이 나오고, 메일 주소를 넣으면 캘린더 파일과 판정 보고서(.md)를 첨부해 메일로 보낸다(#118). 공개 서버는 모의 발송함(`MAIL_MODE=mock`)이라 실제로 보내지 않고 보낼 메일 미리보기만 보여 준다(#129). 카카오 알림톡 발송은 하지 않는다. 같은 공고를 다시 보내면 에이전트가 중복(S02)으로 보고 조용히 넘긴다.
 
 - 예제 프로필은 모두 가짜 데이터다 (`data/manual/profiles/`).
 - 체크포인트와 캘린더 파일(코드 이름 outbox)은 `var/`에 쌓인다 (Git 제외).
+
+### 새 공고 자동 수집 (#164)
+
+매일 LH 새 공고를 찾아 규칙 초안을 이슈로 올리고, 사람이 `공고 승인` 라벨을 붙이면 재배포 없이 사이트에 나온다. 설정과 쓰는 법은 [docs/collect.md](docs/collect.md).
 
 ### 공고 적재 (#10)
 

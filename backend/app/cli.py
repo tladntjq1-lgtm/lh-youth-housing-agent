@@ -105,7 +105,43 @@ def main(argv: list[str] | None = None) -> None:
         help="규칙이 없는 공고는 공고 조사 서브에이전트를 돌린다",
     )
     o.add_argument("--all", action="store_true", help="숨긴 공고도 이유와 함께 보인다")
+    c = sub.add_parser(
+        "chat", help="대화 비서 (#128): 메시지를 차례로 보내 한 대화로 이어 간다"
+    )
+    c.add_argument(
+        "messages",
+        nargs="*",
+        default=[
+            "99년생 미혼이고 서울 살아, 월 250 벌어, 차 없어. 기준 12/15",
+            "무주택이고 자산 3000",
+        ],
+    )
     args = ap.parse_args(argv)
+
+    if args.cmd == "chat":
+        from . import chat_agent
+
+        model = chat_agent.make_model()
+        if model is None:
+            sys.exit("OPENAI_API_KEY가 없어 대화 비서를 쓸 수 없어요.")
+        conv, _ = chat_agent.store.open(None, "cli")
+        for msg in args.messages:
+            print(f"\n나> {msg}")
+            for ev in chat_agent.run_turn(conv, msg, model):
+                if ev["type"] == "step":
+                    print(f"  · {ev['text']}")
+                elif ev["type"] == "message":
+                    print(f"비서> {ev['text']}")
+                elif ev["type"] == "ask":
+                    print(
+                        f"비서(질문)> {ev['question']}  예: {', '.join(ev['examples'])}"
+                    )
+                elif ev["type"] == "results":
+                    for it in ev["items"]:
+                        rank = f" {it['rank']}순위" if it["rank"] else ""
+                        pages = f" 근거 {it['pages']}쪽" if it["pages"] else ""
+                        print(f"    [{it['action']}{rank}] {it['title'][:40]}{pages}")
+        return
 
     if args.cmd == "eval":
         from . import evaluation

@@ -250,13 +250,18 @@ def parse(text: str, today: dt.date) -> Parsed:
             if key in target or (parent and key in ("max_monthly_rent", "max_deposit")):
                 continue
             rest = t[m.end() :]
-            if key == "car_value" and re.match(r"(?:없|x|X|×)", rest):
+            # '소득은 없어', '자산 없음', '차 X'는 0. 월세·보증금은 '없'을 상한으로 보지 않는다.
+            if key in ("monthly_income", "total_assets", "car_value") and re.match(
+                r"(?:은|는|이|가)?\s*(?:없|[xX](?![A-Za-z])|×|✗)", rest
+            ):
                 target[key] = 0
             elif a := AMOUNT.match(rest):
                 target[key] = money(a)
             else:
                 continue
-            said.append(("부모 " if parent else "") + f"{name} {man(target[key])}")
+            zero_none = key in ("monthly_income", "total_assets", "car_value")
+            amount = "없음" if zero_none and target[key] == 0 else man(target[key])
+            said.append(("부모 " if parent else "") + f"{name} {amount}")
 
     # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
     home = re.search(
