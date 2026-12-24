@@ -1,0 +1,27 @@
+{
+  "event_id": "evt-SH-314905-v1",
+  "event_type": "new",
+  "pan_id": "SH-314905",
+  "title": "[청년형] 특화형 매입임대주택 입주자 모집 공고 (백암복지재단)",
+  "agency": "SH",
+  "region_code": "11",
+  "region": "서울특별시",
+  "supply_type": "특화형 매입임대",
+  "target_group": "청년",
+  "status": "공고중",
+  "published_at": "2026-12-15",
+  "apply_start": "2026-12-15",
+  "apply_end": "2027-01-03",
+  "version": 1,
+  "previous_version": null,
+  "content_hash": "sha256:dc499f3998d74b1c37d7d8163057a55ff264e1a1e00ff19b1553f6bf9234e606",
+  "detail_url": "https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do?multi_itm_seq=2&seq=314905",
+  "attachments": [
+    {
+      "file_id": "GS0401-314905-1",
+      "name": "[백암복지재단]SH특화형 매입임대주택(청년) 입주자 모집 공고문_20261215.pdf",
+      "kind": "notice_pdf",
+      "url": "data/samples/sh-baekam/notice.pdf"
+    }
+  ]
+}

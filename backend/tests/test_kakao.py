@@ -192,7 +192,8 @@ def test_skill_college_student():
     text = text_of(
         skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")
     )
-    assert "신청할 수 있어요 (2)" in text  # 서울 청년 매입임대, 서울 기숙사형
+    # 서울 청년 매입임대, 서울 기숙사형, SH 특화형 매입임대(대학생 장학생, #114)
+    assert "신청할 수 있어요 (3)" in text
     assert "대학생" in text
 
 

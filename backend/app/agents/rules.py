@@ -352,8 +352,20 @@ REQUIRED_RULES = (
 
 HAPPY_RULES = ("groups", "residence_rank", "unmarried", "homeless")
 
+# SH 특화형 매입임대 (#114): 순위가 없고 소득·자산·자동차를 세대 기준으로 본다
+SH_SCHOLAR_RULES = (
+    "birth_date_range",
+    "unmarried",
+    "homeless",
+    "income",
+    "assets",
+    "car",
+)
+
+KIND_RULES = {"happy_housing": HAPPY_RULES, "sh_scholar": SH_SCHOLAR_RULES}
+
 
 def missing_rules(notice: dict) -> list[str]:
     rules = notice["rules"]
-    need = HAPPY_RULES if rules.get("kind") == "happy_housing" else REQUIRED_RULES
+    need = KIND_RULES.get(rules.get("kind", ""), REQUIRED_RULES)
     return [k for k in need if k not in rules]
