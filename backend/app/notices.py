@@ -16,6 +16,7 @@ import logging
 import os
 import re
 from functools import cache
+from pathlib import Path
 from typing import Any
 
 from langsmith import traceable
@@ -60,21 +61,24 @@ class _Memory:
     """data/manual의 source_pdf를 바로 청크로 나눠 메모리에서 찾는다."""
 
     @staticmethod
-    def has_pdf(pan_id: str) -> bool:
-        try:
-            return (REPO_ROOT / load_notice(pan_id)["source_pdf"]).exists()
-        except (FileNotFoundError, KeyError):
-            return False
+    def chunks_path(pan_id: str, version: int) -> Path:
+        """PDF를 미리 나눠 둔 글. 이미지에는 PDF가 없고, 있어도 읽는 데 10초 넘게 걸린다."""
+        return MANUAL_DIR / "chunks" / f"{pan_id}-v{version}.json"
 
     @staticmethod
     @cache
     def index(pan_id: str, version: int):
-        from .ingest.chunker import chunk_pdf
+        from .ingest.chunker import Chunk, chunk_pdf
         from .ingest.embed import FakeEmbedder
 
         notice = load_notice(pan_id)
-        data = (REPO_ROOT / notice["source_pdf"]).read_bytes()
-        chunks = chunk_pdf(data, pan_id, version, "notice_pdf")
+        saved = _Memory.chunks_path(pan_id, version)
+        if saved.exists():
+            rows = json.loads(saved.read_text(encoding="utf-8"))
+            chunks = [Chunk(**r) for r in rows]
+        else:
+            data = (REPO_ROOT / notice["source_pdf"]).read_bytes()
+            chunks = chunk_pdf(data, pan_id, version, "notice_pdf")
         emb = FakeEmbedder()
         vecs = [v.to_numpy() for v in emb.embed_documents([c.text for c in chunks])]
         return notice, chunks, vecs, emb
@@ -147,7 +151,8 @@ def backend_for(pan_id: str) -> str:
     choice = os.getenv("SEARCH_BACKEND", "auto").strip().lower()
     if choice in ("pgvector", "memory"):
         if choice == "pgvector" and not _Pg.ready(pan_id):
-            if _Memory.has_pdf(pan_id):  # DB에 없어도 공고문 PDF가 함께 배포된 공고
+            if _Memory.chunks_path(pan_id, notice_version(pan_id)).exists():
+                # DB에 없어도 나눠 둔 공고문 글이 함께 배포된 공고 (#168)
                 return "memory"
             raise RuntimeError(
                 f"pgvector에 공고 {pan_id}가 없습니다. 적재(#10)를 먼저 하세요."

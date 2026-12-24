@@ -25,8 +25,6 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 COPY --chown=user backend/app backend/app
 COPY --chown=user data/manual data/manual
-# 공개 DB에 적재하지 않은 SH 공고는 공고문 PDF로 근거를 찾는다
-COPY --chown=user data/samples/sh-baekam data/samples/sh-baekam
 COPY --chown=user --from=web /web/dist frontend/dist
 RUN mkdir -p var && chown user var
 USER user

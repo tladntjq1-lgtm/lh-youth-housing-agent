@@ -9,8 +9,7 @@ eval
 notion
 scripts
 docs
-data/samples/*
-!data/samples/sh-baekam
+data/samples
 data/raw
 frontend/node_modules
 frontend/dist
