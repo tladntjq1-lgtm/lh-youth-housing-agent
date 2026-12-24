@@ -5,6 +5,8 @@
   청년: 본인(단독세대주·세대원) 소득, 자산, 자동차.
 - 순위는 소득이 아니라 사는 곳이다. 주택이 있는 시와 연접지역이면 1순위, 같은 도 나머지면 2순위, 그 밖은 3순위.
   사는 곳을 모르면 자격 판정은 하고 순위만 비워 둔다 (3순위도 신청할 수 있으므로 보류하지 않는다).
+  "2, 3순위는 모집하지 않음"인 공고(rank1_only, #164)는 다르다. 1순위 지역에 살지 않으면 보류한다.
+  직장이나 대학이 그 지역이어도 1순위라서 사는 곳만으로 안 된다고 하지는 않는다.
 - 신혼부부·한부모·고령자·주거급여수급자 계층은 아직 판정하지 않고 안내만 한다.
 """
 
@@ -19,7 +21,9 @@ from .contracts import (
     ScheduleItem,
     UserProfile,
 )
+from .judge import label
 from .notices import find_quote
+from .places import SIDO_OF
 
 
 def _cmp(value, limit):
@@ -46,8 +50,10 @@ def residence_rank(rules: dict, profile: UserProfile) -> int | None:
         return None
     if region in r["rank1_sidos"] or (place and place in r["rank1_places"]):
         return 1
+    if not place and region in {SIDO_OF.get(p) for p in r["rank1_places"]}:
+        return None  # 같은 도인데 시를 모르면 1순위인지 가를 수 없다
     if region == r["rank2_sido"]:
-        return 2 if place else None  # 같은 도인데 시를 모르면 1·2순위를 가를 수 없다
+        return 2 if place else None
     return 3
 
 
@@ -249,11 +255,7 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
     if chosen is None:
         why = "; ".join(
             f"{c.group}: "
-            + ", ".join(
-                f"{x.criterion} {x.user_value}"
-                for x in c.criteria
-                if x.result == "fail"
-            )
+            + ", ".join(label(x) for x in c.criteria if x.result == "fail")
             for c in checks
         )
         criteria.append(
@@ -285,6 +287,21 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
     rr = rules["residence_rank"]
     for c in checks:
         c.rank = rank or 0
+    if only := rr.get("rank1_only"):
+        home = profile.current_place or profile.current_region
+        criteria.append(
+            crit(
+                "사는 곳",
+                "pass" if rank == 1 else "unknown",
+                home or "모름",
+                f"1순위만 모집 ({rr['labels']['1']}, 또는 직장·대학이 그 지역)",
+                only["quote"],
+            )
+        )
+        if rank is None:
+            missing.append("사는 곳 (시·군·구)")
+        elif rank != 1:
+            missing.append("직장이나 대학이 1순위 지역에 있는지")
     results = [c.result for c in criteria]
     action = (
         "SILENT" if "fail" in results else "HOLD" if "unknown" in results else "ACTION"
@@ -301,9 +318,7 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
         reason = f"{chosen.group} 자격 충족 · {reason_rank}"
     elif action == "SILENT":
         reason = "자격 미충족: " + "; ".join(
-            f"{c.criterion} {c.user_value} ({c.rule})"
-            for c in criteria
-            if c.result == "fail"
+            f"{label(c)} ({c.rule})" for c in criteria if c.result == "fail"
         )
     else:
         reason = "판단 보류: " + ", ".join(missing)

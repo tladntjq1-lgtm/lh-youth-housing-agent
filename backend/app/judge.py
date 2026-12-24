@@ -452,11 +452,13 @@ def _rank(
         if res and all(v[0] == "pass" for v in res.values()):
             return rank, to_criteria(res, page)
 
-    # 어느 순위도 확정되지 않음: 2순위를 모르면 HOLD 후보, 아니면 3순위 기준으로 탈락 사유 표시
+    # 어느 순위도 확정되지 않음: 본인 소득이 3순위를 넘고 2순위(부모 합산)를 모르면 부모 정보를 묻는다.
+    # 3순위 소득이 통과하거나 모르는 경우는 아래 '항목마다 가장 나은 결과'로 보여 준다.
+    # (본인 250만원인데 자산을 몰라 '3순위 초과'로 나오던 것을 고침)
     rank2_unknown = any(v[0] == "unknown" for v in res2.values()) and all(
         v[0] != "fail" for v in res2.values()
     )
-    if rank2_unknown:
+    if rank2_unknown and res3["소득"][0] == "fail":
         missing.extend(candidates[0][3])
         merged = dict(res3)
         merged["소득"] = (
@@ -466,6 +468,12 @@ def _rank(
             r2["income_quote"],
         )
         return None, to_criteria(merged, r2["page"])
+    if res3 and all(v[0] != "fail" for v in res3.values()):
+        # 3순위에 탈락 항목이 없고 모르는 항목만 있으면 3순위 결과 그대로 (모르는 것만 알려 주면 된다)
+        missing.extend(
+            f"{name} (3순위)" for name, v in res3.items() if v[0] == "unknown"
+        )
+        return None, to_criteria(res3, r3["page"])
     worst = {
         name: min(
             (c[1].get(name) for c in candidates if name in c[1]),
@@ -513,18 +521,19 @@ def _schedule(pan_id, notice, retrieved) -> list[ScheduleItem]:
     ]
 
 
+def label(c: Criterion) -> str:
+    """'항목 내 값'. 값에 항목 이름이 이미 있으면 겹쳐 쓰지 않는다 ('무주택 무주택' → '무주택')."""
+    return (
+        c.user_value if c.criterion in c.user_value else f"{c.criterion} {c.user_value}"
+    )
+
+
 def template_reason(action: str, criteria: list[Criterion], rank: int | None) -> str:
     """모델 없이 만드는 기본 설명. 모델을 못 쓰면 이 문장을 그대로 쓴다."""
     fails = [c for c in criteria if c.result == "fail"]
     unknowns = [c for c in criteria if c.result == "unknown"]
     if action == "ACTION":
-        return f"{RANK[rank]} 자격 충족: " + ", ".join(
-            f"{c.criterion} {c.user_value}" for c in criteria
-        )
+        return f"{RANK[rank]} 자격 충족: " + ", ".join(label(c) for c in criteria)
     if action == "SILENT":
-        return "자격 미충족: " + "; ".join(
-            f"{c.criterion} {c.user_value} ({c.rule})" for c in fails
-        )
-    return "판단 보류: " + "; ".join(
-        f"{c.criterion} {c.user_value} ({c.rule})" for c in unknowns
-    )
+        return "자격 미충족: " + "; ".join(f"{label(c)} ({c.rule})" for c in fails)
+    return "판단 보류: " + "; ".join(f"{label(c)} ({c.rule})" for c in unknowns)

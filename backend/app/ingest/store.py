@@ -44,6 +44,30 @@ CREATE TABLE IF NOT EXISTS notice_chunks (
     text TEXT NOT NULL,
     embedding vector({DIM}) NOT NULL
 );
+-- 공고 조사 에이전트가 뽑은 판정 규칙 (#164). 사람이 approved로 바꾼 것만 서버가 판정에 쓴다.
+CREATE TABLE IF NOT EXISTS notice_rules (
+    pan_id TEXT NOT NULL,
+    version INT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'rejected')),
+    rules JSONB NOT NULL,
+    dropped JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at TIMESTAMPTZ,
+    PRIMARY KEY (pan_id, version)
+);
+-- 공급주택목록 엑셀 (임대조건). 서버에는 적재 파일이 없어서 DB에 둔다.
+CREATE TABLE IF NOT EXISTS notice_files (
+    file_id TEXT PRIMARY KEY,
+    pan_id TEXT NOT NULL,
+    suffix TEXT NOT NULL,
+    data BYTEA NOT NULL
+);
+-- '직접 확인' 목록. 한 줄만 둔다.
+CREATE TABLE IF NOT EXISTS notice_listing (
+    id INT PRIMARY KEY CHECK (id = 1),
+    made_at DATE NOT NULL,
+    notices JSONB NOT NULL
+);
 CREATE INDEX IF NOT EXISTS notice_chunks_pan ON notice_chunks (pan_id, version);
 CREATE INDEX IF NOT EXISTS notice_chunks_embedding
     ON notice_chunks USING hnsw (embedding vector_cosine_ops);
@@ -68,6 +92,17 @@ def latest_version(conn, pan_id: str) -> tuple[int, str] | None:
         "ORDER BY version DESC LIMIT 1",
         (pan_id,),
     ).fetchone()
+
+
+def version_with_hash(conn, pan_id: str, content_hash: str) -> int | None:
+    """같은 내용이 이미 저장된 버전. 정정공고가 나온 뒤에도 목록에는 원 공고가 남아 있어서, 최신 버전하고만
+    비교하면 매일 원 공고와 정정공고가 번갈아 새 버전으로 쌓인다 (#164)."""
+    row = conn.execute(
+        "SELECT version FROM notices WHERE pan_id = %s AND content_hash = %s "
+        "ORDER BY version DESC LIMIT 1",
+        (pan_id, content_hash),
+    ).fetchone()
+    return row[0] if row else None
 
 
 def find_by_title(conn, base_title: str) -> str | None:
@@ -206,3 +241,109 @@ def search(
     )
     rows = conn.execute(sql, [query_vec, *params, query_vec, k]).fetchall()
     return [dict(zip((*COLUMNS, "score"), r, strict=True)) for r in rows]
+
+
+# ---------- 판정 규칙 초안과 승인 (#164) ----------
+
+
+def load_event(conn, pan_id: str, version: int) -> dict | None:
+    row = conn.execute(
+        "SELECT event FROM notices WHERE pan_id = %s AND version = %s",
+        (pan_id, version),
+    ).fetchone()
+    if row is None:
+        return None
+    return {k: v for k, v in row[0].items() if k != "base_title"}
+
+
+def save_draft(
+    conn, pan_id: str, version: int, rules: dict, dropped: list[dict]
+) -> None:
+    """초안을 저장한다. 사람이 이미 승인·반려한 규칙은 덮어쓰지 않는다."""
+    conn.execute(
+        """
+        INSERT INTO notice_rules (pan_id, version, status, rules, dropped)
+        VALUES (%s, %s, 'draft', %s, %s)
+        ON CONFLICT (pan_id, version) DO UPDATE SET
+            rules = EXCLUDED.rules, dropped = EXCLUDED.dropped, created_at = now()
+        WHERE notice_rules.status = 'draft'
+        """,
+        (
+            pan_id,
+            version,
+            json.dumps(rules, ensure_ascii=False),
+            json.dumps(dropped, ensure_ascii=False),
+        ),
+    )
+
+
+def get_rules(conn, pan_id: str, version: int) -> dict | None:
+    row = conn.execute(
+        "SELECT status, rules, dropped FROM notice_rules WHERE pan_id = %s AND version = %s",
+        (pan_id, version),
+    ).fetchone()
+    return dict(zip(("status", "rules", "dropped"), row, strict=True)) if row else None
+
+
+def review(conn, pan_id: str, version: int, status: str) -> None:
+    conn.execute(
+        "UPDATE notice_rules SET status = %s, reviewed_at = now() "
+        "WHERE pan_id = %s AND version = %s",
+        (status, pan_id, version),
+    )
+
+
+def drafts(conn, today) -> list[tuple[str, int]]:
+    """사람 확인을 기다리는, 아직 마감되지 않은 초안."""
+    return conn.execute(
+        """
+        SELECT r.pan_id, r.version FROM notice_rules r JOIN notices n USING (pan_id, version)
+        WHERE r.status = 'draft' AND (n.apply_end IS NULL OR n.apply_end >= %s)
+          AND n.version = (SELECT max(version) FROM notices m WHERE m.pan_id = n.pan_id)
+        ORDER BY n.apply_end, r.pan_id
+        """,
+        (today,),
+    ).fetchall()
+
+
+def approved(conn) -> list[tuple[dict, dict]]:
+    """(이벤트, 규칙). 더 새로운 버전(정정)이 들어와 있으면 옛 승인은 쓰지 않는다."""
+    rows = conn.execute(
+        """
+        SELECT n.event, r.rules FROM notice_rules r JOIN notices n USING (pan_id, version)
+        WHERE r.status = 'approved'
+          AND n.version = (SELECT max(version) FROM notices m WHERE m.pan_id = n.pan_id)
+        ORDER BY r.pan_id
+        """
+    ).fetchall()
+    return [
+        ({k: v for k, v in e.items() if k != "base_title"}, rules) for e, rules in rows
+    ]
+
+
+def save_file(conn, file_id: str, pan_id: str, suffix: str, data: bytes) -> None:
+    conn.execute(
+        "INSERT INTO notice_files (file_id, pan_id, suffix, data) VALUES (%s, %s, %s, %s) "
+        "ON CONFLICT (file_id) DO NOTHING",
+        (file_id, pan_id, suffix, data),
+    )
+
+
+def load_files(conn, pan_ids: list[str]) -> list[tuple[str, str, str, bytes]]:
+    return conn.execute(
+        "SELECT file_id, pan_id, suffix, data FROM notice_files WHERE pan_id = ANY(%s)",
+        (pan_ids,),
+    ).fetchall()
+
+
+def save_listing(conn, made_at, notices: list[dict]) -> None:
+    conn.execute(
+        "INSERT INTO notice_listing (id, made_at, notices) VALUES (1, %s, %s) "
+        "ON CONFLICT (id) DO UPDATE SET made_at = EXCLUDED.made_at, notices = EXCLUDED.notices",
+        (made_at, json.dumps(notices, ensure_ascii=False)),
+    )
+
+
+def load_listing(conn) -> dict | None:
+    row = conn.execute("SELECT made_at, notices FROM notice_listing").fetchone()
+    return {"made_at": row[0].isoformat(), "notices": row[1]} if row else None

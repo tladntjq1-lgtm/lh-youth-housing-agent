@@ -3,6 +3,8 @@
 승인해서 캘린더 파일이 만들어진 판정만 보낸다. 첨부는 접수 일정 캘린더 파일(.ics)과 판정 보고서(.md) 2개.
 - 보내는 계정은 SMTP 환경변수로 받는다. 없으면 메일 기능을 끈다(화면은 입력칸을 숨긴다).
   SMTP_HOST, SMTP_PORT(기본 587, 465면 SSL), SMTP_USER, SMTP_PASSWORD, MAIL_FROM(기본 SMTP_USER)
+- MAIL_MODE=mock이면 SMTP로 보내지 않는다(공개 시연, #129). SMTP 설정이 없어도 켜지고,
+  화면에는 보낼 메일 미리보기만 보여 준다.
 - 받는 주소는 보내는 데만 쓰고 저장하거나 기록에 남기지 않는다. 응답에는 가린 주소만 돌려준다.
 """
 
@@ -35,7 +37,15 @@ class MailConfig:
     sender: str
 
 
+def is_mock() -> bool:
+    return os.getenv("MAIL_MODE", "").strip().lower() == "mock"
+
+
 def mail_config() -> MailConfig | None:
+    if is_mock():
+        # 보내지 않으므로 접속 정보가 필요 없다. 보낸 사람 칸만 채운다.
+        sender = os.getenv("MAIL_FROM", "").strip() or "demo@example.invalid"
+        return MailConfig("", 0, "", "", sender)
     host = os.getenv("SMTP_HOST", "").strip()
     user = os.getenv("SMTP_USER", "").strip()
     password = os.getenv("SMTP_PASSWORD", "").strip()
@@ -57,6 +67,15 @@ def mask(address: str) -> str:
     """화면에 돌려줄 가린 주소: ab***@gmail.com"""
     local, _, domain = address.partition("@")
     return f"{local[:2]}***@{domain}"
+
+
+def preview(msg: EmailMessage) -> dict:
+    """모의 발송함에 보여 줄 내용. 받는 주소는 가린다."""
+    return {
+        "to": mask(str(msg["To"])),
+        "subject": str(msg["Subject"]),
+        "attachments": [p.get_filename() for p in msg.iter_attachments()],
+    }
 
 
 def _when(iso: str | None) -> str:
@@ -122,6 +141,8 @@ def build_message(
 
 
 def send(cfg: MailConfig, msg: EmailMessage, timeout: float = 20) -> None:
+    if is_mock():
+        return
     context = ssl.create_default_context()
     if cfg.port == 465:
         with smtplib.SMTP_SSL(

@@ -1,8 +1,11 @@
 // 내 조건으로 찾기 (#19). 조건을 한 줄로 말하거나 입력칸에 넣으면 열린 공고를 모두 판정해
 // 신청 가능 / 확인 필요 / 넘긴 공고 / 직접 확인할 공고(판정하지 않는 유형)로 나눠 보여 준다.
 // 넘긴 공고도 이유와 함께 보여 줘서, 틀린 판정을 사용자가 알아챌 수 있게 한다 (fix-later 4).
-import { useEffect, useState, type ReactNode } from 'react'
-import { getConfig, parseConditions, searchNotices } from './api'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { getConfig, mailSearch, parseConditions, searchNotices } from './api'
+import MailBox from './MailBox'
+import Chat from './Chat'
+import { dday, seoulToday } from './format'
 import { PLACES, sidoOf } from './places'
 import type {
   Criterion,
@@ -64,6 +67,9 @@ interface Form {
   // 생일(정확) 또는 태어난 해. 둘 다 모르면 한 줄 입력에서 받은 출생일 범위(span)
   birth_date: string
   birth_year: string
+  // 생일 월·일 (#148). 태어난 해와 셋이 다 있어야 birth_date가 된다
+  birth_month: string
+  birth_day: string
   birth_span: { from: string; until: string } | null
   is_married: boolean
   is_homeless: boolean
@@ -91,6 +97,8 @@ interface Form {
 const EMPTY: Form = {
   birth_date: '',
   birth_year: '',
+  birth_month: '',
+  birth_day: '',
   birth_span: null,
   is_married: false,
   is_homeless: true,
@@ -130,15 +138,43 @@ function count(s: string): number | null {
 }
 
 // '2000년생'은 태어난 해 칸으로, '만 27세'처럼 해가 걸치는 범위는 span으로 둔다
-function birthFields(p: UserProfile): Pick<Form, 'birth_date' | 'birth_year' | 'birth_span'> {
+function birthFields(
+  p: UserProfile,
+): Pick<Form, 'birth_date' | 'birth_year' | 'birth_month' | 'birth_day' | 'birth_span'> {
   const a = p.birth_date ?? ''
   const b = p.birth_until ?? ''
-  if (!b || a === b) return { birth_date: a, birth_year: a.slice(0, 4), birth_span: null }
+  const none = { birth_month: '', birth_day: '' }
+  if (!b || a === b)
+    return {
+      birth_date: a,
+      birth_year: a.slice(0, 4),
+      birth_month: a.slice(5, 7),
+      birth_day: a.slice(8, 10),
+      birth_span: null,
+    }
   const wholeYear =
     a.slice(4) === '-01-01' && b.slice(4) === '-12-31' && a.slice(0, 4) === b.slice(0, 4)
-  if (wholeYear) return { birth_date: '', birth_year: a.slice(0, 4), birth_span: null }
-  return { birth_date: '', birth_year: '', birth_span: { from: a, until: b } }
+  if (wholeYear) return { ...none, birth_date: '', birth_year: a.slice(0, 4), birth_span: null }
+  return { ...none, birth_date: '', birth_year: '', birth_span: { from: a, until: b } }
 }
+
+// 태어난 해 + 월 + 일이 모두 있고 있는 날짜면 정확한 생일로 쓴다
+function withBirth(
+  f: Form,
+  patch: Partial<Pick<Form, 'birth_year' | 'birth_month' | 'birth_day'>>,
+): Form {
+  const n = { ...f, ...patch, birth_span: null }
+  let date = ''
+  if (/^\d{4}$/.test(n.birth_year) && n.birth_month && n.birth_day) {
+    date = `${n.birth_year}-${n.birth_month}-${n.birth_day}`
+    const d = new Date(`${date}T00:00:00Z`)
+    if (Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(n.birth_day)) date = ''
+  }
+  return { ...n, birth_date: date }
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 function birthOf(f: Form): Pick<UserProfile, 'birth_date' | 'birth_until'> {
   if (f.birth_date) return { birth_date: f.birth_date, birth_until: null }
@@ -245,21 +281,8 @@ function kakaoLine(f: Form, day: string, today: string): string {
   return out.join(' ')
 }
 
-function seoulToday(): string {
-  // sv-SE 형식이 YYYY-MM-DD다
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
-}
-
 function wonText(n: number) {
   return `${n.toLocaleString('ko-KR')}원`
-}
-
-function dday(end: string | null | undefined, today: string): string {
-  if (!end) return ''
-  const days = Math.round((Date.parse(end.slice(0, 10)) - Date.parse(today)) / 86400000)
-  const date = `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}`
-  if (days < 0) return `${date} 마감됨`
-  return days === 0 ? `${date} 오늘 마감` : `${date} 마감 (D-${days})`
 }
 
 const MARK = { pass: '✓', fail: '✗', unknown: '?' } as const
@@ -349,7 +372,16 @@ function rankLabel(n: OpenNotice): string | null {
   return d.eligible_rank ? `${d.eligible_rank}순위` : null
 }
 
-function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
+function NoticeCard({
+  n,
+  today,
+  mail,
+}: {
+  n: OpenNotice
+  today: string
+  // 신청할 수 있는 공고면 캘린더 파일과 보고서를 메일로 받는다 (#150)
+  mail?: (to: string) => ReturnType<typeof mailSearch>
+}) {
   const d = n.decision
   const tone = n.action === 'ACTION' ? 'action' : n.action === 'HOLD' ? 'hold' : 'silent'
   const failed = d.eligibility.filter((c) => c.result === 'fail')
@@ -460,6 +492,14 @@ function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
           </Fold>
         )}
       </div>
+      {mail && n.action === 'ACTION' && (
+        <Fold title="메일로 받기" badge="캘린더·보고서">
+          <MailBox
+            send={mail}
+            note="누르면 이 공고의 접수 일정 캘린더 파일(.ics)과 판정 보고서를 보내요. 주소는 저장하지 않아요."
+          />
+        </Fold>
+      )}
       {n.detail_url && (
         <a className="source" href={n.detail_url} target="_blank" rel="noreferrer">
           {n.agency ?? 'LH'} 공고 원문 보기 ↗
@@ -537,7 +577,7 @@ const ONE_LINE_EXAMPLES: [string, string][] = [
   ['99년생 청년', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
   [
     '3인 가족 2순위',
-    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울',
+    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울 경기',
   ],
   [
     '대학생',
@@ -556,6 +596,8 @@ export default function NoticeSearch({
   hidden?: boolean
 }) {
   const [form, setForm] = useState<Form>(EMPTY)
+  // 결과를 낸 조건 (메일로 받을 때 서버가 같은 조건으로 다시 판정한다)
+  const searched = useRef<ReturnType<typeof toProfile> | null>(null)
   const [line, setLine] = useState('')
   const [heard, setHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
   const [today, setToday] = useState(seoulToday())
@@ -564,6 +606,8 @@ export default function NoticeSearch({
   const [error, setError] = useState<string | null>(null)
   const [kakaoUrl, setKakaoUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  // 처음에는 대화(#126), '칸에 직접 넣기'나 대화가 안 될 때는 입력칸 화면
+  const [mode, setMode] = useState<'chat' | 'form'>('chat')
 
   useEffect(() => {
     getConfig()
@@ -607,7 +651,8 @@ export default function NoticeSearch({
     setBusy(true)
     setError(null)
     try {
-      setResult(await searchNotices(toProfile(f), day))
+      searched.current = toProfile(f)
+      setResult(await searchNotices(searched.current, day))
       // 넓은 입력 화면에서 처음 찾으면 아래쪽에 있을 수 있어 결과 위로 올린다
       if (!result) window.scrollTo({ top: 0 })
     } catch (e) {
@@ -672,9 +717,24 @@ export default function NoticeSearch({
 
   const placeSido = form.wanted.filter((r) => PLACES[r])
 
+  const formClass = result || error ? 'search' : 'search before'
+
   return (
-    <main hidden={off} className={result || error ? 'search' : 'search before'}>
-      <aside>
+    <main hidden={off} className={mode === 'chat' ? 'chat-main' : formClass}>
+      {/* 입력칸 화면에 다녀와도 대화가 남도록 숨기기만 한다 */}
+      <div className="chat-wrap" hidden={mode !== 'chat'}>
+        <Chat
+          kakaoUrl={kakaoUrl}
+          onForm={(text) => {
+            if (text) setLine(text)
+            setMode('form')
+          }}
+        />
+      </div>
+      <aside hidden={mode !== 'form'}>
+        <button type="button" className="secondary" onClick={() => setMode('chat')}>
+          ← 대화로 찾기
+        </button>
         <section className="card one-line">
           <h3>한 줄로 말하기</h3>
           <form
@@ -776,30 +836,43 @@ export default function NoticeSearch({
                     placeholder="예: 2000"
                     value={form.birth_year}
                     onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        birth_year: e.target.value.replace(/\D/g, ''),
-                        birth_date: '',
-                        birth_span: null,
-                      }))
+                      setForm((f) =>
+                        withBirth(f, { birth_year: e.target.value.replace(/\D/g, '') }),
+                      )
                     }
                   />
                 </label>
-                <label className="field">
-                  <span>생일 (선택)</span>
-                  <input
-                    type="date"
-                    value={form.birth_date}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        birth_date: e.target.value,
-                        birth_year: e.target.value.slice(0, 4) || f.birth_year,
-                        birth_span: null,
-                      }))
-                    }
-                  />
-                </label>
+                <div className="field">
+                  <span>생일 (월·일, 선택)</span>
+                  <div className="md">
+                    <select
+                      aria-label="생일 월"
+                      value={form.birth_month}
+                      onChange={(e) =>
+                        setForm((f) => withBirth(f, { birth_month: e.target.value }))
+                      }
+                    >
+                      <option value="">월</option>
+                      {MONTHS.map((m) => (
+                        <option key={m} value={m}>
+                          {Number(m)}월
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="생일 일"
+                      value={form.birth_day}
+                      onChange={(e) => setForm((f) => withBirth(f, { birth_day: e.target.value }))}
+                    >
+                      <option value="">일</option>
+                      {DAYS.map((d) => (
+                        <option key={d} value={d}>
+                          {Number(d)}일
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 {!form.birth_date && (form.birth_year || form.birth_span) && (
                   <p className="muted small wide">
                     {form.birth_span
@@ -1003,14 +1076,14 @@ export default function NoticeSearch({
         </section>
       </aside>
 
-      <div className="result">
+      <div className="result" hidden={mode !== 'form'}>
         {error && <div className="card error">{error}</div>}
         {!result && !error && (
           <div className="card empty">
             <h3>내가 신청할 수 있는 공고를 찾아 드려요</h3>
             <p className="muted">
-              조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을
-              공고문 쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
+              조건을 한 줄로 쓰거나 칸을 채우면, 열린 공고마다 자격·순위·필요 서류·일정을 공고문
+              쪽수와 함께 보여 줘요. 판정은 코드가 해서 빠르고, 모델을 부르지 않아요.
             </p>
             {kakaoUrl && (
               <p className="kakao-channel">
@@ -1054,7 +1127,14 @@ export default function NoticeSearch({
             >
               <ul className="ncards">
                 {yes.map((n) => (
-                  <NoticeCard key={`${n.pan_id}-${n.version}`} n={n} today={day} />
+                  <NoticeCard
+                    key={`${n.pan_id}-${n.version}`}
+                    n={n}
+                    today={day}
+                    mail={(to) =>
+                      mailSearch(searched.current ?? toProfile(form), n.pan_id, to, day)
+                    }
+                  />
                 ))}
               </ul>
             </Section>

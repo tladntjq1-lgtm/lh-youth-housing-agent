@@ -15,6 +15,7 @@ import json
 from pydantic import BaseModel, Field
 
 from . import houses as hs
+from . import published
 from .agents import tools as agent_tools
 from .config import MANUAL_DIR, VAR_DIR
 from .contracts import Action, Criterion, Decision, NoticeEvent, UserProfile
@@ -70,6 +71,7 @@ class NoticeResult(BaseModel):
 
 def latest_events() -> list[NoticeEvent]:
     """공고마다 최신 버전 이벤트 하나. 적재 이벤트가 예제 이벤트보다 우선한다."""
+    published.refresh_later()  # 승인된 새 공고를 뒤에서 받아 둔다 (#164)
     found: dict[str, NoticeEvent] = {}
     for folder in (MANUAL_DIR / "events", VAR_DIR / "events"):
         for path in sorted(folder.glob("evt-*.json")):
