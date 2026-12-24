@@ -281,6 +281,49 @@ def _family(t: str, ref: dt.date, prof: dict, said: list[str]) -> str:
     return t
 
 
+# 부모님 이야기만 한 말 (#220). '부모님 두 분이고 소득 300 자산 1억'의 소득은 내 소득이 아니다
+PARENTS_FIRST = re.compile(
+    r"^\s*(?:(?:네|응|아|음|그리고|그럼|참고로|우리|저희|제|내)\s*,?\s*)*"
+    r"(?:부모(?:님)?|엄마|아빠|어머니|아버지)(?!님|\s*(?:께|한테|에게|이랑|랑|하고\s*(?:같이|함께)|와\s*(?:같이|함께)|과\s*(?:같이|함께)|집))"
+)
+ABOUT_ME = re.compile(
+    r"나는|난\s|저는|전\s|내가|제가|나도|저도|본인|(?:같이|함께)\s*(?:살|거주)|내\s*(?:소득|월급|자산|재산|차)|"
+    r"제\s*(?:소득|월급|자산|재산|차)|년생|\d\s*살|\d\s*세(?!대)|미혼|기혼|결혼|신혼|거주|살아|대학생|취준"
+)
+PARENT_KEYS = (("monthly_income", "월소득"), ("total_assets", "자산"), ("car_value", "차"))
+
+
+def _only_parents(text: str) -> bool:
+    """부모로 시작하고 내 이야기가 없는 말. 같은 돈 항목이 두 번 나오면 하나는 내 것일 수 있다."""
+    if not PARENTS_FIRST.search(text) or ABOUT_ME.search(text):
+        return False
+    return all(len(re.findall(p, text)) <= 1 for p in (r"소득|월급|수입", r"자산|재산"))
+
+
+def _parents_count(text: str) -> int | None:
+    if m := re.search(r"부모님?\s*(?:은|이|께서)?\s*([12])\s*(?:인|명|분)", text):
+        return int(m.group(1))
+    if re.search(r"두\s*분|둘\s*다|(?:엄마|어머니)[,·\s]*(?:와|랑|하고)?\s*(?:아빠|아버지)|(?:아빠|아버지)[,·\s]*(?:와|랑|하고)?\s*(?:엄마|어머니)", text):
+        return 2
+    if re.search(r"한\s*분|혼자|(?:엄마|아빠|어머니|아버지)만", text):
+        return 1
+    return None
+
+
+def _move_to_parents(text: str, prof: dict, said: list[str]) -> None:
+    """부모님 이야기만 한 말에서 읽은 소득·자산·차를 부모 쪽으로 옮긴다."""
+    parents = prof["parents"]
+    for key, name in PARENT_KEYS:
+        if key in prof and key not in parents:
+            parents[key] = prof.pop(key)
+            said[:] = [f"부모 {s}" if s.startswith(f"{name} ") else s for s in said]
+    if prof.pop("is_homeless", None) is not None:
+        said[:] = [s for s in said if "무주택" not in s]
+    if "household_size" not in parents and (n := _parents_count(text)):
+        parents["household_size"] = n
+        said.append(f"부모 {n}인")
+
+
 def parse(text: str, today: dt.date) -> Parsed:
     # '99년생 말고 98년생', '서울 말고 경기'는 앞의 말을 뺀다 (#180)
     t = re.sub(r"\S+\s*말고(?=\s)", " ", text.strip())
@@ -452,6 +495,9 @@ def parse(text: str, today: dt.date) -> Parsed:
             zero_none = key in ("monthly_income", "total_assets", "car_value")
             amount = "없음" if zero_none and target[key] == 0 else man(target[key])
             said.append(("부모 " if parent else "") + f"{name} {amount}")
+
+    if _only_parents(text):
+        _move_to_parents(text, prof, said)
 
     # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
     # '제주도에서 살고 싶어요'는 희망 지역이다

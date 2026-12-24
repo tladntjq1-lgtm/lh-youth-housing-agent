@@ -65,6 +65,7 @@ from .open_notices import (
     why_not,
 )
 from .places import SIDO_OF, find_places
+from .rank_answer import answer as rank_reason
 from .rent_answer import ASK as RENT_ASK
 from .rent_answer import DATE as DAY_WORDS
 from .rent_answer import RENT as RENT_WORDS
@@ -702,6 +703,14 @@ class Turn:
         money = [f for f in self.conv.pending if f in MONEY_PREFIX]
         if len(money) == 1 and re.fullmatch(r"[\d,]+\s*(만\s*원?|원)?", text):
             return MONEY_PREFIX[money[0]] + text
+        # 부모 정보만 물었을 때의 '두 분이고 소득 300 자산 1억' (#220)
+        if (
+            self.conv.pending == ["parents"]
+            and "부모" not in text
+            and re.search(r"\d|없", text)
+            and not kakao.ABOUT_ME.search(text)
+        ):
+            return "부모님 " + text
         # '대학이나 대학원에 다니세요?'만 물었을 때의 '네', '아니요' (#186)
         if self.conv.pending == ["student"]:
             if re.fullmatch(r"(?:아니요?|아뇨|아니오|안\s*다녀요?)[.!~]*", text):
@@ -1670,6 +1679,10 @@ def run_turn(
     rent = table_rent(conv.results, conv.profile, message.strip(), conv.today)
     if rent is not None:
         yield from rent_reply(conv, message.strip(), rent)
+        return
+    why = rank_reason(conv.results, conv.decisions, conv.profile, message.strip())
+    if why is not None:
+        yield from code_reply(conv, message.strip(), why, "판정 결과에서 순위 이유를 찾았어요", "RANK_REASON")
         return
     other = other_notice_answer(message.strip(), conv.today or today_kst())
     if other is not None:

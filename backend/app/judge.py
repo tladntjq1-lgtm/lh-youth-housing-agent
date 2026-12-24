@@ -387,26 +387,31 @@ def _rank(
         "near_poverty": "차상위",
         "single_parent": "한부모",
     }.get(profile.welfare_status, "해당 없음")
-    rank1_ok = profile.welfare_status in r1["welfare_status"] and (
-        not r1.get("students_only") or profile.student_status == "university"
-    )
+    in_welfare = profile.welfare_status in r1["welfare_status"]
+    students_only = bool(r1.get("students_only"))
+    is_student = profile.student_status == "university"
+    rank1_ok = in_welfare and (not students_only or is_student)
+    # 대학생만 되는 1순위면 그것까지 적는다. 차상위인데 '차상위가 아니라서'로 보이던 것 (#220)
+    who = "수급자·차상위·한부모 가구" + ("의 대학생·대학원생" if students_only else "")
+    if students_only and in_welfare and not is_student:
+        welfare += ", 대학생·대학원생 아님"
     checks.append(
         RankCheck(
             rank=1,
             result="pass" if rank1_ok else "fail",
-            title="1순위 수급자·차상위·한부모 가구",
+            title=f"1순위 {who}",
             page=r1["page"],
             criteria=[
                 Criterion(
                     criterion="소득",
                     result="pass" if rank1_ok else "fail",
                     user_value=welfare,
-                    rule="1순위: 수급자·차상위·한부모 가구",
+                    rule=f"1순위: {who}",
                 )
             ],
             note=None
             if rank1_ok
-            else "수급자·차상위·한부모 가구가 아니면 2·3순위로 봐요",
+            else f"{who}{'이' if students_only else '가'} 아니면 2·3순위로 봐요",
         )
     )
     has_parents = p.included and p.household_size is not None
