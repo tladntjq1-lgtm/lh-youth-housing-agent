@@ -494,6 +494,18 @@ function NoticeCard({
             </ul>
           </Fold>
         )}
+        {(d.cautions?.length ?? 0) > 0 && (
+          <Fold title="신청 유의" badge={`${d.cautions!.length}개`}>
+            <ul className="plain">
+              {d.cautions!.map((c) => (
+                <li key={c.name}>
+                  {c.text}
+                  {c.citation && <span className="pg">{c.citation.page}쪽</span>}
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
         {d.schedule.length > 0 && (
           <Fold title="일정">
             <ul className="plain">
@@ -781,6 +793,8 @@ export default function NoticeSearch({
   const others = result?.others ?? []
   const yes = notices.filter((n) => n.shown && n.action === 'ACTION')
   const check = notices.filter((n) => n.shown && n.action !== 'ACTION')
+  // 매입임대는 한 곳만 신청해야 한다. 서버의 cautions.ONE_ONLY와 같은 이름 (#205)
+  const onlyOne = yes.filter((n) => n.decision.cautions?.some((c) => c.name === '한 곳만 신청'))
   const skipped = notices.filter((n) => !n.shown)
   const day = result?.today ?? today
 
@@ -1292,6 +1306,12 @@ export default function NoticeSearch({
               tone="action"
               open
             >
+              {onlyOne.length > 1 && (
+                <p className="need">
+                  매입임대 {onlyOne.length}건 중 한 곳만 골라 신청하세요. 중복 신청하면 전부 무효가 될
+                  수 있어요.
+                </p>
+              )}
               <ul className="ncards">
                 {yes.map((n) => (
                   <NoticeCard

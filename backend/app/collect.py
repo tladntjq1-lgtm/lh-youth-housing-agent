@@ -23,11 +23,18 @@ import re
 import sys
 from pathlib import Path
 
+from . import cautions
 from .agents import tools as agent_tools
 from .agents.rules import missing_rules
 from .config import MANUAL_DIR
 from .ingest import lh, myhome, sh, store
-from .ingest.pipeline import EVENTS_DIR, ingest_row, order_rows, write_event
+from .ingest.pipeline import (
+    EVENTS_DIR,
+    ingest_row,
+    order_rows,
+    reread,
+    write_event,
+)
 from .other_notices import listing_from_rows
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -100,6 +107,7 @@ def make_draft(conn, event: dict, research=None) -> dict:
     dropped_file = rules_file.with_name("rejected.json")
     dropped = json.loads(dropped_file.read_text(encoding="utf-8"))
     rules_file.unlink()
+    rules["facts"] = cautions.read(store.all_chunks(conn, pan_id, version))
     store.save_draft(conn, pan_id, version, rules, dropped)
     return rules
 
@@ -158,13 +166,26 @@ def run(
             latest = store.latest_version(conn, r.pan_id)
             if r.event_type == "skipped" or not latest or latest[0] != r.version:
                 continue  # 공고문 PDF가 없거나, 정정으로 바뀐 옛 공고
-            if has_manual_rules(r.pan_id, r.version) or store.get_rules(
-                conn, r.pan_id, r.version
-            ):
+            if has_manual_rules(r.pan_id, r.version):
+                continue
+            again = r.event_type == "duplicate" and reread(
+                conn, r.pan_id, r.version, embedder
+            )
+            if again:
+                print("  공고문을 새 방법으로 다시 읽음")
+            old = store.get_rules(conn, r.pan_id, r.version)
+            if old and not (again and old["status"] == "draft"):
                 continue
             event = store.load_event(conn, r.pan_id, r.version)
             if kind_of(event["title"], event["supply_type"]) == "newlywed":
                 rules = make_newlywed_draft(conn, event)
+            elif old and not missing_rules(old["rules"]):
+                # 다 뽑은 초안은 그대로 두고 유의 사항만 더한다. 모델을 다시 부르지 않는다
+                rules = old["rules"]
+                rules["facts"] = cautions.read(
+                    store.all_chunks(conn, r.pan_id, r.version)
+                )
+                store.save_draft(conn, r.pan_id, r.version, rules, old["dropped"])
             elif made >= MAX_DRAFTS:
                 print("  초안은 다음에 만듦 (하루 상한)")
                 continue
@@ -197,6 +218,10 @@ WHO = {
     "exempt": "수급자·한부모·차상위",
     "planned": "예비신혼부부",
     "pregnant": "임신 중",
+    "spouse": "부부",
+    "couple": "부부·예비신혼부부",
+    "newborn": "2년 이내 출산한 1순위",
+    "has_children": "자녀가 있으면",
 }
 
 
@@ -361,6 +386,17 @@ def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
         lines.append(
             f"| {name} | {_cell(value, 400)} | {where.get('page', '')} | {_cell(quote)} |"
         )
+    facts = rules.get("facts") or {}
+    extra = [(c["name"], c["text"], c) for c in facts.get("cautions", [])]
+    if a := facts.get("areas"):
+        extra.append(("모집 지역", a["names"], a))
+    if h := facts.get("houses"):
+        extra.append(("공급 주택", f"총 {h['count']:,}호", h))
+    if extra:
+        lines += ["", "| 신청 유의·모집 지역 | 내용 | 쪽 | 공고문 원문 |", "|---|---|---|---|"]
+        lines += [
+            f"| {n} | {t} | {x['page']} | {_cell(x['quote'])} |" for n, t, x in extra
+        ]
     lines += ["", "| 일정 | 때 | 쪽 |", "|---|---|---|"]
     for s in rules["schedule"]:
         when = s["start"][:16].replace("T", " ")

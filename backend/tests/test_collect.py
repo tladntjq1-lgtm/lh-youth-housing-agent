@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from app import chat_agent, collect, other_notices, published
+from app import cautions, chat_agent, collect, other_notices, published
 from app.agents import tools as agent_tools
 from app.agents.rules import missing_rules
 from app.agents.rules_happy import (
@@ -48,6 +48,9 @@ PAGES = [
     (11, WED_ASSET),
     (14, APPLY + "\n주민등록표등본 제출"),
 ]
+
+
+ONE_ONLY = "(중복신청 불가) 1인 1주택 신청하여야 하며, 중복 신청하는 경우 전부 무효 처리됩니다."
 
 
 def chunks(pages=PAGES) -> list[dict]:
@@ -282,6 +285,13 @@ class FakeStore:
 
     def __init__(self):
         self.events, self.rules, self.listing, self.files = {}, {}, None, []
+        self.old_reader = False
+
+    def all_chunks(self, conn, pan, version=None):
+        return [*chunks(), {**chunks()[0], "text": ONE_ONLY}]
+
+    def read_before(self, conn, pan, version):
+        return {"source_pan_id": pan, "base_title": ""} if self.old_reader else None
 
     def latest_version(self, conn, pan):
         v = [version for p, version in self.events if p == pan]
@@ -429,6 +439,34 @@ def test_second_run_does_not_ask_model_again(fake):
         ingest=lambda c, x, e: pipeline.Result(PAN, PAN, "duplicate", 1),
     )
     assert failed == 0
+
+
+def test_notice_read_the_old_way_is_read_again(fake, monkeypatch):
+    """PDF 읽는 방법이 바뀌면 다시 읽는다. 다 뽑은 초안은 모델 없이 유의 사항만 더한다 (#205)."""
+    collect_once(fake, [row()])
+    draft = fake.rules[(PAN, 1)]
+    assert draft["rules"].pop("facts")["cautions"][0]["name"] == cautions.ONE_ONLY
+    reads = []
+    monkeypatch.setattr(collect, "reread", lambda c, p, v, e: reads.append(p) or True)
+
+    def again():
+        def never(*a, **k):
+            raise AssertionError("모델을 다시 부름")
+
+        return collect.run(
+            None,
+            [row()],
+            None,
+            TODAY,
+            research=never,
+            ingest=lambda c, x, e: pipeline.Result(PAN, PAN, "duplicate", 1),
+        )
+
+    assert again() == 0 and reads == [PAN]
+    assert fake.rules[(PAN, 1)]["rules"]["facts"]["cautions"]
+    # 사람이 승인한 규칙은 바꾸지 않는다
+    fake.rules[(PAN, 1)] = {"status": "approved", "rules": {"x": 1}, "dropped": []}
+    assert again() == 0 and fake.rules[(PAN, 1)]["rules"] == {"x": 1}
 
 
 def test_failure_log_hides_exception_text(fake, capsys):

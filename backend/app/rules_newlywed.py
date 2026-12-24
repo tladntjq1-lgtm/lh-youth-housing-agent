@@ -9,6 +9,8 @@ from __future__ import annotations
 import datetime as dt
 import re
 
+from . import cautions
+
 NEWLYWED_RULES = (
     "homeless",
     "marriage",
@@ -219,6 +221,42 @@ DOCUMENTS = (
     ("세대구성 확인서 (예비 신혼부부)", "혼인으로 구성될 세대구성원을", "planned"),
     ("임신진단서 (임신확인서)", "임신진단", "pregnant"),
     ("청약통장 순위(가입) 확인서", "청약통장 순위(가입) 확인서", "has_subscription"),
+    # 아래는 해당하는 사람만 낸다. 프로필로 알 수 없는 것은 이름에 조건을 적어 보여 준다 (#205)
+    (
+        "예비 배우자의 주민등록표등본",
+        "예비 배우자의 주민등록표등본",
+        "planned",
+    ),
+    (
+        "배우자 주민등록표등본 (세대가 나뉘어 있으면)",
+        "배우자와 주민등록표상 세대 분리되어 있는 경우",
+        "spouse",
+    ),
+    (
+        "자녀가 등재된 주민등록표등본과 출생증명서(출생신고를 했으면 가족관계증명서)",
+        "(출산) 출생증명서",
+        "newborn",
+    ),
+    (
+        "입양관계증명서 (입양한 자녀가 있으면)",
+        "자녀를 입양한 경우 추가 제출",
+        "has_children",
+    ),
+    (
+        "외국인등록증 사본 또는 국내거소신고증 (배우자가 외국인이면)",
+        "배우자가 외국인인 경우",
+        "couple",
+    ),
+    (
+        "세대원 주민등록표초본 (공고일 뒤에 전입한 세대원이 있으면)",
+        "공고일 이후 전입한 세대원이 있을 경우",
+        "always",
+    ),
+    (
+        "장애인증명서 또는 장애인등록증 사본 (장애인이면)",
+        "장애인증명서 또는 장애인등록증 사본",
+        "always",
+    ),
 )
 
 
@@ -298,6 +336,7 @@ def extract(
         "rules": rules,
         "schedule": schedule,
         "documents": documents,
+        "facts": cautions.read(chunks),
         "evidence_chunks": _evidence(chunks, rules, schedule, documents),
     }
     return notice, dropped

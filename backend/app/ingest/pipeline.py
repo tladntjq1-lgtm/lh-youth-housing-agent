@@ -142,6 +142,22 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
     )
 
 
+def reread(conn, pan_id: str, version: int, embedder) -> bool:
+    """옛 방법으로 읽은 공고문을 새 방법으로 다시 읽어 청크를 바꾼다 (#205). 공고 버전은 그대로다."""
+    meta = store.read_before(conn, pan_id, version)
+    if meta is None:
+        return False
+    event = NoticeEvent(**store.load_event(conn, pan_id, version))
+    main = main_pdf(
+        [a for a in event.attachments if a.kind in ("notice_pdf", "correction_pdf")]
+    )
+    data = lh.download(main, FILES_DIR / meta["source_pan_id"])
+    chunks = chunk_pdf(data, pan_id, version, main.kind)
+    vectors = embedder.embed_documents([c.text for c in chunks])
+    store.save(conn, event.model_dump(), meta, chunks, vectors)
+    return True
+
+
 def ingest_local(conn, event_path: Path, embedder) -> Result:
     """내려받은 PDF와 손으로 쓴 이벤트 json으로 적재한다 (#113). SH·GH처럼 목록 API가 없는 공고용.
 

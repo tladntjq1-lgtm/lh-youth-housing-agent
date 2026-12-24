@@ -9,6 +9,7 @@ from pathlib import Path
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
+from .. import cautions
 from ..config import MANUAL_DIR, VAR_DIR
 from ..contracts import Decision, NoticeEvent, ProposedAction, UserProfile
 from ..judge import judge, precheck, template_reason
@@ -171,6 +172,7 @@ def decide(event: NoticeEvent, profile: UserProfile, notice: dict | None) -> Dec
         rank_checks=j.rank_checks,
         documents=j.documents,
         schedule=j.schedule,
+        cautions=cautions.of(pan_id, version, notice),
         missing_info=j.missing_info,
         proposed_action=ProposedAction() if j.action == "ACTION" else None,
     )

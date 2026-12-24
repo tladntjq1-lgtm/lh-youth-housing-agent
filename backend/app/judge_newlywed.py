@@ -357,6 +357,10 @@ def judge_newlywed(
             "exempt": exempt,
             "planned": fam.planned,
             "pregnant": bool(p.pregnant),
+            "spouse": bool(p.is_married),
+            "couple": bool(p.is_married or fam.planned),
+            "newborn": rank == 1 and bool(fam.kids) and fam.newborn == "pass",
+            "has_children": bool(fam.kids),
             "has_subscription": p.subscription_count != 0,
         }
         documents = [
