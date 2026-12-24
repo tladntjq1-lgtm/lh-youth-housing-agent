@@ -110,9 +110,6 @@ def of(events, kind):
     return [e for e in events if e["type"] == kind]
 
 
-# 물어야 할 항목을 모두 묻는 질문이어야 모델 질문을 쓴다 (아니면 코드 질문)
-Q = "집이 없으신지, 결혼하셨는지, 소득·자산·자동차, 부모님 정보와 성별을 알려 주실래요?"
-
 FIRST = [
     calls(
         (
@@ -127,7 +124,6 @@ FIRST = [
         ("understand_conditions", {"rewrite": "99년생 서울 월소득 250"}),
     ),
     call("find_and_judge_notices"),
-    call("ask_user", question=Q),
     AIMessage(content="확인이 필요한 공고가 있어요. 몇 가지만 더 알려 주세요."),
 ]
 
@@ -157,14 +153,19 @@ def test_asks_when_info_is_missing(client):
             "reason",
             "passed",
             "rent",
+            "url",
+            "can_answer",
+            "region",
         }
         assert it["action"] in ("ACTION", "HOLD", "SILENT")
         dt.date.fromisoformat(it["apply_end"])
     assert any(it["action"] == "HOLD" for it in results["items"])
 
     (ask,) = of(ev, "ask")
-    assert ask["question"] == Q
-    assert "homeless" in ask["fields"]
+    # 모르는 조건을 한 번에 모두 묻고, 아는 것(출생 연도·월소득)은 묻지 않는다 (#226)
+    assert {"homeless", "married", "assets", "car", "gender", "student"} <= set(ask["fields"])
+    assert not {"birth", "income"} & set(ask["fields"])
+    assert "한 번에 알려 주시면" in ask["question"]
     assert len(ask["examples"]) >= len(ask["fields"])
     assert of(ev, "message")[-1]["text"].startswith("확인이 필요한 공고")
 
@@ -231,15 +232,15 @@ def test_server_values_win(client):
     }
     reply = of(ev, "message")[-1]["text"]
     assert "5건" not in reply and "100만" not in reply
-    assert reply == chat_agent.summary_text(items)
+    assert reply.startswith(chat_agent.summary_text(items))
 
 
 def test_server_judges_when_model_skips_tools(client):
     """모델이 도구를 안 불러도 사용자가 말한 조건은 코드로 읽고 판정한다."""
     ev = say(client, "99년생 서울 월소득 250", script=[AIMessage(content="좋아요!")])
     assert of(ev, "results")
-    assert of(ev, "message")[-1]["text"] == chat_agent.summary_text(
-        of(ev, "results")[0]["items"]
+    assert of(ev, "message")[-1]["text"].startswith(
+        chat_agent.summary_text(of(ev, "results")[0]["items"])
     )
 
 
@@ -316,7 +317,7 @@ def test_other_guest_cannot_continue(client):
 def test_empty_conversation_asks_basics(client):
     ev = say(client, "안녕")
     (ask,) = of(ev, "ask")
-    assert ask["fields"] == ["birth", "income", "region"]
+    assert ask["fields"][0] == "birth" and {"income", "home", "region"} <= set(ask["fields"])
 
 
 def test_store_forgets_after_30_minutes():
@@ -340,14 +341,6 @@ def test_field_of_maps_missing_info():
     assert f("3인 가구 소득 기준 (공고문 표에 없음)") is None
 
 
-def test_model_question_must_cover_fields():
-    assert chat_agent.covers(Q, ["homeless", "assets"])
-    assert not chat_agent.covers("무주택 여부", ["homeless"])  # 질문 꼴이 아님
-    assert not chat_agent.covers(
-        "집이 없으신가요?", ["homeless", "assets"]
-    )  # 자산을 안 물음
-
-
 def test_code_question_counts_only_answerable():
     items = [
         {"action": "HOLD", "missing_info": ["성별"]},
@@ -368,7 +361,7 @@ def test_code_question_josa():
 
 def test_gender_offers_both_examples():
     """성별을 물을 때 답 예시는 남성·여성 둘 다 준다."""
-    conv = chat_agent.Conversation(id="c-g", guest=None, said={"x": "1999년생"})
+    conv = chat_agent.Conversation(id="c-g", guest=None, said={"x": "1999년생"}, asked=["birth"])
     conv.results = [
         {
             "pan_id": "1",
@@ -542,7 +535,7 @@ def test_other_talk_while_waiting_goes_to_agent(client, monkeypatch, tmp_path):
     assert (
         chat_agent.store._items[cid].draft["status"] == "pending"
     )  # 그대로 승인을 기다린다
-    assert of(ev2, "ask")  # 빠진 정보(성별)를 먼저 묻고, 그 답 뒤에 승인을 다시 묻는다
+    assert not of(ev2, "ask")  # 이미 물은 승인과 조건을 되풀이하지 않는다 (#226)
 
 
 def test_draft_dropped_when_judgement_changes(client, monkeypatch, tmp_path):
@@ -774,7 +767,7 @@ def test_write_todos_only_once_per_message():
 def test_model_question_with_pending_approval_does_not_crash(
     client, monkeypatch, tmp_path
 ):
-    """승인을 물을 차례에 모델이 ask_user로 질문을 써도 멈추지 않고 승인 질문을 낸다 (12/21 실측 KeyError)."""
+    """없는 도구(ask_user)를 불러도 멈추지 않고 승인 질문을 낸다 (12/21 실측 KeyError)."""
     ev = judged(
         client,
         monkeypatch,

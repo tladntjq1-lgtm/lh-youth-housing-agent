@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -20,11 +21,21 @@ router = APIRouter()
 chat_limiter = RateLimiter()
 
 
+class About(BaseModel):
+    """공고 카드의 단추 (#227)."""
+
+    pan_id: str = Field(max_length=40)
+    topic: Literal["plan", "rent", "why"]
+
+
 class ChatRequest(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=40)
     message: str = Field(min_length=1, max_length=300)
     # 지난 응답의 memory 이벤트를 그대로 돌려준다. 서버가 대화를 잊었을 때만 쓴다 (#224)
     memory: dict | None = None
+    # 화면의 칸이나 버튼으로 보낸 답이면 그 화면에 있던 항목. 모델을 부르지 않고 코드가 바로 판정한다 (#226)
+    form: list[str] | None = Field(default=None, max_length=20)
+    about: About | None = None
 
 
 @router.post("/api/chat")
@@ -42,7 +53,8 @@ def chat(
     if model is None:
         raise HTTPException(503, "OpenAI 키가 없어 대화 비서를 쓸 수 없어요")
     peer = request.client.host if request.client else None
-    chat_limiter.hit(guest, client_ip(request.headers.get("x-forwarded-for"), peer))
+    if req.about is None:  # 카드 단추는 모델을 부르지 않아 세지 않는다
+        chat_limiter.hit(guest, client_ip(request.headers.get("x-forwarded-for"), peer))
 
     # 승인 뒤 캘린더 파일 주소. Lightsail 로드밸런서 뒤에서는 https가 x-forwarded-proto로 온다.
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
@@ -54,7 +66,10 @@ def chat(
         if created and req.conversation_id and not chat_agent.restore(conv, req.memory):
             yield _sse({"type": "message", "text": chat_agent.FORGOT})
         try:
-            for ev in chat_agent.run_turn(conv, req.message, model, base_url):
+            about = (req.about.pan_id, req.about.topic) if req.about else None
+            for ev in chat_agent.run_turn(
+                conv, req.message, model, base_url, form=req.form, about=about
+            ):
                 yield _sse(ev)
         except Exception as exc:  # noqa: BLE001  화면에 알리고 끝낸다
             chat_agent.log.exception("대화 처리 실패")

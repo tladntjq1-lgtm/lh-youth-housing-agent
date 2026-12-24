@@ -273,7 +273,33 @@ export interface ChatResult {
   reason?: string | null
   // 자격이 아니라 희망 지역·월세 때문에 넘긴 공고 (#186)
   passed?: boolean
+  region?: string
   rent?: string | null
+  url?: string | null
+  // 확인 필요(HOLD)인데 사용자가 답하면 풀리는가. 아니면 공고문을 봐야 한다 (#226)
+  can_answer?: boolean
+}
+
+// 자격을 판정하지 않는 '직접 확인' 공고 추천 (#227)
+export interface ChatOther {
+  pan_id: string
+  title: string
+  agency: string
+  region: string
+  apply_end?: string | null
+  url?: string | null
+  // 대체로 누가 신청하는지, 공고문 어디를 볼지
+  who?: string
+  check?: string[]
+}
+
+// 공고 카드의 단추: 신청 준비, 임대료, 판정 이유
+export type ChatTopic = 'plan' | 'rent' | 'why'
+
+export interface ChatExtra {
+  // 칸이나 버튼으로 보낸 답이면 화면에 있던 항목 (#226)
+  form?: string[]
+  about?: { pan_id: string; topic: ChatTopic }
 }
 
 export type ChatEvent =
@@ -282,8 +308,16 @@ export type ChatEvent =
   | { type: 'message'; text: string }
   // 마지막 답의 글 조각 (#146). 검사를 거친 최종 답은 뒤따르는 message로 온다
   | { type: 'delta'; text: string }
-  | { type: 'ask'; question: string; fields?: string[]; examples?: string[] }
-  | { type: 'results'; items: ChatResult[] }
+  // more: 승인을 물으면서 함께 받을 조건 (#226)
+  | { type: 'ask'; question: string; fields?: string[]; examples?: string[]; more?: string[] }
+  | {
+      type: 'results'
+      items: ChatResult[]
+      others?: ChatOther[]
+      others_total?: number
+      // 판정 기준일. 'N월 N일 기준'이라고 하면 오늘이 아니다
+      today?: string
+    }
   // 화면이 들고 있다가 다음 메시지에 돌려주는 대화 조건. 서버가 바뀌어도 이어진다 (#224)
   | { type: 'memory'; data: Record<string, unknown> }
   | { type: 'done' }

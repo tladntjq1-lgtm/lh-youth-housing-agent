@@ -268,46 +268,15 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 - `type`: `step` / `decision` / `approval_required` / `done` / `error`.
 - 승인·거절은 `POST /threads/{thread_id}/approval` 본문 `{"approval": "approved" | "rejected"}`로 보낸다.
 
-## 8. 대화 비서 `POST /api/chat` (화면·백엔드 공통 약속, #128)
-
-화면(채팅)과 백엔드(대화 에이전트)가 이 약속으로만 맞물린다. 바꿀 때는 양쪽이 함께 바꾼다.
-
-요청
-
-- 헤더 `X-Guest-Id` (게스트 ID, 6~40자 영문·숫자·`_`·`-`)
-- 본문 `{"conversation_id": string | null, "message": string}` (메시지 1~300자)
-- 첫 메시지는 `conversation_id: null`. 서버가 새 id를 만들어 `start`로 알려 준다.
-
-응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
-
-```json
-{"type": "start", "conversation_id": "c-..."}
-{"type": "step", "text": "조건을 알아들었어요"}
-{"type": "message", "text": "..."}
-{"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
-{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION|HOLD|SILENT", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
-{"type": "done"}
-{"type": "error", "message": "..."}
-```
-
-- `step`, `message`는 여러 번 올 수 있다. `results`는 올 때마다 목록 전체를 바꾼다.
-- 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
-- `results.items`의 `passed`가 `true`면 자격이 아니라 희망 지역·월세 때문에 넘긴 공고다. `rent`는 임대조건 요약 한 문장이고, 모르면 `null` (#186).
-- `ask.fields` 값: `birth`(출생 연도), `student`(대학·대학원 재학, #186), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `home`(사는 곳, #164), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
-- 오류: 게스트 ID 형식 400, 다른 게스트의 대화 403, OpenAI 키 없음 503, 횟수 초과 429 (`Retry-After`).
-
-서버가 지키는 것
-
-- 판정 값(`action`, `rank`, `pages`)은 코드 판정(`judge_open_notices`) 그대로다. 모델은 조건을 알아듣고, 묻고, 설명만 한다.
-- 모델의 마지막 답에 판정에 없는 숫자, 실제와 다른 건수·순위가 있으면 서버가 코드로 쓴 문장으로 바꾼다.
-- 대화 조건은 서버 메모리에만 둔다. 마지막 메시지 뒤 30분이 지나면 지운다. DB와 로그에 남기지 않는다.
-
 ## 8. 대화 비서 `POST /api/chat` (#128)
 
 화면(대화 창)과 백엔드가 맞물리는 약속이다. 바꾸려면 둘이 같이 바꾼다.
 
-- 요청: 헤더 `X-Guest-Id`, 본문 `{"conversation_id": string | null, "message": string}`.
+- 요청: 헤더 `X-Guest-Id`(6~40자 영문·숫자·`_`·`-`), 본문 `{"conversation_id": string | null, "message": string}` (1~300자).
   첫 메시지는 `conversation_id`를 `null`로 보내고, 그 뒤로는 `start`에서 받은 값을 보낸다.
+  더 보낼 수 있는 것 (#226, #227):
+  - `form`: 화면의 조건 칸으로 답할 때 그때 보여 준 항목 이름 목록. 빈칸으로 둔 항목은 다시 묻지 않고, 모델 없이 코드로 읽는다.
+  - `about`: `{"pan_id": "...", "topic": "plan" | "rent" | "why"}`. 공고 카드의 신청 준비·임대료·순위 이유 버튼. 코드가 답하고 횟수에 세지 않는다.
 - 응답: `text/event-stream`. 한 줄에 `data: {JSON}\n\n` (7절과 같은 형식). `type`은 아래 중 하나다.
 
 ```json
@@ -316,7 +285,8 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 {"type": "delta", "text": "신청할 수 있는"}
 {"type": "message", "text": "..."}
 {"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
-{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장"}]}
+{"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장", "url": "https://...", "region": "서울", "can_answer": true}],
+ "today": "2026-12-15", "others": [{"pan_id": "...", "title": "...", "agency": "LH", "region": "충북", "apply_end": "2026-12-30", "url": "https://...", "who": "...", "check": ["..."]}], "others_total": 25}
 {"type": "done"}
 {"type": "error", "message": "..."}
 ```
@@ -326,11 +296,17 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 - `delta`: 마지막 답의 글 조각 (#146). 모델이 쓰는 대로 먼저 보낸다. 화면은 이어 붙여 임시로 보여 주다가 다음 이벤트가 오면 지운다.
   검사를 거친 최종 답은 뒤따르는 `message`로 다시 온다 (검사에 걸리면 글이 바뀔 수 있다). 모르는 화면은 무시해도 된다.
 - `message`: 비서의 말. 여러 번 올 수 있다 (알아들은 조건 → 판정 설명).
-- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `home`, `region` 중에서 고른다.
-  화면은 `examples`를 눌러 바로 답할 수 있게 보여 줘도 된다. 답이 오면 같은 대화에서 다시 판정한다.
+- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `student`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `home`, `region` 중에서 고른다.
+  무엇을 물을지는 코드가 정한다. 처음에 모르는 것을 한 번에 모아 묻고, 한 번 물은 항목은 다시 묻지 않는다 (#226).
+  화면은 `fields`를 고르는 칸으로 보여 준다. 답이 오면 같은 대화에서 다시 판정한다.
   `fields`가 `["approve"]`이면 캘린더 파일을 만들지 승인을 묻는 것이다 (#140). `examples`는 `["캘린더 만들어 줘", "지금은 안 만들래"]`.
+  이때 더 알면 좋은 조건이 있으면 `more`에 항목 이름을 함께 준다.
 - `results`: 열린 공고 판정 목록. 올 때마다 목록 전체를 바꾼다. `action`, `rank`, `pages`는 코드 판정 값 그대로다.
   `agency`는 `LH` 또는 `SH`. 마감된 공고는 넣지 않는다.
+  `passed`가 `true`면 자격이 아니라 희망 지역·월세 때문에 넘긴 공고다. `rent`는 임대조건 요약 한 문장이고, 모르면 `null` (#186).
+  `url`은 공고 원문, `can_answer`는 공고문을 읽어 둔 공고인지다.
+  `others`는 아직 판정하지 않은 '직접 확인' 추천 공고(가까운 곳부터 30건까지), `others_total`은 전체 건수다 (#227).
+  화면은 추천 공고를 '신청할 수 있음'으로 보여 주지 않는다.
 - `done`: 마지막 이벤트. `error` 뒤에도 온다.
 - 돈은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
 - 오류: 게스트 형식이 틀리면 400, 다른 게스트의 대화면 403, 횟수 초과면 429 (`Retry-After`), OpenAI 키가 없으면 503.
@@ -358,6 +334,7 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
   화면은 `data`를 메모리에만 들고 있다가 다음 요청의 `memory`로 그대로 돌려준다. 서버는 그 대화를 모를 때만 형식을 검사해 쓰고,
   판정은 코드가 다시 한다. `memory`가 없거나 깨졌으면 앞의 대화가 지워졌다고 말한다.
 - '지역을 넓혀서', '다른 지역은?', '전국'이면 고른 지역을 풀고 전국에서 찾는다 (#224). 판정 공고 말고 '직접 확인' 공고도 보여 준다.
-  고른 지역에 맞는 공고가 없으면 `ask`(`examples: ["전국으로 넓혀 줘"]`)로 넓혀 볼지 묻는다.
+  고른 지역에 볼 만한 공고가 없으면 묻지 않고 가까운 시·도, 전국 순서로 넓혀 찾고 그 사실을 말한다 (#227).
+  고른 지역에만 공고가 있으면 `ask`(`examples: ["전국으로 넓혀 줘"]`)로 한 번만 묻는다.
   LangSmith 추적에는 남으므로 공개 서버에서는 가짜 프로필로만 시험한다.
 - '이미 신청한 공고'라고 말하면 그 공고를 신청 이력(3절 `applied_pan_ids`)에 넣고 다시 판정한다. 그 공고는 `SILENT`가 된다.

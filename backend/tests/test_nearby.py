@@ -73,6 +73,11 @@ def test_every_region_has_neighbors():
     assert {n for v in nearby.NEIGHBORS.values() for n in v} <= set(SIDOS)
 
 
+def _others(ev):
+    """화면에 카드로 보낸 직접 확인 공고 제목 (#227)."""
+    return [o["title"] for r in of(ev, "results") for o in r["others"]]
+
+
 def test_chat_shows_home_region_first(client, rows):  # noqa: F811
     script = [
         call("understand_conditions", rewrite="결혼 2년차 청주 거주"),
@@ -81,10 +86,10 @@ def test_chat_shows_home_region_first(client, rows):  # noqa: F811
     ]
     ev = say(client, ASK, script=script)
     texts = [m["text"] for m in of(ev, "message")]
-    listed = next(t for t in texts if "직접 확인할 공고가 2건" in t)
-    assert listed.index("청주시 행복주택") < listed.index("충주시 행복주택")  # 마감이 늦어도 청주가 먼저
-    assert "서울" not in listed and "의료안심" not in listed
-    assert "직접 확인할 공고 2건" in texts[-1]  # 모델의 '없어요'를 쓰지 않는다
+    assert any("직접 확인할 공고가 2건" in t for t in texts)
+    first, second = _others(ev)  # 서울·의료안심은 없다
+    assert "청주시 행복주택" in first and "충주시 행복주택" in second  # 마감이 늦어도 청주가 먼저
+    assert "직접 확인할 공고가 2건" in texts[-1]  # 모델의 '없어요'를 쓰지 않는다
 
 
 def test_model_region_does_not_replace_home(client, rows):  # noqa: F811
@@ -114,7 +119,7 @@ def test_asks_home_when_unknown(client, rows):  # noqa: F811
     assert of(ev, "ask")[0]["fields"] == ["home"]
     assert "사는 곳이 필요해요" in of(ev, "message")[-1]["text"]
     ev = say(client, "청주", ev[0]["conversation_id"])
-    assert any("청주시 행복주택" in m["text"] for m in of(ev, "message"))
+    assert any("청주시 행복주택" in t for t in _others(ev))
 
 
 def test_widens_to_neighbors_when_home_has_none(client, rows):  # noqa: F811
@@ -122,10 +127,15 @@ def test_widens_to_neighbors_when_home_has_none(client, rows):  # noqa: F811
     ev = say(client, ASK)
     texts = "\n".join(m["text"] for m in of(ev, "message"))
     assert "충북에는 지금 볼 만한 공고가 없어서 가까운 세종 공고까지" in texts
-    assert "세종 행복주택" in texts and "서울 행복주택" not in texts
+    names = " ".join(_others(ev))
+    assert "세종 행복주택" in names and "서울 행복주택" not in names
     rows(SEOUL_ROW)
-    texts = "\n".join(m["text"] for m in of(say(client, ASK), "message"))
-    assert "지금 볼 만한 공고가 없어요" in texts
+    # 이웃에도 없으면 끝내지 않고 전국에서 찾는다 (#227)
+    ev = say(client, ASK)
+    assert "전국 공고를 찾아봤어요" in "\n".join(m["text"] for m in of(ev, "message"))
+    assert any("서울" in t for t in _others(ev))
+    nothing = nearby.widened_text([CB], nearby.Found([], [], [nearby.NATIONWIDE]), kakao.SHORT)
+    assert "지금 볼 만한 공고가 없어요" in nothing
 
 
 def test_order_fits_the_person(client, rows):  # noqa: F811

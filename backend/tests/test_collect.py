@@ -570,7 +570,6 @@ def test_rules_and_listing_roundtrip_in_db():
 
 
 def test_chat_asks_home_and_reads_bare_place():
-    assert set(chat_agent.KEYWORDS) == set(chat_agent.FIELDS)
     assert chat_agent.field_of("사는 곳 (시·군·구)") == "home"
     assert chat_agent.field_of("직장이나 대학이 1순위 지역에 있는지") is None
 
