@@ -493,6 +493,17 @@ def _rank(
     ]
 
 
+def doc_name(d: dict, profile: UserProfile) -> str:
+    """서류 이름. 청약통장이 있는지 모르면 빼지 않고 '있으면'을 붙여 보여 준다 (#174)."""
+    note = {
+        "has_subscription": "청약통장이 있으면",
+        "no_subscription": "청약통장이 없으면",
+    }.get(d["when"])
+    if note is None or profile.subscription_count is not None or "미가입" in d["name"]:
+        return d["name"]
+    return f"{d['name']} ({note})"
+
+
 def _documents(pan_id, notice, profile, rank, retrieved) -> list[DocumentItem]:
     r = notice["rules"]["birth_date_range"]
     age_ok = birth_in(profile, r["from"], r["to"]) == "pass"
@@ -504,11 +515,11 @@ def _documents(pan_id, notice, profile, rank, retrieved) -> list[DocumentItem]:
         "student": profile.student_status == "university",
         "rank1": rank == 1,
         "rank2": rank == 2,
-        "has_subscription": profile.subscription_count > 0,
+        "has_subscription": profile.subscription_count != 0,
     }
     return [
         DocumentItem(
-            name=d["name"],
+            name=doc_name(d, profile),
             citation=find_quote(pan_id, retrieved, d["quote"]),
         )
         for d in notice["documents"]

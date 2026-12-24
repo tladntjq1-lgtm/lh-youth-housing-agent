@@ -82,7 +82,7 @@ def other_groups(p: UserProfile, published_at: str) -> list[str]:
 
 
 def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, precheck):
-    from .judge import Judgement  # 순환 import를 피한다
+    from .judge import Judgement, doc_name  # 순환 import를 피한다
 
     rules = notice["rules"]
     pan = event.pan_id
@@ -267,7 +267,7 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
             page=g["page"],
             criteria=youth,
             note="입주 전까지 주택청약종합저축 가입이 필요해요"
-            if profile.subscription_count == 0
+            if not profile.subscription_count
             else None,
         )
     )
@@ -370,11 +370,11 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
             and group_key == "group_university",
             "job_seeker": profile.student_status == "job_seeker"
             and group_key == "group_university",
-            "no_subscription": profile.subscription_count == 0
+            "no_subscription": not profile.subscription_count
             and group_key == "group_youth",
         }
         documents = [
-            DocumentItem(name=d["name"], citation=cite(d["quote"]))
+            DocumentItem(name=doc_name(d, profile), citation=cite(d["quote"]))
             for d in notice["documents"]
             if wanted.get(d["when"], False)
         ]
