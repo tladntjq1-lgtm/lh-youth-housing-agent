@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .contracts import Citation, RetrievedChunk
 from .llm import get_llm, resolve
 from .numcheck import unknown_numbers
-from .retrieval import find_passages
+from .retrieval import find_passages, notice_words
 
 log = logging.getLogger(__name__)
 
@@ -65,7 +65,9 @@ def _cite(c: RetrievedChunk) -> Citation:
 def answer_question(
     pan_id: str, question: str, k: int = 3, section: str | None = None
 ) -> Answer:
-    chunks = find_passages(pan_id, question, section=section, k=k)
+    chunks = find_passages(
+        pan_id, question, section=section, k=k, words=notice_words(question)
+    )
     retrieved = [c.chunk_id for c in chunks]
     if not chunks:
         return Answer(
