@@ -103,6 +103,35 @@ CHECK = {
     },
 }
 
+# 검색을 고치기 전에 적어 두고, 방법을 정한 뒤 한 번만 재는 질문 (#180)
+FRESH = {
+    "newlywed": {
+        "맞벌이면 소득 기준이 얼마야?": ("둘이 벌면 합쳐서 얼마까지 괜찮아?",),
+        "외벌이 소득 기준이 얼마야?": ("와이프가 일 안 하면 소득 기준 어떻게 돼?",),
+        "소득·자산 검증 안 해도 되는 사람은?": ("기초생활수급자인데 통장 조회 같은 거 해?",),
+        "총자산 기준은 얼마까지야?": ("모아 둔 돈이 좀 많은데 얼마까지 봐줘?",),
+        "자동차 기준은 얼마까지야?": ("차 비싼 거 타면 떨어져?",),
+        "무주택이어야 해?": ("작은 빌라 하나 있는데 넣어도 돼?",),
+        "혼인신고한 지 몇 년까지 신청할 수 있어?": ("결혼한 지 6년 됐는데 괜찮아?",),
+        "자녀 나이 기준이 어떻게 돼?": ("애가 초등학생이면 안 돼?",),
+        "신생아 가구는 언제 태어난 아이까지야?": ("돌쟁이 키우는데 신생아로 쳐 줘?",),
+        "1순위는 어떤 사람이야?": ("어떤 사람이 우선이야?",),
+        "3순위는 어떤 사람이야?": ("애 없으면 뒤로 밀려?",),
+        "혼인관계증명서 누가 내야 해?": ("부부인 거 뭘로 보여 줘야 해?",),
+        "청약 신청 언제야?": ("언제까지 넣어야 해?",),
+    },
+    "happy_housing": {
+        "청년은 나이 몇 살까지 신청할 수 있어?": ("스물넷인데 청년으로 넣을 수 있어?",),
+        "청년 소득 기준이 얼마야?": ("자취하는데 월 300 벌면 안 돼?",),
+        "청년 자산 기준이 얼마야?": ("통장에 1억 있는데 청년 돼?",),
+        "대학생 소득 기준이 얼마야?": ("학생인데 엄마 아빠가 많이 벌면 떨어져?",),
+        "무주택이어야 해?": ("아빠 명의 집에 사는데 괜찮아?",),
+        "거주지 1순위는 어디야?": ("하남 사는데 먼저 뽑아 줘?",),
+        "청약 신청 언제야?": ("언제까지 넣어야 해?",),
+        "재학증명서 누가 내야 해?": ("학교 다니는 건 어떻게 증명해?",),
+    },
+}
+
 
 def dig(obj, path):
     for key in path:
@@ -134,7 +163,7 @@ def main() -> None:
     if not os.getenv("DATABASE_URL"):
         sys.exit("DATABASE_URL이 없습니다. 로컬 DB에 새 공고를 먼저 적재하세요.")
     conn = store.connect()
-    items = []
+    items, fresh = [], []
     rows = conn.execute(
         "SELECT pan_id, version, rules FROM notice_rules ORDER BY pan_id, version"
     ).fetchall()
@@ -153,10 +182,11 @@ def main() -> None:
             words = [("basic", query)]
             words += [("everyday", q) for q in EVERYDAY[kind].get(query, ())]
             words += [("check", q) for q in CHECK[kind].get(query, ())]
+            words += [("fresh", q) for q in FRESH[kind].get(query, ())]
             for wording, q in words:
-                items.append(
+                (fresh if wording == "fresh" else items).append(
                     {
-                        "id": f"N{len(items) + 1:03d}",
+                        "id": "",
                         "pan_id": pan_id,
                         "pages": pages,
                         "quote": quote,
@@ -166,13 +196,16 @@ def main() -> None:
                         "source": f"notice_rules:{kind}",
                     }
                 )
+    items += fresh  # 먼저 만든 질문의 번호가 바뀌지 않게 뒤에 붙인다
+    for i, it in enumerate(items, start=1):
+        it["id"] = f"N{i:03d}"
     out = ROOT / "eval/retrieval_new.json"
     out.write_text(
         json.dumps(items, ensure_ascii=False, indent=1) + "\n",
         encoding="utf-8",
         newline="\n",
     )
-    count = {w: sum(i["wording"] == w for i in items) for w in ("basic", "everyday", "check")}
+    count = {w: sum(i["wording"] == w for i in items) for w in ("basic", "everyday", "check", "fresh")}
     print(f"{len(items)}개 저장: {out.relative_to(ROOT)} {count}, 공고 {len(rows)}건")
 
 

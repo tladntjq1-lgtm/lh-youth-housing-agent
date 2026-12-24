@@ -23,6 +23,7 @@ import statistics
 import tempfile
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from langchain_core.callbacks import get_usage_metadata_callback
@@ -31,7 +32,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from . import graph as g
 from .config import REPO_ROOT
 from .notices import find_quote, search_notice
-from .retrieval import find_passages, hybrid_rerank_search, hybrid_search
+from .retrieval import (
+    find_passages,
+    hybrid_rerank_search,
+    hybrid_search,
+    notice_words,
+)
 
 CASES_DIR = REPO_ROOT / "eval" / "cases"
 RESULTS_DIR = REPO_ROOT / "eval" / "results"
@@ -101,7 +107,9 @@ def hit_at_3(items: list[dict], search: Search) -> tuple[float, list[dict]]:
 
 def service_search(pan_id, query, section=None, k=3, version=None):
     """대화 비서와 자격 질문이 실제로 쓰는 검색 (#175). 정답 섹션을 알려 주지 않는다."""
-    return find_passages(pan_id, query, k=k, version=version)
+    return find_passages(
+        pan_id, query, k=k, version=version, words=notice_words(query)
+    )
 
 
 def run_questions(name: str = "service") -> dict:
@@ -122,6 +130,11 @@ def run_questions(name: str = "service") -> dict:
         for pan_id in {it["pan_id"] for items in groups.values() for it in items}:
             if backend_for(pan_id) != "pgvector":
                 raise RuntimeError(f"DB에 공고 {pan_id}가 없습니다. 먼저 적재하세요.")
+        if name == "service":
+            # 질문을 공고문 말로 옮기는 모델 호출은 질문마다 한 번이다. 미리 나란히 받아 둔다
+            asked = {it["query"] for items in groups.values() for it in items}
+            with ThreadPoolExecutor(8) as pool:
+                list(pool.map(notice_words, sorted(asked)))
         for group, items in groups.items():
             hit, rows = hit_at_3(items, search)
             result[group] = {

@@ -3,6 +3,8 @@
 import os
 import tempfile
 
+import pytest
+
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
@@ -47,3 +49,9 @@ def _cache_chunks() -> None:
 
 
 _cache_chunks()
+
+
+@pytest.fixture(autouse=True)
+def _no_word_model(monkeypatch):
+    """질문을 공고문 말로 옮기는 모델은 테스트에서 부르지 않는다 (#180)."""
+    monkeypatch.setattr("app.answer.notice_words", lambda q: "")

@@ -651,8 +651,8 @@ def test_notice_question_goes_to_reader_subagent(client, monkeypatch, tmp_path):
     cid = ev[0]["conversation_id"]
     asked = []
 
-    def fake_search(self, pan_id, question):
-        asked.append((pan_id, question))
+    def fake_search(self, pan_id, question, words=""):
+        asked.append((pan_id, question, words))
         text = "[청크 3, 5쪽] 청약 신청 2026.12.14 10:00 ~ 12.16 16:00"
         self.searched.append(text)
         self.step("공고문에서 근거를 찾았어요")
@@ -671,12 +671,17 @@ def test_notice_question_goes_to_reader_subagent(client, monkeypatch, tmp_path):
                 subagent_type="notice-reader",
             ),
             # 아래 두 답은 서브에이전트가 쓴다 (같은 가짜 모델을 나눠 쓴다)
-            call("search_notice", pan_id=pid, question="청약 신청 기간"),
+            call(
+                "search_notice",
+                pan_id=pid,
+                question="언제까지 넣어야 해?",
+                notice_words="청약신청 기간",
+            ),
             AIMessage(content="청약 신청은 12.16 16:00까지예요 (공고문 5쪽)."),
             AIMessage(content="청약 신청은 12.16 16:00까지예요 (공고문 5쪽)."),
         ],
     )
-    assert asked == [(pid, "청약 신청 기간")]
+    assert asked == [(pid, "언제까지 넣어야 해?", "청약신청 기간")]
     steps = [s["text"] for s in of(ev2, "step")]
     assert steps.index("공고문 읽기 담당(서브에이전트)에게 맡겼어요") < steps.index(
         "공고문에서 근거를 찾았어요"
