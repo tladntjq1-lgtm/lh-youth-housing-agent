@@ -68,6 +68,7 @@ export const PLACES: Record<string, string[]> = {
     '계양구',
     '제물포구',
     '영종구',
+    '서해구',
     '검단구',
     '강화군',
     '옹진군',

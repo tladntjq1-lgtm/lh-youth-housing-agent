@@ -16,7 +16,7 @@ from app.contracts import NoticeEvent, UserProfile
 from app.ingest import lh, myhome, sh
 from app.judge_happy import other_groups
 from app.kakao import find_regions, parse
-from app.places import PLACES, canon_sido, find_places, place_of
+from app.places import PLACES, SHARED, canon_sido, find_places, place_of
 from app.rules_newlywed import extract
 
 ONE, TWO = "2015122300021202", "2015122300021204"
@@ -242,7 +242,10 @@ def test_regions_use_current_names():
     ).wanted_regions == [honam]
     assert place_of("경상남도 창원시 성산구") == "창원시"
     assert place_of("충북 청주시 상당구") == "청주시"
-    assert place_of("부산광역시 강서구 명지동") is None
+    assert place_of("부산광역시 강서구 명지동") == "강서구"
+    assert place_of("광주광역시 북구 용봉동") == "북구"
+    assert place_of("경상남도 고성군 고성읍") == "고성군"
+    assert place_of("서울특별시 북구") is None
 
 
 def test_lh_listing_is_nationwide_and_paged(monkeypatch):
@@ -453,3 +456,13 @@ def test_nationwide_notice_named_after_one_city(monkeypatch):
     assert seen == {"1": "경기도", "2": "전국"}
     found = other_notices.load_other_notices(day, regions=["충청북도"])
     assert [o.pan_id for o in found] == ["2"]
+
+
+def test_map_has_every_place():
+    """첫 화면 지도(scripts/build_map.py)와 지역 목록이 같은 시·도, 시·군·구를 쓴다 (#170)."""
+    path = Path(__file__).parents[2] / "frontend/src/mapAreas.json"
+    maps = json.loads(path.read_text(encoding="utf-8"))
+    assert {a["name"] for a in maps["nation"]["areas"]} == set(PLACES)
+    for sido, places in PLACES.items():
+        drawn = {a["name"] for a in maps["sidos"][sido]["areas"]} - {"세종시"}
+        assert drawn == {*places, *SHARED.get(sido, [])}, sido
