@@ -1193,14 +1193,16 @@ header p {
   stroke-width: 3;
 }
 
-.label {
+.map-label {
   fill: #52606d;
+  font-size: var(--wf);
+  transform: translate(var(--wx), var(--wy));
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
 }
 
-.label.has {
+.map-label.has {
   fill: #fff;
   font-weight: 700;
   paint-order: stroke;
@@ -1921,10 +1923,14 @@ button.secondary {
 .area:hover {
   fill: #b9dc6a;
 }
-.label {
-  fill: #5c6b52;
+.map-label {
+  fill: #3d4a36;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 0.2em;
+  stroke-linejoin: round;
 }
-.label.has {
+.map-label.has {
   stroke: var(--brand-dark);
 }
 .key.has {
@@ -2087,7 +2093,16 @@ button.secondary {
     height: auto;
     max-height: 68dvh;
   }
-  .map-stage .label {
-    font-size: 32px;
+  .map-label {
+    font-size: var(--sf);
+    transform: translate(var(--sx), var(--sy));
+  }
+  .small-off {
+    display: none;
+  }
+}
+@media (min-width: 861px) {
+  .wide-off {
+    display: none;
   }
 }

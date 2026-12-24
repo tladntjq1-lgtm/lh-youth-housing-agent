@@ -466,3 +466,18 @@ def test_map_has_every_place():
     for sido, places in PLACES.items():
         drawn = {a["name"] for a in maps["sidos"][sido]["areas"]} - {"세종시"}
         assert drawn == {*places, *SHARED.get(sido, [])}, sido
+
+
+def test_map_names_do_not_overlap():
+    """지도 이름은 PC와 휴대폰 어느 크기에서도 서로 겹치지 않는다 (#172)."""
+    path = Path(__file__).parents[2] / "frontend/src/mapAreas.json"
+    maps = json.loads(path.read_text(encoding="utf-8"))
+    for m in [maps["nation"], *maps["sidos"].values()]:
+        for k, (font, count) in enumerate(zip(m["fonts"], m["counts"], strict=True)):
+            boxes = []
+            for a in m["areas"]:
+                text = 2 if a["name"] in PLACES else max(2, len(a["name"]) - 1)
+                boxes.append((a["name"], *a["at"][k], (text + (1.4 if count else 0.1)) * font))
+            for i, (n, x, y, w) in enumerate(boxes):
+                for n2, x2, y2, w2 in boxes[i + 1 :]:
+                    assert abs(x - x2) >= (w + w2) / 2 or abs(y - y2) >= font, (n, n2)
