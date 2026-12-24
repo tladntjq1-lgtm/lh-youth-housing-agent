@@ -179,6 +179,10 @@ cd frontend; npm install; npm run dev                                        # �
 - 예제 프로필은 모두 가짜 데이터다 (`data/manual/profiles/`).
 - 체크포인트와 캘린더 파일(코드 이름 outbox)은 `var/`에 쌓인다 (Git 제외).
 
+### 새 공고 자동 수집 (#164)
+
+매일 LH 새 공고를 찾아 규칙 초안을 이슈로 올리고, 사람이 `공고 승인` 라벨을 붙이면 재배포 없이 사이트에 나온다. 설정과 쓰는 법은 [docs/collect.md](docs/collect.md).
+
 ### 공고 적재 (#10)
 
 LH API로 서울·경기 공고를 받아 공고문 PDF를 청크로 나누고, 임베딩해 PostgreSQL(pgvector)에 저장한다. 판정은 아직 위의 수기 데이터를 쓴다. 검색을 이 DB로 바꾸는 일은 #11에서 한다.

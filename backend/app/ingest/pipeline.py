@@ -46,6 +46,14 @@ def content_hash(pdfs: dict[str, bytes]) -> str:
     return "sha256:" + h.hexdigest()
 
 
+def main_pdf(pdfs: list):
+    """청크로 나눌 PDF. 정정문, 이름에 '공고'가 있는 PDF, 첫 PDF 차례로 고른다 (팸플릿이 먼저 올 때가 있다)."""
+    return next(
+        (a for a in pdfs if a.kind == "correction_pdf"),
+        next((a for a in pdfs if "공고" in a.name), pdfs[0]),
+    )
+
+
 def order_rows(rows: list[dict]) -> list[dict]:
     """원 공고를 정정 공고보다 먼저 처리해야 정정을 원 공고에 묶을 수 있다."""
     return sorted(
@@ -77,10 +85,18 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
     for att in attachments:
         if att.kind == "house_list":  # 월세·보증금 필터용 (#20). 해시에는 넣지 않는다
             try:
-                lh.download(att, cache)
+                data = lh.download(att, cache)
+                store.save_file(
+                    conn, att.file_id, pan_id, Path(att.name).suffix.lower(), data
+                )
             except Exception as e:  # noqa: BLE001 - 목록이 없어도 적재는 계속한다
                 print(f"  주택목록을 받지 못함 {att.name}: {e}")
 
+    seen = store.version_with_hash(conn, pan_id, digest)
+    if seen is not None:
+        return Result(
+            source_pan_id, pan_id, "duplicate", seen, note="내용 같음, 저장 안 함"
+        )
     event_type, version, previous = plan_version(
         store.latest_version(conn, pan_id), digest
     )
@@ -89,7 +105,7 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
             source_pan_id, pan_id, "duplicate", version, note="내용 같음, 저장 안 함"
         )
 
-    main = next((a for a in pdf_atts if a.kind == "correction_pdf"), pdf_atts[0])
+    main = main_pdf(pdf_atts)
     event = NoticeEvent(
         event_id=f"evt-{pan_id}-v{version}",
         event_type=event_type,
@@ -111,7 +127,7 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
         chunks,
         vectors,
     )
-    _write_event(event)
+    write_event(event)
     note = f"{main.name}에서 청크를 만듦"
     if len(pdf_atts) > 1:
         note += f" (PDF {len(pdf_atts)}개 중 1개)"
@@ -126,7 +142,7 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
     )
 
 
-def _write_event(event: dict) -> Path:
+def write_event(event: dict) -> Path:
     """그래프가 그대로 받을 수 있게 이벤트를 파일로도 남긴다 (예제 이벤트 재생용)."""
     EVENTS_DIR.mkdir(parents=True, exist_ok=True)
     path = EVENTS_DIR / f"{event['event_id']}.json"
