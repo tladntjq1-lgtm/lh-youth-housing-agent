@@ -64,6 +64,7 @@ from .open_notices import (
     why_not,
 )
 from .places import SIDO_OF, find_places
+from .rent_answer import answer as table_rent
 from .retrieval import NOTICE_TERMS
 
 log = logging.getLogger(__name__)
@@ -1473,6 +1474,24 @@ def handle_mail_question(conv: Conversation, raw: str) -> Iterator[dict] | None:
     return run()
 
 
+def rent_reply(conv: Conversation, raw: str, final: str) -> Iterator[dict]:
+    """임대료 질문은 집별 임대조건 표로 답한다. 모델을 부르지 않는다 (#206)."""
+    conv.user_texts.append(raw)
+    yield {"type": "step", "text": "공고의 집별 임대조건 표를 확인했어요"}
+    conv.last_check = {"proposal": "", "final": final, "overrides": ["RENT_TABLE"]}
+    yield {"type": "message", "text": final}
+    d = conv.draft
+    fields = ["approve"] if d and d["status"] == "pending" else askable(conv.results)
+    asked = ""
+    conv.pending = []
+    if fields:
+        ev = ask_event(conv, fields)
+        asked = "\n" + ev["question"]
+        yield ev
+    conv.history.append((raw, final + asked))
+    del conv.history[:-MAX_TURNS_KEPT]
+
+
 @traceable(run_type="chain", name="chat_turn")
 def run_turn(
     conv: Conversation, message: str, model, base_url: str = ""
@@ -1485,6 +1504,10 @@ def run_turn(
     mail_talk = handle_mail_question(conv, message.strip())
     if mail_talk is not None:
         yield from mail_talk
+        return
+    rent = table_rent(conv.results, conv.profile, message.strip())
+    if rent is not None:
+        yield from rent_reply(conv, message.strip(), rent)
         return
     turn = Turn(conv, message)
     conv.user_texts.append(turn.raw)
