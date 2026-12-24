@@ -30,7 +30,11 @@ function Linked({ text }: { text: string }) {
       {text.split(/(https?:\/\/[^\s)]+)/).map((part, i) =>
         /^https?:\/\//.test(part) ? (
           <a key={i} href={part} target="_blank" rel="noopener">
-            {part.includes('/api/outbox/') ? '캘린더 파일 받기' : part}
+            {part.includes('/api/outbox/')
+              ? '캘린더 파일 받기'
+              : /lh\.or\.kr|i-sh\.co\.kr|myhome\.go\.kr/.test(part)
+                ? '공고 보기'
+                : part}
           </a>
         ) : (
           part
