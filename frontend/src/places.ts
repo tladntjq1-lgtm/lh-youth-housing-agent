@@ -249,3 +249,16 @@ export const SHORT = (r: string) => SHORT_NAME[r] ?? r
 export function sidoOf(place: string): string | undefined {
   return REGIONS.find((s) => PLACES[s].includes(place))
 }
+
+// 여러 시·도에 있는 이름. 사는 곳을 고를 때만 쓴다. places.py의 SHARED와 같다 (#214)
+export const SHARED: Record<string, string[]> = {
+  부산광역시: ['중구', '서구', '동구', '남구', '북구', '강서구'],
+  대구광역시: ['중구', '동구', '서구', '남구', '북구'],
+  전남광주통합특별시: ['동구', '서구', '남구', '북구'],
+  대전광역시: ['동구', '중구', '서구'],
+  울산광역시: ['중구', '남구', '동구', '북구'],
+  강원특별자치도: ['고성군'],
+  경상남도: ['고성군'],
+}
+
+export const homePlaces = (sido: string) => [...(SHARED[sido] ?? []), ...(PLACES[sido] ?? [])]
