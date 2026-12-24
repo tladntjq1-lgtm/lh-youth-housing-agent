@@ -2029,6 +2029,21 @@ def kind_answer(conv: Conversation, raw: str) -> str | None:
         more = [listed_item(o) for o in found.listed if word.search(o.title)]
         where = "고른 지역에는 없지만 전국"
     if not ok and not more:
+        from .other_notices import load_other_notices
+
+        # 열려 있지만 대상이 달라 뺀 공고를 '없다'고 말하지 않는다. 12/24 실측: 영구임대 3건을 없다고 했다
+        rest = [listed_item(o) for o in load_other_notices(day) if word.search(o.title)]
+        seen = {o["pan_id"] for o in rest}
+        rest += [
+            item_of(r, profile) for r in found.results if word.search(r.title) and r.pan_id not in seen
+        ]
+        if rest:
+            return "\n".join(
+                [f"{kind} 공고는 전국에 {len(rest)}건 열려 있지만, 알려 준 조건으로는 신청하기 어려워 보여서 뺐어요."]
+                + [_line(o) for o in rest[:3]]
+                + ([f"대체로 이런 분이 신청해요: {who}"] if (who := rest[0].get("who")) else [])
+                + ["해당하는 것이 있으면 알려 주세요. 다시 찾아 드릴게요."]
+            )
         return f"지금 열린 공고 중에 {kind} 공고는 전국에도 없어요. 새 공고는 매일 받아 오니 며칠 뒤에 다시 물어봐 주세요."
     lines = [f"{where}에 {kind} 공고가 {len(ok) + len(more)}건 있어요."]
     lines += [_line(o) for o in (ok + more)[:5]]

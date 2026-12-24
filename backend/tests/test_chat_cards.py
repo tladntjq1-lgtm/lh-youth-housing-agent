@@ -212,3 +212,12 @@ def test_not_a_student_without_the_word_college():
     for text in ("99년생 학생아님", "학생은 아니고 99년생", "99년생 학생 아니야"):
         assert kakao.parse(text, TODAY).profile["student_status"] == "none"
     assert "student_status" not in kakao.parse("99년생 유학생 아님", TODAY).profile
+
+
+def test_open_but_unfit_kind_is_not_called_missing(rows):  # noqa: F811
+    """12/24 실측: 영구임대가 3건 열려 있는데 '전국에도 없어요'라고 했다."""
+    rows(SEOUL_ROW, row("p", "괴산증평3 영구임대주택 예비입주자 모집 공고", "충청북도", "영구임대"))
+    conv, _ = _today("70년생 미혼 무주택 소득 180 자산 4000 차 없음 여성")
+    assert [o["pan_id"] for o in conv.listed] == ["n4"]
+    text = _last(list(chat_agent.run_turn(conv, "영구임대 있어?", None)))
+    assert "1건 열려 있지만" in text and "panId=p" in text and "없어요. 새 공고" not in text
