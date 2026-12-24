@@ -154,17 +154,17 @@ def renumber(text: str, n_chunks: int) -> str:
 
 def place_lines(event: dict, question: str) -> list[str]:
     """질문에 구·시가 있으면 이 공고에서 그 구·시의 집 수를 붙인다 (#19). 판정은 지역을 묻지 않으므로 따로 답한다."""
-    from .houses import house_list_path, read_house_list
+    from .houses import houses_for
     from .places import SIDO_OF, find_places, place_of
 
     places = find_places(question)
     if not places:
         return []
     ev = NoticeEvent(**event)
-    path = house_list_path(ev, False)
+    listed = houses_for(ev)
     counts: dict[str, int] = {}
-    if path:
-        for h in read_house_list(path):
+    if listed:
+        for h in listed:
             if (pl := place_of(h.address)) is not None:
                 counts[pl] = counts.get(pl, 0) + 1
     top = ", ".join(
@@ -176,7 +176,7 @@ def place_lines(event: dict, question: str) -> list[str]:
             lines.append(
                 f"· {pl}: {SIDO_OF.get(pl, '')} 지역이라 이 공고({ev.region})에는 없어요."
             )
-        elif not path:
+        elif not listed:
             lines.append(
                 f"· {pl}: 이 공고는 구·시별 주택 목록이 없어 공고문에서 단지를 확인해 주세요."
             )

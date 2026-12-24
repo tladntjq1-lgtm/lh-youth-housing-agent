@@ -438,7 +438,8 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["parents"]["included"] = True
 
     missing = []
-    if "birth_date" not in prof and "student_status" not in prof:
+    family = prof.get("is_married") or prof.get("marriage_planned")
+    if "birth_date" not in prof and "student_status" not in prof and not family:
         missing.append("나이(예: 99년생)")
     for key, name in (
         ("is_married", "혼인 여부"),

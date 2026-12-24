@@ -194,6 +194,8 @@ def judge_open_notices(
         house_list = hs.houses_for(event)
         # 이 공고의 시·도 안에서 고른 구·시. 없으면 시·도 전체를 본다.
         places = [x for x in p.wanted_places if SIDO_OF.get(x) == event.region]
+        if house_list and p.welfare_status != "none":
+            house_list = [h.for_welfare() for h in house_list]
         if house_list is not None:
             gender_rule = gender_criterion(house_list, p.gender)
             if gender_rule is not None:

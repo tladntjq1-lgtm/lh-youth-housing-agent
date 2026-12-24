@@ -6,9 +6,10 @@ import json
 import re
 from pathlib import Path
 
+import openpyxl
 import pytest
 
-from app import chat_agent, collect
+from app import chat_agent, collect, houses
 from app.agents.rules import missing_rules
 from app.agents.tools import decide
 from app.contracts import NoticeEvent, UserProfile
@@ -72,6 +73,14 @@ def test_extract_reads_the_real_tables():
     first = notice(ONE)["schedule"][0]
     assert first["start"].startswith("2026-12-28T10:00")
     assert first["end"].startswith("2026-12-30T16:00")
+
+
+def test_notice_date_in_brackets_is_read():
+    """광주전남 공고는 '공고일(‘26.12.24) 현재 무주택세대구성원으로서'라고 쓴다."""
+    text = json.dumps(CHUNKS[ONE], ensure_ascii=False)
+    assert "공고일 현재 무주택" in text
+    chunks = json.loads(text.replace("공고일 현재 무주택", "공고일(‘26.12.24) 현재 무주택"))
+    assert not missing_rules(extract(ONE, 1, chunks, "2026-12-15")[0])
 
 
 def test_changed_form_cannot_be_approved():
@@ -380,3 +389,52 @@ def test_happy_other_groups():
     assert groups(is_married=True, marriage_date="2010-01-01", children_count=0) == []
     assert groups(birth_date="1958-01-01") == ["고령자 계층"]
     assert groups(housing_benefit=True) == ["주거급여수급자 계층"]
+
+
+# ---------- 신혼 주택목록 엑셀 ----------
+
+
+def sheet(path, rows):
+    wb = openpyxl.Workbook()
+    for r in rows:
+        wb.active.append(r)
+    wb.save(path)
+    return path
+
+
+RENT = ["임대보증금", "월임대료", "임대보증금", "월임대료"]
+
+
+def test_house_lists_of_newlywed_notices(tmp_path):
+    # 충북: '순번'이 머리 윗줄의 둘째 칸, 수급자 / 소득 70% 이하
+    one = sheet(
+        tmp_path / "1.xlsx",
+        [
+            ["주택군", "순번", "주택정보", None, "수급자", None, "소득70%이하"],
+            [None, None, "주소", "전용 면적", *RENT],
+            ["상당구", 1, "충청북도 청주시 상당구 1", 38.03, 9851000, 154530]
+            + [9851000, 215160],
+        ],
+    )
+    (h,) = houses.read_house_list(one)
+    assert h.rent_for(1) == h.rent_for(3) == (9851000, 215160)
+    assert h.for_welfare().rent_for(1) == (9851000, 154530)
+    # 부산 Ⅱ: 소득 80% 이하 / 초과는 비싼 쪽을 보여 준다
+    two = sheet(
+        tmp_path / "2.xlsx",
+        [
+            [None, None, None, "소득 80% 이하", None, "소득 80% 초과"],
+            [None, None, None, "기본 임대조건", None, "기본 임대조건"],
+            ["순번", "주소", "전용면적", *RENT],
+            [1, "부산광역시 금정구 2", 59.1, 49004000, 273310, 49004000, 350660],
+        ],
+    )
+    (h,) = houses.read_house_list(two)
+    assert h.rent_for(3) == (49004000, 350660) and h.welfare is None and h.area == 59.1
+
+
+@pytest.mark.parametrize("rows", [[["모르는", "모양"]], [["순번", "주소", *RENT]]])
+def test_unreadable_house_list_means_unknown_rent(tmp_path, monkeypatch, rows):
+    path = sheet(tmp_path / "x.xlsx", rows)
+    monkeypatch.setattr(houses, "house_list_path", lambda *a, **k: path)
+    assert houses.houses_for(None) is None

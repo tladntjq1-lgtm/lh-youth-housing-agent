@@ -239,7 +239,7 @@ def extract(
     doc = _Doc(chunks)
     rules: dict = {"kind": "newlywed", "reference_date": published_at[:10]}
 
-    if f := doc.find(r"공고일 현재 무주택세대구성원으로서 신혼"):
+    if f := doc.find(r"공고일\s*(?:\([^)]*\))?\s*현재 무주택세대구성원으로서 신혼"):
         rules["homeless"] = {
             "rule": "세대구성원 모두 무주택",
             "quote": f[2],

@@ -265,7 +265,7 @@ def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
                 (
                     "청년 나이",
                     f"{y['birth_from']} ~ {y['birth_to']} 출생",
-                    {"page": y["age_page"]},
+                    {"page": y.get("age_page", "")},
                     y["quotes"]["나이"],
                 )
             )
