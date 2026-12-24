@@ -350,6 +350,9 @@ APPROVE_EXAMPLES = ["캘린더 만들어 줘", "지금은 안 만들래"]
 
 def approval_of(text: str) -> str | None:
     """승인을 물은 뒤의 답 → 'approved' | 'rejected' | None(다른 이야기). 모델이 아니라 코드가 읽는다."""
+    if kakao.parse(text, today_kst()).said:
+        # '아니다 청약통장 있어요', '예비신혼부부예요'는 답이 아니라 조건이다 (#178)
+        return None
     if NO.search(text):
         return "rejected"
     if YES.search(text):
