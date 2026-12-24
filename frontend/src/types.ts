@@ -284,5 +284,7 @@ export type ChatEvent =
   | { type: 'delta'; text: string }
   | { type: 'ask'; question: string; fields?: string[]; examples?: string[] }
   | { type: 'results'; items: ChatResult[] }
+  // 화면이 들고 있다가 다음 메시지에 돌려주는 대화 조건. 서버가 바뀌어도 이어진다 (#224)
+  | { type: 'memory'; data: Record<string, unknown> }
   | { type: 'done' }
   | { type: 'error'; message: string }

@@ -85,6 +85,8 @@ export default function Chat({
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const conversation = useRef<string | null>(null)
+  // 대화 조건. 서버가 새 버전으로 바뀌어 잊어도 돌려줘서 이어 간다 (#224). 화면 메모리에만 둔다
+  const memory = useRef<Record<string, unknown> | null>(null)
   // 화면에 쓰는 대화 id (메일 받기). ref는 렌더 중에 읽지 않는다
   const [cid, setCid] = useState<string | null>(null)
   // '새 대화'를 누른 뒤에 도착한 이전 대화의 이벤트는 버린다
@@ -113,7 +115,8 @@ export default function Chat({
     if (e.type === 'start') {
       conversation.current = e.conversation_id
       setCid(e.conversation_id)
-    } else if (e.type === 'step')
+    } else if (e.type === 'memory') memory.current = e.data
+    else if (e.type === 'step')
       setItems((list) => {
         const last = list[list.length - 1]
         return last?.kind === 'steps'
@@ -142,11 +145,16 @@ export default function Chat({
     setItems((l) => [...l, { kind: 'user', text: message }])
     let finished = false
     try {
-      await sendChat(conversation.current, message, (e) => {
-        if (generation.current !== mine) return
-        if (e.type === 'done' || e.type === 'error') finished = true
-        apply(e)
-      })
+      await sendChat(
+        conversation.current,
+        message,
+        (e) => {
+          if (generation.current !== mine) return
+          if (e.type === 'done' || e.type === 'error') finished = true
+          apply(e)
+        },
+        memory.current,
+      )
       if (!finished && generation.current === mine)
         apply({ type: 'error', message: '답이 중간에 끊겼어요.' })
     } catch (err) {
@@ -159,6 +167,7 @@ export default function Chat({
   function reset() {
     generation.current += 1
     conversation.current = null
+    memory.current = null
     setCid(null)
     setItems([])
     setDraft('')
