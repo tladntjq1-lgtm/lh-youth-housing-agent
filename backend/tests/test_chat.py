@@ -1067,7 +1067,7 @@ def test_chat_search_keeps_whole_passages_within_limit(monkeypatch):
         for i, n in ((1, 2000), (2, 2000), (3, 2000))
     ]
     monkeypatch.setattr(retrieval, "find_passages", lambda *a, **k: chunks)
-    turn = SimpleNamespace(searched=[], step=lambda text: None)
+    turn = SimpleNamespace(searched=[], raw="소득 기준", step=lambda text: None)
     text = chat_agent.Turn.search(turn, pid, "소득 기준")
     assert "[c1, 1쪽]" in text and "[c2, 2쪽]" in text and "[c3" not in text
     assert len(text) <= chat_agent.MAX_PASSAGE_CHARS and turn.searched == [text]

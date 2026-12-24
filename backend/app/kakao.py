@@ -465,7 +465,11 @@ def parse(text: str, today: dt.date) -> Parsed:
         sido = _sido(word)
         gu = ""
         before = re.search(r"([가-힣]+)\s*$", t[:start])
-        if not (at or sido) and before and re.search(r"[구군동읍면리]$", word):
+        named = _sido(before.group(1)) if before else None
+        if named and word in SHARED.get(named, []):
+            # '부산 강서구 거주': 서울에도 있는 이름이라 앞의 시·도를 먼저 본다 (#216)
+            at, sido, gu, start = [], named, word, before.start()
+        elif not (at or sido) and before and re.search(r"[구군동읍면리]$", word):
             # '청주시 흥덕구 사는데', '대전 서구 살아': 앞의 시·도나 시로 읽는다 (#184)
             at, sido = find_places(before.group(1)), _sido(before.group(1))
             start = before.start()
@@ -561,6 +565,7 @@ HELP = (
 
 def _short_title(title: str) -> str:
     t = re.sub(r"^\[[^\]]*\]\s*", "", title)
+    t = re.sub(r"^\d{8}_", "", t)  # '20261207_부천시 행복주택 …'
     return t if len(t) <= 26 else t[:25] + "…"
 
 
