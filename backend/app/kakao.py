@@ -388,7 +388,7 @@ def parse(text: str, today: dt.date) -> Parsed:
             said.append(word)
 
     # 성별: 남성전용·여성전용 집이 있는 공고를 가른다. '남성전용' 같은 집 이름은 조건이 아니다.
-    g = re.search(r"(?<![가-힣])(남자|남성|여자|여성)(?!전용)", t)
+    g = re.search(r"(?<![가-힣])(남자|남성|여자|여성)(?!전용|\s*친구)", t)
     if g:
         male = g.group(1) in ("남자", "남성")
         prof["gender"] = "male" if male else "female"

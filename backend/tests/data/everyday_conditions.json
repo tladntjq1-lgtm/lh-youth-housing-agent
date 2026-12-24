@@ -261,5 +261,8 @@
 ["인천 부평구 거주, 월급 265, 미혼, 만 29세", {"current_region": "인천광역시", "monthly_income": 2650000, "is_married": false}],
 ["저 스물넷 대학생인데 미혼이에요", {"birth_date": "2001", "student_status": "university"}],
 ["스물일곱 미혼이고 월 240 벌어요", {"birth_date": "1998", "monthly_income": 2400000}],
-["상담 직원 스물 두 명이 있나요", {"birth_date": null}]
+["상담 직원 스물 두 명이 있나요", {"birth_date": null}],
+["내년 봄에 결혼해요 95년생이고 월급 290 여자친구 월급 240 무주택 자산 둘이 7천 차 800 서울", {"marriage_planned": true, "gender": null, "monthly_income": 5300000, "total_assets": 70000000, "is_dual_income": true, "car_value": 8000000}],
+["여자친구는 월 300 벌고 저는 220 벌어요 미혼이에요", {"gender": null, "is_married": false, "monthly_income": 2200000}],
+["예비신랑이랑 저 둘 다 일해요 예비신랑 월급 310 제 월급 250", {"marriage_planned": true, "monthly_income": 5600000}]
 ]
