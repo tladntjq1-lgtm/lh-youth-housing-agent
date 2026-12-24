@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -158,6 +159,39 @@ def house_list_path(event: NoticeEvent, download: bool = False) -> Path | None:
     return None
 
 
+def notice_table(event: NoticeEvent) -> dict | None:
+    """공고문 PDF의 호실별 임대조건 표를 옮긴 파일. 주택목록 엑셀이 없는 SH 공고가 쓴다 (#186)."""
+    path = MANUAL_DIR / "houses" / f"{event.pan_id}.json"
+    if not path.exists():
+        return None
+    table = json.loads(path.read_text(encoding="utf-8"))
+    return table if table["version"] == event.version else None
+
+
+def rent_note(event: NoticeEvent) -> str | None:
+    """'장학생으로 뽑히면 무료'처럼 표의 금액을 그대로 내지 않는 공고의 안내."""
+    return (notice_table(event) or {}).get("rent_note")
+
+
+def _from_table(event: NoticeEvent, table: dict) -> list[House]:
+    return [
+        House(
+            address=b["address"],
+            unit=h["unit"],
+            region=event.region,
+            house_type=b["name"],
+            supply_type=event.supply_type,
+            gender="",
+            area=h["area"],
+            rooms="",
+            rank1=(h["deposit"], h["monthly_rent"]),
+            rank23=(h["deposit"], h["monthly_rent"]),
+        )
+        for b in table["buildings"]
+        for h in b["houses"]
+    ]
+
+
 _CACHE: dict[Path, list[House]] = {}
 
 
@@ -166,7 +200,8 @@ def houses_for(event: NoticeEvent, download: bool = False) -> list[House] | None
     처음 보는 엑셀 모양 하나 때문에 검색 전체가 멈추거나 '집이 없음'으로 숨기지 않는다 (#166)."""
     path = house_list_path(event, download=download)
     if path is None:
-        return None
+        table = notice_table(event)
+        return _from_table(event, table) if table else None
     if path not in _CACHE:
         try:
             _CACHE[path] = read_house_list(path)

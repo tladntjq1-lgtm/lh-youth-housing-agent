@@ -337,13 +337,24 @@ def parse(text: str, today: dt.date) -> Parsed:
             return False
         return True if re.search(pat, t) else None
 
-    student = yes_no(r"대학생|대학교")
+    left = re.search(
+        r"졸업(?!\s*예정)(?:생|했|함|한|자|$|\s)|대학(?:교|원)?(?:에|은|는)?\s*안\s*다", t
+    )
+    student = (
+        False
+        if left
+        else yes_no(r"대학원?생|대학교|대학원|대학(?:에)?\s*(?:다니|다녀|재학)")
+    )
     if student:
         prof["student_status"] = "university"
         said.append("대학생")
-    elif student is None and yes_no(r"취준생|취업\s*준비생?"):
+    elif yes_no(r"취준생|취업\s*준비생?"):
         prof["student_status"] = "job_seeker"
         said.append("취업준비생")
+    elif student is False:
+        # 말하지 않은 것과 다르다. 장학생 공고는 학생이 아니면 신청할 수 없다 (#186)
+        prof["student_status"] = "none"
+        said.append("학생 아님")
 
     single = yes_no(r"미혼|싱글")
     if single is None and re.search(r"결혼\s*(?:안|않|x|X)", t):
@@ -467,7 +478,11 @@ def parse(text: str, today: dt.date) -> Parsed:
 
     missing = []
     family = prof.get("is_married") or prof.get("marriage_planned")
-    if "birth_date" not in prof and "student_status" not in prof and not family:
+    if (
+        "birth_date" not in prof
+        and prof.get("student_status") in (None, "none")
+        and not family
+    ):
         missing.append("나이(예: 99년생)")
     for key, name in (
         ("is_married", "혼인 여부"),
@@ -574,7 +589,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
     """카카오 outputs 목록 (최대 3개).
     1) 인사와 알아들은 조건, 건수 요약  2) 공고 카드 캐러셀  3) 넘긴·직접 확인할 공고와 링크."""
     from .contracts import UserProfile
-    from .open_notices import judge_open_notices
+    from .open_notices import judge_open_notices, why_not
     from .other_notices import fit_of, others_for
 
     profile = UserProfile(**p.profile)
@@ -671,7 +686,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
     if hidden:
         tail.append(f"🔕 넘긴 공고 {len(hidden)}건")
         for r in hidden[:3]:
-            why = (r.filtered_reason or "").replace("자격 기준에 맞지 않음: ", "")
+            why = why_not(r, short=True)
             tail.append(f"• [{_where(r)}] {_short_title(r.title)} ({why})")
     if others:
         kinds = "·".join(dict.fromkeys(o.supply_type for o in others))

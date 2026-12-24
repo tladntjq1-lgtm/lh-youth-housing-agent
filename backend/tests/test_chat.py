@@ -155,6 +155,8 @@ def test_asks_when_info_is_missing(client):
             "apply_end",
             "missing_info",
             "reason",
+            "passed",
+            "rent",
         }
         assert it["action"] in ("ACTION", "HOLD", "SILENT")
         dt.date.fromisoformat(it["apply_end"])

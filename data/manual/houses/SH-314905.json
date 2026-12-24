@@ -1,0 +1,49 @@
+{
+  "_note": "공고문 PDF 1쪽 'Ⅱ. 공급주택' 표를 옮겼다 (#186). SH 공고는 주택목록 엑셀이 없다.",
+  "pan_id": "SH-314905",
+  "version": 1,
+  "page": 1,
+  "rent_note": "장학생으로 뽑히면 보증금·임대료 무료, 공과금은 본인 부담 (공고문 1쪽)",
+  "rent_note_quote": "장학생으로 선정 시 보증금, 임대료 무상 지원 (공과금 본인 부담)",
+  "buildings": [
+    {
+      "name": "장안동 장학관",
+      "address": "서울특별시 동대문구 한천로46길 70-10",
+      "houses": [
+        {"unit": "201호", "area": 26.59, "deposit": 3000000, "monthly_rent": 308000},
+        {"unit": "202호", "area": 33.89, "deposit": 3000000, "monthly_rent": 381000},
+        {"unit": "203호", "area": 33.78, "deposit": 3000000, "monthly_rent": 383000},
+        {"unit": "204호", "area": 26.56, "deposit": 3000000, "monthly_rent": 313000},
+        {"unit": "301호", "area": 26.59, "deposit": 3000000, "monthly_rent": 308000},
+        {"unit": "302호", "area": 33.89, "deposit": 3000000, "monthly_rent": 381000},
+        {"unit": "303호", "area": 33.89, "deposit": 3000000, "monthly_rent": 383000},
+        {"unit": "304호", "area": 26.56, "deposit": 3000000, "monthly_rent": 313000},
+        {"unit": "401호", "area": 37.86, "deposit": 3000000, "monthly_rent": 442000},
+        {"unit": "402호", "area": 37.82, "deposit": 3000000, "monthly_rent": 447000},
+        {"unit": "501호", "area": 27.43, "deposit": 3000000, "monthly_rent": 315000},
+        {"unit": "502호", "area": 28.87, "deposit": 3000000, "monthly_rent": 334000}
+      ]
+    },
+    {
+      "name": "영등포동 장학관",
+      "address": "서울특별시 영등포구 영신로44길 10",
+      "houses": [
+        {"unit": "201호", "area": 29.84, "deposit": 3000000, "monthly_rent": 471000},
+        {"unit": "203호", "area": 35.0, "deposit": 3000000, "monthly_rent": 543000},
+        {"unit": "204호", "area": 29.24, "deposit": 3000000, "monthly_rent": 459000},
+        {"unit": "301호", "area": 29.84, "deposit": 3000000, "monthly_rent": 562000},
+        {"unit": "302호", "area": 35.51, "deposit": 3000000, "monthly_rent": 659000},
+        {"unit": "303호", "area": 35.0, "deposit": 3000000, "monthly_rent": 650000},
+        {"unit": "304호", "area": 29.24, "deposit": 3000000, "monthly_rent": 555000},
+        {"unit": "401호", "area": 29.84, "deposit": 3000000, "monthly_rent": 546000},
+        {"unit": "402호", "area": 35.51, "deposit": 3000000, "monthly_rent": 635000},
+        {"unit": "403호", "area": 35.0, "deposit": 3000000, "monthly_rent": 626000},
+        {"unit": "404호", "area": 29.24, "deposit": 3000000, "monthly_rent": 539000},
+        {"unit": "501호", "area": 29.84, "deposit": 3000000, "monthly_rent": 532000},
+        {"unit": "502호", "area": 35.51, "deposit": 3000000, "monthly_rent": 621000},
+        {"unit": "503호", "area": 35.0, "deposit": 3000000, "monthly_rent": 614000},
+        {"unit": "504호", "area": 29.24, "deposit": 3000000, "monthly_rent": 527000}
+      ]
+    }
+  ]
+}

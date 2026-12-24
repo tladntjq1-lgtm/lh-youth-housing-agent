@@ -203,7 +203,7 @@ def fit_of(profile, guide: Guide, today: dt.date) -> str:
         fits.append(guide.couple)
     if profile.birth_date and int(profile.birth_date[:4]) <= today.year - 65:
         fits.append(guide.senior)
-    if profile.student_status != "none":
+    if profile.student_status not in (None, "none"):
         fits.append(guide.student)
     if not fits:
         fits.append(guide.youth)

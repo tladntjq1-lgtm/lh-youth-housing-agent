@@ -47,7 +47,7 @@ function ResultCard({ r, today }: { r: ChatResult; today: string }) {
   return (
     <li className={`ncard ${tone}`}>
       <div className="ncard-head">
-        <span className={`badge ${tone}`}>{BADGE[r.action]}</span>
+        <span className={`badge ${tone}`}>{r.passed ? '넘김' : BADGE[r.action]}</span>
         <div>
           <strong className="ncard-title">{r.title}</strong>
           <div className="facts">
@@ -61,6 +61,7 @@ function ResultCard({ r, today }: { r: ChatResult; today: string }) {
         </div>
       </div>
       {r.reason && <p className="chat-reason">{r.reason}</p>}
+      {r.rent && <p className="chat-reason">{r.rent}</p>}
       {(r.missing_info?.length ?? 0) > 0 && (
         <p className="need">더 알려 주세요: {r.missing_info?.join(', ')}</p>
       )}
