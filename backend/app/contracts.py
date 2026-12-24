@@ -123,7 +123,10 @@ class UserProfile(BaseModel):
     )
     max_monthly_rent: int | None = None
     max_deposit: int | None = None
-    subscription_count: int = 0
+    subscription_count: int | None = Field(
+        default=None,
+        description="청약통장 납입 횟수. 없으면 0, 있는데 횟수를 모르면 1, 말하지 않았으면 None",
+    )
     applied_pan_ids: list[str] = Field(default_factory=list)
 
     @field_validator("wanted_regions")

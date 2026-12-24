@@ -71,6 +71,7 @@ interface Form {
   welfare_status: WelfareStatus
   student_status: StudentStatus
   gender: '' | Gender
+  account: number | null
   parents: boolean
   p_size: string
   p_income: string
@@ -107,6 +108,7 @@ const EMPTY: Form = {
   welfare_status: 'none',
   student_status: 'none',
   gender: '',
+  account: null,
   parents: false,
   p_size: '',
   p_income: '',
@@ -219,6 +221,7 @@ function fromProfile(p: UserProfile): Form {
     welfare_status: p.welfare_status ?? 'none',
     student_status: p.student_status ?? 'none',
     gender: p.gender ?? '',
+    account: p.subscription_count ?? null,
     parents: p.parents.included,
     p_size: p.parents.household_size == null ? '' : String(p.parents.household_size),
     p_income: man(p.parents.monthly_income),
@@ -255,6 +258,7 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
     welfare_status: f.welfare_status,
     student_status: f.student_status,
     gender: f.gender || null,
+    subscription_count: f.account,
     parents: f.parents
       ? {
           included: true,
@@ -289,6 +293,7 @@ function kakaoLine(f: Form, day: string, today: string): string {
   if (f.student_status === 'university') out.push('대학생')
   if (f.student_status === 'job_seeker') out.push('취준생')
   if (f.gender) out.push(f.gender === 'male' ? '남성' : '여성')
+  if (f.account != null) out.push(f.account > 0 ? '청약통장 있음' : '청약통장 없음')
   out.push(f.is_married ? '기혼' : f.planned ? '예비신혼부부' : '미혼')
   if (f.is_married && f.wed) out.push(`${spanText(f.wed)} 혼인신고`)
   if (f.kids.trim()) out.push(Number(f.kids) > 0 ? `자녀 ${f.kids.trim()}명` : '자녀 없음')
@@ -989,6 +994,20 @@ export default function NoticeSearch({
                     ))}
                   </select>
                 </label>
+                <label className="field">
+                  <span>청약통장</span>
+                  <select
+                    value={form.account == null ? '' : form.account > 0 ? 'yes' : 'no'}
+                    onChange={(e) =>
+                      set('account', e.target.value === '' ? null : e.target.value === 'yes' ? 1 : 0)
+                    }
+                  >
+                    <option value="">모름</option>
+                    <option value="yes">있음</option>
+                    <option value="no">없음</option>
+                  </select>
+                </label>
+                {num('household_size', '가구원 수', '명')}
                 <div className="toggles wide">
                   <button
                     type="button"
@@ -1005,7 +1024,6 @@ export default function NoticeSearch({
                     {form.is_homeless ? '무주택' : '집 있음'}
                   </button>
                 </div>
-                {num('household_size', '가구원 수', '명')}
               </div>
             </Fold>
 

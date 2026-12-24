@@ -147,6 +147,8 @@ export interface UserProfile {
   student_status?: StudentStatus
   // 남성전용·여성전용 집을 가른다. 모르면 null
   gender?: Gender | null
+  // 청약통장 납입 횟수. 없으면 0, 있으면 1 이상, 모르면 null (#174)
+  subscription_count?: number | null
   parents: ParentsInfo
   current_region?: string | null
   current_place?: string | null

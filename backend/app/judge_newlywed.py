@@ -211,7 +211,7 @@ def tier_check(value: int | None, tiers: list[int], fam: Family) -> tuple[str, i
 def judge_newlywed(
     event: NoticeEvent, profile: UserProfile, retrieved, notice, precheck
 ):
-    from .judge import Judgement  # 순환 import를 피한다
+    from .judge import Judgement, doc_name  # 순환 import를 피한다
 
     rules, p = notice["rules"], profile
     fam = Family(p, rules)
@@ -357,10 +357,10 @@ def judge_newlywed(
             "exempt": exempt,
             "planned": fam.planned,
             "pregnant": bool(p.pregnant),
-            "has_subscription": p.subscription_count > 0,
+            "has_subscription": p.subscription_count != 0,
         }
         documents = [
-            DocumentItem(name=d["name"], citation=cite(d["quote"]))
+            DocumentItem(name=doc_name(d, p), citation=cite(d["quote"]))
             for d in notice["documents"]
             if want[d["when"]]
         ]

@@ -141,6 +141,17 @@ def man(n: int) -> str:
     return " ".join(([f"{eok}억"] if eok else []) + ([f"{rest:,}만"] if rest else []))
 
 
+# 청약통장. '있어?', '있어야 해'처럼 묻는 말은 조건이 아니다 (#174)
+ACCOUNT = r"(?:주택\s*)?청약\s*(?:통장|종합\s*저축|저축)(?:\s*(?:은|는|이|가|도|을|를))?\s*"
+ACCOUNT_NO = re.compile(
+    ACCOUNT + r"(?:없(?:음|어요|어(?!도)|습니다|고|는데|다)|안\s*(?:들|만들)|미가입|[xX×](?![A-Za-z]))(?!\s*\?)"
+)
+ACCOUNT_YES = re.compile(
+    ACCOUNT
+    + r"(?:(\d{1,3})\s*(?:회|번)|\d{1,2}\s*(?:년|개월)|있(?:음|어요|어|습니다|고|는데|다)(?!\s*\?|야))"
+)
+
+
 def _cut(t: str, m: re.Match) -> str:
     return t[: m.start()] + " " + t[m.end() :]
 
@@ -269,6 +280,16 @@ def parse(text: str, today: dt.date) -> Parsed:
             said.append(f"기준 {ref.month}/{ref.day}")
         except ValueError:
             pass
+        t = _cut(t, m)
+
+    if m := ACCOUNT_NO.search(t):
+        prof["subscription_count"] = 0
+        said.append("청약통장 없음")
+        t = _cut(t, m)
+    elif m := ACCOUNT_YES.search(t):
+        # 횟수를 말하지 않아도 있다는 것은 안다
+        prof["subscription_count"] = max(1, int(m.group(1) or 1))
+        said.append("청약통장 있음")
         t = _cut(t, m)
 
     t = _family(t, ref, prof, said)
@@ -465,6 +486,7 @@ HELP = (
     "· 부모 정보(2순위): 부모 2인 부모 소득 500 부모 자산 20000\n"
     "· 신혼부부: 2023년 5월 혼인신고 자녀 1명 막내 2025년 3월생 맞벌이 (소득·자산은 부부 합산)\n"
     "· 예비신혼부부, 한부모, 임신 중도 알아들어요. 지역은 전국 시·도와 시·군·구를 써요\n"
+    "· '청약통장 있음'이나 '청약통장 없음'을 쓰면 필요 서류가 정확해져요\n"
     "· 마감된 공고를 보려면 '기준 12/15'처럼 날짜를 붙여요\n\n"
     "보낸 조건은 판정에만 쓰고 저장하지 않아요."
 )
