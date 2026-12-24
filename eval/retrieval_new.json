@@ -1,0 +1,5232 @@
+[
+ {
+  "id": "N001",
+  "pan_id": "2015122300021142",
+  "pages": [
+   1
+  ],
+  "quote": "- 청년 : 19세 이상 39세 이하인 사람(출생일 1986.12.23.~2007.12.22.)",
+  "query": "청년은 나이 몇 살까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N002",
+  "pan_id": "2015122300021142",
+  "pages": [
+   1
+  ],
+  "quote": "- 청년 : 19세 이상 39세 이하인 사람(출생일 1986.12.23.~2007.12.22.)",
+  "query": "서른아홉인데 청년으로 돼?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N003",
+  "pan_id": "2015122300021142",
+  "pages": [
+   8
+  ],
+  "quote": "| 세대원(본인) | 1인 | 4,576,036원 이하 | 120% |",
+  "query": "청년 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N004",
+  "pan_id": "2015122300021142",
+  "pages": [
+   8
+  ],
+  "quote": "| 세대원(본인) | 1인 | 4,576,036원 이하 | 120% |",
+  "query": "혼자 사는 청년 월급 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N005",
+  "pan_id": "2015122300021142",
+  "pages": [
+   8
+  ],
+  "quote": "④ 해당세대가 보유하고 있는 총 자산가액이 25,100만원 이하이고 총 자산 중 자동차가액이 4,542만원 이하",
+  "query": "청년 자산 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N006",
+  "pan_id": "2015122300021142",
+  "pages": [
+   8
+  ],
+  "quote": "④ 해당세대가 보유하고 있는 총 자산가액이 25,100만원 이하이고 총 자산 중 자동차가액이 4,542만원 이하",
+  "query": "청년은 모아 둔 돈이 얼마까지여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N007",
+  "pan_id": "2015122300021142",
+  "pages": [
+   8
+  ],
+  "quote": "④ 해당세대가 보유하고 있는 총 자산가액이 25,100만원 이하이고 총 자산 중 자동차가액이 4,542만원 이하",
+  "query": "청년 자동차 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N008",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6,
+   12
+  ],
+  "quote": "| 가구원수 | 월평균소득금액 | 기준 |\n| 1인 | 4,576,036원 이하 | 120% |\n| 2인 | 6,452,897원 이하 | 110% |\n| 3인 | 8,168,429원 이하 | 100% |\n| 4인 | 8,802,202원 이하 | 100% |\n| 5인 | 9,326,985원 이하 | 100% |\n| 6인 | 9,906,263원 이하 | 100% |",
+  "query": "대학생 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N009",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6,
+   12
+  ],
+  "quote": "| 가구원수 | 월평균소득금액 | 기준 |\n| 1인 | 4,576,036원 이하 | 120% |\n| 2인 | 6,452,897원 이하 | 110% |\n| 3인 | 8,168,429원 이하 | 100% |\n| 4인 | 8,802,202원 이하 | 100% |\n| 5인 | 9,326,985원 이하 | 100% |\n| 6인 | 9,906,263원 이하 | 100% |",
+  "query": "대학생은 부모님 소득도 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N010",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6
+  ],
+  "quote": "④ 신청자 본인의 총 자산가액 합산기준이 10,800만원 이하이고, 자동차가액 산출대상 자동차를 소유하고 있지 않을 것",
+  "query": "대학생 자산 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N011",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6
+  ],
+  "quote": "④ 신청자 본인의 총 자산가액 합산기준이 10,800만원 이하이고, 자동차가액 산출대상 자동차를 소유하고 있지 않을 것",
+  "query": "대학생인데 재산 얼마까지 괜찮아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N012",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6
+  ],
+  "quote": "④ 신청자 본인의 총 자산가액 합산기준이 10,800만원 이하이고, 자동차가액 산출대상 자동차를 소유하고 있지 않을 것",
+  "query": "대학생 자동차 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N013",
+  "pan_id": "2015122300021142",
+  "pages": [
+   7,
+   9
+  ],
+  "quote": "※ ‘무주택자’란 주택을 소유하고 있지 않은 자를 말함(세대 내 다른 구성원이 주택을 소유해도 신청 가능함)",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N014",
+  "pan_id": "2015122300021142",
+  "pages": [
+   7,
+   9
+  ],
+  "quote": "※ ‘무주택자’란 주택을 소유하고 있지 않은 자를 말함(세대 내 다른 구성원이 주택을 소유해도 신청 가능함)",
+  "query": "부모님이 집이 있어도 돼?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N015",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6,
+   8
+  ],
+  "quote": "② 혼인 중이 아닐 것",
+  "query": "결혼했으면 신청 못 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N016",
+  "pan_id": "2015122300021142",
+  "pages": [
+   6,
+   8
+  ],
+  "quote": "② 혼인 중이 아닐 것",
+  "query": "기혼자도 청년으로 넣을 수 있어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N017",
+  "pan_id": "2015122300021142",
+  "pages": [
+   7
+  ],
+  "quote": "| 1순위 | 해당 주택건설지역(서울특별시) 또는 연접지역(의정부시,남양주시,구리시,하남시,성남시,과천시, 안 양시,광명시,부천시,인천광역시,김포시,고양시,양주시)이 거주지나 재학 중인 대학 소재지인 자 |",
+  "query": "거주지 1순위는 어디야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N018",
+  "pan_id": "2015122300021142",
+  "pages": [
+   7
+  ],
+  "quote": "| 1순위 | 해당 주택건설지역(서울특별시) 또는 연접지역(의정부시,남양주시,구리시,하남시,성남시,과천시, 안 양시,광명시,부천시,인천광역시,김포시,고양시,양주시)이 거주지나 재학 중인 대학 소재지인 자 |",
+  "query": "성남 살아도 1순위야?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N019",
+  "pan_id": "2015122300021142",
+  "pages": [
+   14
+  ],
+  "quote": "| 인터넷 (PC 모바일) | 2027.01.04.(월) 10:00 ~ 01.06.(수) 17:00 ※인터넷(PC‧모바일) 청약신청은24시간 가능 (단, 시작일과 마감일제외) | 2027.01.12.(화) 17:00 이후 (확인) *LH 청약플러스 (apply.lh.or.kr) | [인터넷(PC),모바일접수] 2027.01.18.(월) 10:00 ~ 01.22.(금)17:00 (인터넷(PC), 모바일접수는 시작일과 마감일을 제외 24시간 가능) [등기우편접수] 2027.01.18.(월)~01.22.(금) ※ 2027.01.22.(금) 등기우편 소인(도장)분까지 유효 * 봉투에 신청접수번호 기재 必 ※ 등기우편접수처 서울특별시 광진구 자양로 116 웰츠타워 2층 LH동부권주거복지지사 건설임대 공급 담당자 앞 | 2027.05.27.(목) 17:00 이후 (장소) *LH 청약플러스 (apply.lh.or.kr) * ARS(1661-7700) ※ 당첨자발표는 사회보장정 보시스템 자격검색 처리 기간 에 따라 연기될 수 있으며, 연기 시 LH 청약플러스 별도 게시 | 계약 순번 도래 시 개별안내 |",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N020",
+  "pan_id": "2015122300021142",
+  "pages": [
+   14
+  ],
+  "quote": "| 인터넷 (PC 모바일) | 2027.01.04.(월) 10:00 ~ 01.06.(수) 17:00 ※인터넷(PC‧모바일) 청약신청은24시간 가능 (단, 시작일과 마감일제외) | 2027.01.12.(화) 17:00 이후 (확인) *LH 청약플러스 (apply.lh.or.kr) | [인터넷(PC),모바일접수] 2027.01.18.(월) 10:00 ~ 01.22.(금)17:00 (인터넷(PC), 모바일접수는 시작일과 마감일을 제외 24시간 가능) [등기우편접수] 2027.01.18.(월)~01.22.(금) ※ 2027.01.22.(금) 등기우편 소인(도장)분까지 유효 * 봉투에 신청접수번호 기재 必 ※ 등기우편접수처 서울특별시 광진구 자양로 116 웰츠타워 2층 LH동부권주거복지지사 건설임대 공급 담당자 앞 | 2027.05.27.(목) 17:00 이후 (장소) *LH 청약플러스 (apply.lh.or.kr) * ARS(1661-7700) ※ 당첨자발표는 사회보장정 보시스템 자격검색 처리 기간 에 따라 연기될 수 있으며, 연기 시 LH 청약플러스 별도 게시 | 계약 순번 도래 시 개별안내 |",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N021",
+  "pan_id": "2015122300021142",
+  "pages": [
+   14
+  ],
+  "quote": "| 인터넷 (PC 모바일) | 2027.01.04.(월) 10:00 ~ 01.06.(수) 17:00 ※인터넷(PC‧모바일) 청약신청은24시간 가능 (단, 시작일과 마감일제외) | 2027.01.12.(화) 17:00 이후 (확인) *LH 청약플러스 (apply.lh.or.kr) | [인터넷(PC),모바일접수] 2027.01.18.(월) 10:00 ~ 01.22.(금)17:00 (인터넷(PC), 모바일접수는 시작일과 마감일을 제외 24시간 가능) [등기우편접수] 2027.01.18.(월)~01.22.(금) ※ 2027.01.22.(금) 등기우편 소인(도장)분까지 유효 * 봉투에 신청접수번호 기재 必 ※ 등기우편접수처 서울특별시 광진구 자양로 116 웰츠타워 2층 LH동부권주거복지지사 건설임대 공급 담당자 앞 | 2027.05.27.(목) 17:00 이후 (장소) *LH 청약플러스 (apply.lh.or.kr) * ARS(1661-7700) ※ 당첨자발표는 사회보장정 보시스템 자격검색 처리 기간 에 따라 연기될 수 있으며, 연기 시 LH 청약플러스 별도 게시 | 계약 순번 도래 시 개별안내 |",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N022",
+  "pan_id": "2015122300021142",
+  "pages": [
+   14
+  ],
+  "quote": "| 인터넷 (PC 모바일) | 2027.01.04.(월) 10:00 ~ 01.06.(수) 17:00 ※인터넷(PC‧모바일) 청약신청은24시간 가능 (단, 시작일과 마감일제외) | 2027.01.12.(화) 17:00 이후 (확인) *LH 청약플러스 (apply.lh.or.kr) | [인터넷(PC),모바일접수] 2027.01.18.(월) 10:00 ~ 01.22.(금)17:00 (인터넷(PC), 모바일접수는 시작일과 마감일을 제외 24시간 가능) [등기우편접수] 2027.01.18.(월)~01.22.(금) ※ 2027.01.22.(금) 등기우편 소인(도장)분까지 유효 * 봉투에 신청접수번호 기재 必 ※ 등기우편접수처 서울특별시 광진구 자양로 116 웰츠타워 2층 LH동부권주거복지지사 건설임대 공급 담당자 앞 | 2027.05.27.(목) 17:00 이후 (장소) *LH 청약플러스 (apply.lh.or.kr) * ARS(1661-7700) ※ 당첨자발표는 사회보장정 보시스템 자격검색 처리 기간 에 따라 연기될 수 있으며, 연기 시 LH 청약플러스 별도 게시 | 계약 순번 도래 시 개별안내 |",
+  "query": "서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N023",
+  "pan_id": "2015122300021142",
+  "pages": [
+   20
+  ],
+  "quote": "| 개인정보수집∙이용 및 제3자 제공 동의서 | · 대상자 : 해당세대에 속하는 자 전원 * “대학생 계층”으로 신청하는 경우에는 신청자 본인과 부·모에 한하여 작성 * “예비신혼부부”로 신청하는 경우에는 혼인으로 구성될 세대에 한하여 작성 * “주거급여수급자”로 신청하는 경우에는 ‘금융정보 등 제공 동의서’ 작성 제외 * 14세 미만의 자는 보호자(법정대리인)가 서명함 · 동의방법 : 공고시에 첨부된 동의서에 대상자 전원이 정자 서명 또는 날인 ※ (주의) 동의서를 제출하지 않는 경우 임대주택 입주자 신청․접수가 거부됨 | O (전자 서명) | 1통 |",
+  "query": "개인정보수집∙이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N024",
+  "pan_id": "2015122300021142",
+  "pages": [
+   20
+  ],
+  "quote": "| 주민등록표등본 (상세, 전부표기) | ※ 반드시 세대구성 사유 및 일자, 세대주와의 관계, 세대주 및 세대원 전원의 주민등록번호, 전입일/변동일 등이 전부 표기되도록 발급 | O | 1통 |",
+  "query": "주민등록표등본 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N025",
+  "pan_id": "2015122300021142",
+  "pages": [
+   21
+  ],
+  "quote": "| 가족관계증명서 (상세) | · “대학생 계층”, “청년 계층”, “한부모가족”으로 신청하는 경우 · 주민등록표등본상 배우자가 확인되지 않는 경우(세대분리, 미혼, 이혼, 사별 등) ※ 배우자가 없는 경우에도 반드시 제출 · 신청자가 세대주가 아닌 경우 등(ex 동거인) 무주택세대구성원 확인 필요한 경우 · 출생자녀 또는 입양자녀가 있어 소득·자산기준을 상향하여 인정 받으려는 경우 (출생 신고 전인 경우에는 출생증명서) · 신혼부부·한부모가족 계층 중 예비신혼부부는 대표신청자와 예비배우자 각각 제출 ※ 예비신혼부부는 혼인으로 구성될 세대에 신청자와 예비배우자 외의 사람을 포함하는 경우 해당 세대원과의 관계를 확인할 수 있는 신청자 또는 예비 배우자의 가족관계증명서(상세) 제출 · 신청인 본인기준으로 발급하되 배우자가 외국인인 경우 외국인등록(거소) 사실 증명서등 해당서류 추가제출 | O | 1통 |",
+  "query": "가족관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N026",
+  "pan_id": "2015122300021142",
+  "pages": [
+   21
+  ],
+  "quote": "| 대 학 생 계 층 | 대학생 | · 재학증명서 - 다음 학기에 입학예정자는 입학증명서 또는 등록금납부확인서 - 다음 학기에 복학예정자는 휴학증명서 및 각서(공사양식)제출하고 복학 후 1개월 이내에 재학증명서 제출 · 졸업예정증명서 | X X | 해당 대학 |",
+  "query": "재학증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N027",
+  "pan_id": "2015122300021142",
+  "pages": [
+   21
+  ],
+  "quote": "| 대 학 생 계 층 | 대학생 | · 재학증명서 - 다음 학기에 입학예정자는 입학증명서 또는 등록금납부확인서 - 다음 학기에 복학예정자는 휴학증명서 및 각서(공사양식)제출하고 복학 후 1개월 이내에 재학증명서 제출 · 졸업예정증명서 | X X | 해당 대학 |",
+  "query": "대학생은 뭘 제출해?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N028",
+  "pan_id": "2015122300021142",
+  "pages": [
+   21
+  ],
+  "quote": "| 대 학 생 계 층 | 취업준비생 | · 대학 또는 고등․고등기술학교 졸업증명서 또는 제적증명서 | X | 해당 학교 |",
+  "query": "졸업증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N029",
+  "pan_id": "2015122300021142",
+  "pages": [
+   23
+  ],
+  "quote": "|  | 해당자만 제출 | · 공고일 현재 주택청약종합저축(청약저축 포함) 미가입자는 입주 전 별도 안내기간에 주택청약종합저축통장 사본 제출 - 입주 전까지 미제출 시 입주가 불가하며, 당첨 취소 및 계약 해지 처리됨 | X |  |",
+  "query": "청약통장 사본 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:happy_housing"
+ },
+ {
+  "id": "N030",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N031",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N032",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N033",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N034",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N035",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N036",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N037",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N038",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N039",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N040",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "자동차 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N041",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "차가 4천만원짜린데 괜찮아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N042",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N043",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N044",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N045",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N046",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N047",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N048",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N049",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N050",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N051",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N052",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N053",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N054",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N055",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N056",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N057",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N058",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N059",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.16.이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N060",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.16.이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N061",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N062",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N063",
+  "pan_id": "2015122300021202",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N064",
+  "pan_id": "2015122300021202",
+  "pages": [
+   3
+  ],
+  "quote": "청약신청 | 12.28.(월) 10:00 ~ 12.30.(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N065",
+  "pan_id": "2015122300021202",
+  "pages": [
+   3
+  ],
+  "quote": "청약신청 | 12.28.(월) 10:00 ~ 12.30.(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N066",
+  "pan_id": "2015122300021202",
+  "pages": [
+   3
+  ],
+  "quote": "서류제출 대상자 발표 | 12.31.(목) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N067",
+  "pan_id": "2015122300021202",
+  "pages": [
+   3
+  ],
+  "quote": "대상자 서류접수 | ‘27.01.04.(월) ~ 01.06.(수) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N068",
+  "pan_id": "2015122300021202",
+  "pages": [
+   3
+  ],
+  "quote": "예비자 순번 발표 | ‘27.03.25.(목) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N069",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N070",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N071",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N072",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N073",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N074",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4,
+   11
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N075",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4,
+   10
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N076",
+  "pan_id": "2015122300021202",
+  "pages": [
+   4
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N077",
+  "pan_id": "2015122300021202",
+  "pages": [
+   5
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N078",
+  "pan_id": "2015122300021202",
+  "pages": [
+   5
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N079",
+  "pan_id": "2015122300021202",
+  "pages": [
+   5
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N080",
+  "pan_id": "2015122300021202",
+  "pages": [
+   5
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N081",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N082",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N083",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N084",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N085",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N086",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N087",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 5순위 | Ÿ 혼인가구 |",
+  "query": "5순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N088",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N089",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N090",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N091",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N092",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N093",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N094",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N095",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N096",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N097",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N098",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N099",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N100",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N101",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N102",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N103",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N104",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N105",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N106",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N107",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N108",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.15. ~ 2026.12.15.)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N109",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.16.이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N110",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.16.이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N111",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N112",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N113",
+  "pan_id": "2015122300021204",
+  "pages": [
+   2
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.15.이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N114",
+  "pan_id": "2015122300021204",
+  "pages": [
+   3
+  ],
+  "quote": "청약신청 | 12.28.(월) 10:00 ~ 12.30.(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N115",
+  "pan_id": "2015122300021204",
+  "pages": [
+   3
+  ],
+  "quote": "청약신청 | 12.28.(월) 10:00 ~ 12.30.(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N116",
+  "pan_id": "2015122300021204",
+  "pages": [
+   3
+  ],
+  "quote": "서류제출 대상자 발표 | 12.31.(목) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N117",
+  "pan_id": "2015122300021204",
+  "pages": [
+   3
+  ],
+  "quote": "대상자 서류제출 | ‘27.01.04.(월) ~ 01.06.(수) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N118",
+  "pan_id": "2015122300021204",
+  "pages": [
+   3
+  ],
+  "quote": "예비자 순번 발표 | ‘27.03.25.(목) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N119",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N120",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N121",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N122",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N123",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N124",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4,
+   11
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N125",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4,
+   10
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N126",
+  "pan_id": "2015122300021204",
+  "pages": [
+   4
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N127",
+  "pan_id": "2015122300021204",
+  "pages": [
+   5
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N128",
+  "pan_id": "2015122300021204",
+  "pages": [
+   5
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N129",
+  "pan_id": "2015122300021204",
+  "pages": [
+   5
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N130",
+  "pan_id": "2015122300021204",
+  "pages": [
+   5
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N131",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N132",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N133",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N134",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N135",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N136",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N137",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N138",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N139",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N140",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N141",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "자동차 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N142",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "차가 4천만원짜린데 괜찮아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N143",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N144",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N145",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N146",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N147",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N148",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N149",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N150",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N151",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N152",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N153",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N154",
+  "pan_id": "2015122300021206",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N155",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일(‘26.12.24) 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N156",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일(‘26.12.24) 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N157",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N158",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N159",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N160",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.25이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N161",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.25이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N162",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N163",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N164",
+  "pan_id": "2015122300021206",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N165",
+  "pan_id": "2015122300021206",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘27.1.4(월) 10:00 ~ ‘27.1.6(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N166",
+  "pan_id": "2015122300021206",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘27.1.4(월) 10:00 ~ ‘27.1.6(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N167",
+  "pan_id": "2015122300021206",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | ‘27.1.8(금) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N168",
+  "pan_id": "2015122300021206",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류접수 (온라인) | ’27.1.11(월) ~ ’27.1.13(수) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N169",
+  "pan_id": "2015122300021206",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | ’27.3.12(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N170",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N171",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N172",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N173",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N174",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N175",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8,
+   22
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N176",
+  "pan_id": "2015122300021206",
+  "pages": [
+   7,
+   8,
+   21
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N177",
+  "pan_id": "2015122300021206",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N178",
+  "pan_id": "2015122300021206",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N179",
+  "pan_id": "2015122300021206",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N180",
+  "pan_id": "2015122300021206",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N181",
+  "pan_id": "2015122300021206",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N182",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N183",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N184",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N185",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N186",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N187",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N188",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 5순위 | Ÿ 혼인가구 |",
+  "query": "5순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N189",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N190",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N191",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N192",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N193",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N194",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N195",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N196",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N197",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N198",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N199",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N200",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N201",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N202",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N203",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N204",
+  "pan_id": "2015122300021207",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N205",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일(‘26.12.24) 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N206",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일(‘26.12.24) 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N207",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N208",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N209",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.24 ~ 2026.12.24)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N210",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.25이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N211",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.25이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N212",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N213",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N214",
+  "pan_id": "2015122300021207",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.24이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N215",
+  "pan_id": "2015122300021207",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘27.1.4(월) 10:00 ~ ‘27.1.6(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N216",
+  "pan_id": "2015122300021207",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘27.1.4(월) 10:00 ~ ‘27.1.6(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N217",
+  "pan_id": "2015122300021207",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | ‘27.1.8(금) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N218",
+  "pan_id": "2015122300021207",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류제출 | ’27.1.11(월) ~ ’27.1.13(수) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N219",
+  "pan_id": "2015122300021207",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | ’27.3.12(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N220",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N221",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N222",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N223",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N224",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N225",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8,
+   22
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N226",
+  "pan_id": "2015122300021207",
+  "pages": [
+   7,
+   8,
+   21
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N227",
+  "pan_id": "2015122300021207",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N228",
+  "pan_id": "2015122300021207",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N229",
+  "pan_id": "2015122300021207",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N230",
+  "pan_id": "2015122300021207",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N231",
+  "pan_id": "2015122300021207",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N232",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N233",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N234",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N235",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N236",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N237",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N238",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N239",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N240",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N241",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N242",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "자동차 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N243",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "차가 4천만원짜린데 괜찮아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N244",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N245",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N246",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N247",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N248",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N249",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N250",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N251",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N252",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N253",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N254",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N255",
+  "pan_id": "2015122300021217",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N256",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N257",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N258",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N259",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N260",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N261",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.17.이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N262",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.17.이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N263",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N264",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N265",
+  "pan_id": "2015122300021217",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N266",
+  "pan_id": "2015122300021217",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘26.12.28.(월) 10:00 ~ ’26.12.30.(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N267",
+  "pan_id": "2015122300021217",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘26.12.28.(월) 10:00 ~ ’26.12.30.(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N268",
+  "pan_id": "2015122300021217",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | ‘27.1.5.(화) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N269",
+  "pan_id": "2015122300021217",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류접수 | ‘27.1.6.(수) ~ ’27.1.8.(금) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N270",
+  "pan_id": "2015122300021217",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | ‘27.3.19.(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N271",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N272",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N273",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N274",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N275",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N276",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8,
+   21
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N277",
+  "pan_id": "2015122300021217",
+  "pages": [
+   7,
+   8,
+   20
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N278",
+  "pan_id": "2015122300021217",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N279",
+  "pan_id": "2015122300021217",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N280",
+  "pan_id": "2015122300021217",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N281",
+  "pan_id": "2015122300021217",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N282",
+  "pan_id": "2015122300021217",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N283",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N284",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N285",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N286",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N287",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N288",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N289",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 5순위 | Ÿ 혼인가구 |",
+  "query": "5순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N290",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N291",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N292",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N293",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N294",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N295",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N296",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N297",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N298",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N299",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N300",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N301",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N302",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N303",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N304",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N305",
+  "pan_id": "2015122300021218",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N306",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N307",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N308",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N309",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N310",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.17. ~ 2026.12.17.)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N311",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.17.이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N312",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.17.이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N313",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N314",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N315",
+  "pan_id": "2015122300021218",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.16.이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N316",
+  "pan_id": "2015122300021218",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘26.12.28.(월) 10:00 ~ ’26.12.30.(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N317",
+  "pan_id": "2015122300021218",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | ‘26.12.28.(월) 10:00 ~ ’26.12.30.(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N318",
+  "pan_id": "2015122300021218",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | ‘27.1.5.(화) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N319",
+  "pan_id": "2015122300021218",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류제출 | ‘27.1.6.(수) ~ ’27.1.8.(금) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N320",
+  "pan_id": "2015122300021218",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | ‘27.3.19.(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N321",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N322",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N323",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N324",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N325",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N326",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8,
+   21
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N327",
+  "pan_id": "2015122300021218",
+  "pages": [
+   7,
+   8,
+   20
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N328",
+  "pan_id": "2015122300021218",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N329",
+  "pan_id": "2015122300021218",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N330",
+  "pan_id": "2015122300021218",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N331",
+  "pan_id": "2015122300021218",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N332",
+  "pan_id": "2015122300021218",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N333",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N334",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N335",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N336",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N337",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N338",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N339",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N340",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N341",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N342",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N343",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "자동차 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N344",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 자동차가액 | 345,000,000원 이하 45,420,000원 이하 | 379,000,000원 이하 49,960,000원 이하 | 413,000,000원 이하 54,510,000원 이하 |",
+  "query": "차가 4천만원짜린데 괜찮아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N345",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N346",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N347",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N348",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 90% | 4,194,699원 | 5,866,270원 | 7,351,586원 | 7,921,982원 | 8,394,287원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N349",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N350",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N351",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N352",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "| 70% | 3,432,027원 | 4,693,016원 | 5,717,900원 | 6,161,541원 | 6,528,890원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N353",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N354",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N355",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N356",
+  "pan_id": "2015122300021236",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N357",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N358",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅰ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N359",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N360",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N361",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N362",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.23이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N363",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.23이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N364",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N365",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N366",
+  "pan_id": "2015122300021236",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N367",
+  "pan_id": "2015122300021236",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | 1.4(월) 10:00 ~ 1.6(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N368",
+  "pan_id": "2015122300021236",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | 1.4(월) 10:00 ~ 1.6(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N369",
+  "pan_id": "2015122300021236",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | 1.8(금) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N370",
+  "pan_id": "2015122300021236",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류제출 | 1.12(화) ~ 1.14(목) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N371",
+  "pan_id": "2015122300021236",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | 3.12(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N372",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N373",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N374",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N375",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N376",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N377",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8,
+   21
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N378",
+  "pan_id": "2015122300021236",
+  "pages": [
+   7,
+   8,
+   20
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N379",
+  "pan_id": "2015122300021236",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N380",
+  "pan_id": "2015122300021236",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N381",
+  "pan_id": "2015122300021236",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N382",
+  "pan_id": "2015122300021236",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N383",
+  "pan_id": "2015122300021236",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N384",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "1순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N385",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 1순위 | Ÿ 신생아 가구 Ÿ 지원대상 한부모가족(「한부모가족 지원법 시행규칙」 제3조에 따라 성평등가족부장관 이 정하여 고시하는 모자가족 또는 부자가족) |",
+  "query": "누가 제일 먼저 뽑혀?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N386",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 2순위 | 1순위가 아닌, Ÿ 미성년 자녀가 있는 신혼부부 및 예비신혼부부 Ÿ 6세 이하 자녀가 있는 한부모 가족 |",
+  "query": "2순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N387",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "3순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N388",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 3순위 | Ÿ 미성년 자녀가 없는 신혼부부 및 예비신혼부부 |",
+  "query": "아이 없는 신혼부부는 몇 순위야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N389",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 4순위 | 1,2순위가 아닌, Ÿ 6세 이하 자녀가 있는 혼인가구 |",
+  "query": "4순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N390",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 5순위 | Ÿ 혼인가구 |",
+  "query": "5순위는 어떤 사람이야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N391",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "총자산 기준은 얼마까지야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N392",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "재산이 3억 넘으면 안 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N393",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "아이가 있으면 자산 기준 올라가?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N394",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 총자산가액 | 362,000,000원 이하 | 396,000,000원 이하 | 431,000,000원 이하 |",
+  "query": "전세 보증금까지 합친 재산 한도가 궁금해",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N395",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이면 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N396",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "부부가 둘 다 일하는데 월급이 얼마까지 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N397",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "맞벌이 3인 가구 소득 한도",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N398",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 200% | 8,389,399원 | 12,319,167원 | 16,336,858원 | 17,604,404원 | 18,653,970원 |  |",
+  "query": "우리 부부 합쳐서 500 버는데 신청돼?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N399",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "외벌이 소득 기준이 얼마야?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N400",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "남편만 버는데 한 달에 얼마까지 벌어도 돼?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N401",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "4인 가족 월평균 소득 기준 금액",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N402",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "| 130% | 5,720,045원 | 8,212,778원 | 10,618,958원 | 11,442,863원 | 12,125,081원 |  |",
+  "query": "2인 가구 월소득 얼마 이하여야 해?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N403",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "소득·자산 검증 안 해도 되는 사람은?",
+  "section": "income_asset",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N404",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "수급자면 소득 심사 안 받아?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N405",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "차상위계층도 재산 조사 해?",
+  "section": "income_asset",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N406",
+  "pan_id": "2015122300021237",
+  "pages": [
+   4
+  ],
+  "quote": "* 수급자, 지원대상 한부모가족, 차상위계층은 소득·자산 검증 불필요(예비신혼부부 제외)",
+  "query": "한부모가족은 소득 기준 안 봐?",
+  "section": "income_asset",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N407",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "무주택이어야 해?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N408",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "• 공고일 현재 무주택세대구성원으로서 신혼·신생아 매입임대주택Ⅱ 소득 및 자산기준을 충족하는,",
+  "query": "집 가지고 있으면 못 넣어?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N409",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "혼인신고한 지 몇 년까지 신청할 수 있어?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N410",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "결혼 8년차도 돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N411",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "① 신혼부부 : 공고일 현재 혼인 7년 이내(혼인신고일이 2019.12.23 ~ 2026.12.23)인 사람",
+  "query": "2018년에 결혼했는데 신혼부부로 쳐 줘?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N412",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.23이후 출생한 자녀 및 태아)",
+  "query": "자녀 나이 기준이 어떻게 돼?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N413",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "④ 유자녀 혼인가구 : 6세 이하 자녀가 있는 혼인가구(‘19.12.23이후 출생한 자녀 및 태아)",
+  "query": "첫째가 일곱 살인데 되나?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N414",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "신생아 가구는 언제 태어난 아이까지야?",
+  "section": "eligibility",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N415",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "작년에 아기 낳았는데 해당돼?",
+  "section": "eligibility",
+  "wording": "everyday",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N416",
+  "pan_id": "2015122300021237",
+  "pages": [
+   3
+  ],
+  "quote": "⑤ 신생아 가구 : 2년 이내 출산한 자녀가 있는 가구(‘24.12.23이후 출생‧입양한 자녀 및 태아)",
+  "query": "임신 중이어도 신생아 가구야?",
+  "section": "eligibility",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N417",
+  "pan_id": "2015122300021237",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | 1.4(월) 10:00 ~ 1.6(수) 16:00",
+  "query": "청약 신청 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N418",
+  "pan_id": "2015122300021237",
+  "pages": [
+   6
+  ],
+  "quote": "청약신청 | 1.4(월) 10:00 ~ 1.6(수) 16:00",
+  "query": "접수 마감이 며칠이야?",
+  "section": "schedule",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N419",
+  "pan_id": "2015122300021237",
+  "pages": [
+   6
+  ],
+  "quote": "서류제출 대상자 발표 | 1.8(금) (17:00이후)",
+  "query": "서류제출 대상자 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N420",
+  "pan_id": "2015122300021237",
+  "pages": [
+   6
+  ],
+  "quote": "대상자 서류제출 | 1.12(화) ~ 1.14(목) (10:00~16:00)",
+  "query": "대상자 서류제출 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N421",
+  "pan_id": "2015122300021237",
+  "pages": [
+   6
+  ],
+  "quote": "예비자 순번 발표 | 3.12(금) (17:00이후)",
+  "query": "예비자 순번 발표 언제야?",
+  "section": "schedule",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N422",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표등본 제출",
+  "query": "주민등록표등본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N423",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 주민등록표초본 제출",
+  "query": "주민등록표초본 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N424",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "신청자 본인의 가족관계증명서 제출",
+  "query": "가족관계증명서 (상세) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N425",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "혼인관계증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N426",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "혼인관계증명서",
+  "query": "결혼한 거 증명하려면 무슨 서류 내?",
+  "section": "documents",
+  "wording": "check",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N427",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8,
+   21
+  ],
+  "quote": "제3자 제공 동의서",
+  "query": "개인정보 수집·이용 및 제3자 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N428",
+  "pan_id": "2015122300021237",
+  "pages": [
+   7,
+   8,
+   20
+  ],
+  "quote": "금융정보 등 제공 동의서",
+  "query": "금융정보 등 제공 동의서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N429",
+  "pan_id": "2015122300021237",
+  "pages": [
+   8
+  ],
+  "quote": "자산 보유사실 확인서",
+  "query": "자산 보유사실 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N430",
+  "pan_id": "2015122300021237",
+  "pages": [
+   9
+  ],
+  "quote": "지원대상 한부모가족 증명서",
+  "query": "수급자·한부모가족·차상위 증명서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N431",
+  "pan_id": "2015122300021237",
+  "pages": [
+   10
+  ],
+  "quote": "혼인으로 구성될 세대구성원을",
+  "query": "세대구성 확인서 (예비 신혼부부) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N432",
+  "pan_id": "2015122300021237",
+  "pages": [
+   9,
+   10
+  ],
+  "quote": "임신진단",
+  "query": "임신진단서 (임신확인서) 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ },
+ {
+  "id": "N433",
+  "pan_id": "2015122300021237",
+  "pages": [
+   10
+  ],
+  "quote": "청약통장 순위(가입) 확인서",
+  "query": "청약통장 순위(가입) 확인서 누가 내야 해?",
+  "section": "documents",
+  "wording": "basic",
+  "source": "notice_rules:newlywed"
+ }
+]

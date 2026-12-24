@@ -78,3 +78,74 @@ def test_retrieval_set_is_well_formed():
         "hybrid_rerank",
         "hybrid_rerank_filter",
     }
+
+
+# ---------- 질문 답변 검색 (#175) ----------
+
+
+def test_guess_section_from_question():
+    cases = {
+        "맞벌이면 소득 기준이 얼마야?": "income_asset",
+        "아이가 있으면 자산 기준 올라가?": "income_asset",
+        "자산 보유사실 확인서 누가 내야 해?": "documents",
+        "서류제출 대상자 발표 언제야?": "schedule",
+        "신생아 가구는 언제 태어난 아이까지야?": "eligibility",
+        "결혼했으면 신청 못 해?": "eligibility",
+        "임대료 얼마야?": "rent",
+        "집이 어디에 있어?": None,
+        "이 공고 설명해 줘": None,
+    }
+    assert {q: retrieval.guess_section(q) for q in cases} == cases
+
+
+def passage(cid, page=4, section="income_asset", version=1):
+    return retrieval.RetrievedChunk(
+        chunk_id=cid, pan_id=PAN, version=version, page=page, section=section, text=cid
+    )
+
+
+def test_find_passages_attaches_following_chunks(monkeypatch):
+    """제목 조각만 찾아도 그 아래 금액 표까지 넘긴다. 다른 쪽·다른 섹션은 붙이지 않는다."""
+    order = [
+        passage("title"),
+        passage("table"),
+        passage("note"),
+        passage("far"),
+        passage("docs", page=5, section="documents"),
+        passage("docs-next-page", page=6, section="documents"),
+    ]
+    asked = []
+
+    def search(pan_id, query, section=None, k=3, version=None):
+        asked.append((section, version))
+        return [order[0]] if section else [order[4]]
+
+    monkeypatch.setattr(retrieval, "search_notice", search)
+    monkeypatch.setattr(
+        retrieval, "notice_chunks", lambda *a: [c.model_dump() for c in order]
+    )
+    found = retrieval.find_passages(PAN, "맞벌이 소득 기준이 얼마야?")
+    assert [c.chunk_id for c in found] == ["title", "table", "note", "docs"]
+    # 섹션 검색은 먼저 찾은 버전으로 고정한다 (정정 공고의 옛 조각과 섞이지 않게)
+    assert asked == [(None, None), ("income_asset", 1)]
+
+
+def test_find_passages_falls_back_when_section_is_empty(monkeypatch):
+    hit = passage("only", section="etc")
+    monkeypatch.setattr(
+        retrieval,
+        "search_notice",
+        lambda pan_id, query, section=None, **k: [] if section else [hit],
+    )
+    monkeypatch.setattr(retrieval, "notice_chunks", lambda *a: [hit.model_dump()])
+    assert retrieval.find_passages(PAN, "소득 기준") == [hit]
+
+
+def test_new_retrieval_set_is_well_formed():
+    items = json.loads((ROOT / "eval/retrieval_new.json").read_text(encoding="utf-8"))
+    assert len({i["id"] for i in items}) == len(items) >= 400
+    assert {i["wording"] for i in items} == {"basic", "everyday", "check"}
+    assert len({i["pan_id"] for i in items}) == 9
+    assert all(i["pages"] and i["quote"] and i["query"] for i in items)
+    first = json.loads((ROOT / "eval/retrieval.json").read_text(encoding="utf-8"))
+    assert not {i["pan_id"] for i in items} & {i["pan_id"] for i in first}

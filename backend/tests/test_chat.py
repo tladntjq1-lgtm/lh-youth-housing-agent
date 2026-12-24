@@ -3,6 +3,7 @@
 import datetime as dt
 import itertools
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1039,3 +1040,22 @@ def test_hypothetical_turn_only_compares():
 def test_reader_prompt_prefers_youth_rate():
     """임대료처럼 계층마다 다른 값은 청년 계층 값을 먼저 (#156, P6)."""
     assert "청년 계층 값을 먼저" in chat_agent.READER_PROMPT
+
+
+def test_chat_search_keeps_whole_passages_within_limit(monkeypatch):
+    """긴 조각은 중간에서 자르지 않고 통째로 뺀다. 금액 표가 잘려 틀린 숫자를 읽지 않게 (#175)."""
+    from app import retrieval
+    from app.contracts import RetrievedChunk
+
+    pid = "2015122300021160"
+    chunks = [
+        RetrievedChunk(
+            chunk_id=f"c{i}", pan_id=pid, version=1, page=i, section="etc", text="가" * n
+        )
+        for i, n in ((1, 2000), (2, 2000), (3, 2000))
+    ]
+    monkeypatch.setattr(retrieval, "find_passages", lambda *a, **k: chunks)
+    turn = SimpleNamespace(searched=[], step=lambda text: None)
+    text = chat_agent.Turn.search(turn, pid, "소득 기준")
+    assert "[c1, 1쪽]" in text and "[c2, 2쪽]" in text and "[c3" not in text
+    assert len(text) <= chat_agent.MAX_PASSAGE_CHARS and turn.searched == [text]

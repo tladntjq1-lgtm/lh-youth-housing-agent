@@ -7,6 +7,7 @@
   bigram이 잘 맞는다. 표 칸 구분자 |와 공백은 지운다. 라이브러리 없이 직접 계산한다.
 - hybrid: vector 상위 20개와 BM25 상위 20개를 순위 역수 합(RRF, k=60)으로 섞는다.
 - rerank: hybrid 상위 10개를 모델(luna)에게 질문과 관련 있는 순서로 다시 매기게 한다.
+- find_passages: 대화 비서와 자격 질문이 쓰는 검색 (#175). 질문으로 섹션을 정하고, 찾은 조각의 다음 조각을 이어 붙인다.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from .notices import notice_chunks, search_notice
 POOL = 20
 RRF_K = 60
 RERANK_POOL = 10
+ATTACH = 2  # 찾은 조각 뒤에 이어 붙이는 조각 수 (같은 쪽, 같은 섹션만)
 
 
 def bigrams(text: str) -> list[str]:
@@ -99,6 +101,76 @@ def hybrid_search(
     return [
         by_id[cid].model_copy(update={"score": round(fused[cid], 4)}) for cid in top
     ]
+
+
+# 질문 말 → 섹션. 위에서부터 먼저 맞는 것을 쓴다.
+_WHEN = ("언제", "며칠", "기간", "일정", "마감", "발표")
+_PAPERS = ("서류", "등본", "초본", "증명", "확인서", "동의서", "사본", "제출")
+_SECTION_WORDS = (
+    (
+        "income_asset",
+        ("소득", "자산", "재산", "자동차", "차가 ", "차량", "월급", "연봉", "수입")
+        + ("맞벌이", "외벌이", "버는", "벌어"),
+    ),
+    ("eligibility", ("신생아", "아기", "아이", "자녀", "태어", "출산", "낳", "임신")),
+    ("schedule", (*_WHEN, "접수")),
+    ("rent", ("임대료", "보증금", "월세", "관리비", "전세금")),
+    (
+        "eligibility",
+        ("나이", "몇 살", "순위", "자격", "결혼", "혼인", "미혼", "기혼", "무주택")
+        + ("집이 있", "집 있", "집 가지", "주택 소유", "거주", "살아도"),
+    ),
+)
+
+
+def guess_section(question: str) -> str | None:
+    """질문이 공고문의 어느 부분을 묻는지 낱말로 정한다. 모르면 None (공고문 전체에서 찾는다)."""
+    if any(w in question for w in _PAPERS) and not any(w in question for w in _WHEN):
+        return "documents"
+    for section, words in _SECTION_WORDS:
+        if any(w in question for w in words):
+            return section
+    return None
+
+
+def _with_next(hits: list[RetrievedChunk], ordered: list[dict]) -> list[RetrievedChunk]:
+    """찾은 조각마다 바로 뒤 조각을 이어 붙인다. '소득 기준' 제목 조각만 찾고 그 아래 금액 표를 놓치지 않게 한다."""
+    at = {c["chunk_id"]: i for i, c in enumerate(ordered)}
+    out: dict[str, RetrievedChunk] = {}
+    for hit in hits:
+        out.setdefault(hit.chunk_id, hit)
+        i = at.get(hit.chunk_id)
+        if i is None:
+            continue
+        for c in ordered[i + 1 : i + 1 + ATTACH]:
+            if (c["page"], c["section"]) != (hit.page, hit.section):
+                break
+            out.setdefault(c["chunk_id"], RetrievedChunk(**{**c, "score": hit.score}))
+    return list(out.values())
+
+
+@traceable(run_type="retriever", name="find_passages")
+def find_passages(
+    pan_id, query, section=None, k=3, version=None
+) -> list[RetrievedChunk]:
+    """질문에 답할 공고문 조각을 찾는다 (#175). 모델은 부르지 않는다.
+
+    1) 섹션을 안 주면 질문으로 정하고, 그 섹션에서 k개를 찾는다. 서류 이름은 글자가 그대로 나오므로 hybrid로 찾는다.
+    2) 찾은 조각의 다음 조각을 이어 붙인다.
+    3) 섹션을 잘못 정했을 때를 위해 공고문 전체에서 가장 가까운 하나를 더한다. 그 섹션에 글이 없으면 전체에서 k개.
+    """
+    anywhere = search_notice(pan_id, query, section=None, k=k, version=version)
+    if not anywhere:
+        return []
+    # 정정 공고가 들어와도 옛 버전 조각과 섞이지 않게, 방금 찾은 버전으로 고정한다
+    version = anywhere[0].version
+    section = section or guess_section(query)
+    hits = []
+    if section:
+        search = hybrid_search if section == "documents" else search_notice
+        hits = search(pan_id, query, section=section, k=k, version=version)
+    hits = [*hits, anywhere[0]] if hits else anywhere
+    return _with_next(hits, notice_chunks(pan_id, version))
 
 
 RERANK_PROMPT = """공고문 청크 목록에서 질문에 답하는 근거가 들어 있는 청크를 고른다.

@@ -63,6 +63,7 @@ log = logging.getLogger(__name__)
 
 TTL_SEC = 30 * 60
 MAX_SEARCHES = 2  # 메시지 하나에서 공고문 원문 검색 횟수
+MAX_PASSAGE_CHARS = 4500  # 검색 한 번에 모델로 넘기는 글자 수
 MAX_TURNS_KEPT = 6  # 모델에 다시 넘기는 지난 대화 (사용자·비서 한 쌍이 1)
 DEADLINE_SEC = 25  # 이보다 오래 걸리면 모델을 멈추고 서버가 마무리한다
 ACTIONS = ("ACTION", "HOLD", "SILENT")
@@ -679,7 +680,7 @@ class Turn:
         }
 
     def search(self, pan_id: str, question: str) -> str:
-        from .agents.tools import search_notice_text
+        from .retrieval import find_passages
 
         if len(self.searched) >= MAX_SEARCHES:
             # 12/21 실측: 서브에이전트가 한 번에 6~8번 검색해 26초가 걸렸다 (#150 B7)
@@ -687,12 +688,16 @@ class Turn:
         known = {e.pan_id for e in latest_events()}
         if pan_id not in known:
             return f"없는 공고 번호예요. 이 중에서 고르세요: {', '.join(sorted(known))}"
-        text = search_notice_text.invoke(
-            {"pan_id": pan_id, "query": question[:200], "k": 3}
-        )
+        text = ""
+        for c in find_passages(pan_id, question[:200]):
+            part = f"[{c.chunk_id}, {c.page}쪽]\n{c.text}\n\n"
+            if text and len(text) + len(part) > MAX_PASSAGE_CHARS:
+                break
+            text += part
+        text = text.strip()[:MAX_PASSAGE_CHARS] or "찾은 청크 없음"
         self.searched.append(text)
         self.step("공고문에서 근거를 찾았어요")
-        return text[:3000]
+        return text
 
     def mark_applied(self, pan_id: str) -> str:
         if not APPLIED_SAID.search(self.raw):

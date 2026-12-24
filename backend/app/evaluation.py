@@ -31,11 +31,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from . import graph as g
 from .config import REPO_ROOT
 from .notices import find_quote, search_notice
-from .retrieval import hybrid_rerank_search, hybrid_search
+from .retrieval import find_passages, hybrid_rerank_search, hybrid_search
 
 CASES_DIR = REPO_ROOT / "eval" / "cases"
 RESULTS_DIR = REPO_ROOT / "eval" / "results"
 RETRIEVAL_SET = REPO_ROOT / "eval" / "retrieval.json"
+RETRIEVAL_NEW_SET = REPO_ROOT / "eval" / "retrieval_new.json"
 KST = dt.timezone(dt.timedelta(hours=9))
 
 Search = Callable[..., list]
@@ -78,15 +79,17 @@ def hit_at_3(items: list[dict], search: Search) -> tuple[float, list[dict]]:
             found = search(it["pan_id"], it["query"], section=it.get("section"), k=3)
         top = [c.model_dump() for c in found]
         cite = find_quote(it["pan_id"], top, it["quote"])
-        hit = cite is not None and cite.page == it["page"]
+        pages = it.get("pages") or [it["page"]]
+        hit = cite is not None and cite.page in pages
         rows.append(
             {
                 "id": it.get("id"),
                 "pan_id": it["pan_id"],
                 "query": it["query"],
-                "page": it["page"],
+                "page": pages[0],
                 "hit": hit,
                 "top_pages": [c["page"] for c in top],
+                "chars": sum(len(c["text"]) for c in top),
                 "ms": round((time.perf_counter() - t0) * 1000),
                 "tokens": sum(
                     u.get("total_tokens", 0) for u in usage.usage_metadata.values()
@@ -94,6 +97,50 @@ def hit_at_3(items: list[dict], search: Search) -> tuple[float, list[dict]]:
             }
         )
     return sum(r["hit"] for r in rows) / len(rows), rows
+
+
+def service_search(pan_id, query, section=None, k=3, version=None):
+    """대화 비서와 자격 질문이 실제로 쓰는 검색 (#175). 정답 섹션을 알려 주지 않는다."""
+    return find_passages(pan_id, query, k=k, version=version)
+
+
+def run_questions(name: str = "service") -> dict:
+    """질문 답변 검색만 잰다: 처음 공고 2건(retrieval.json)과 새 공고(retrieval_new.json) (#175).
+
+    service는 이어 붙인 조각까지 모델에 넘기므로, 모델이 받는 글 안에 정답 문장이 있는 비율과 글자 수를 함께 적는다.
+    """
+    from langsmith import tracing_context
+
+    from .notices import backend_for
+
+    search = {**SETTINGS, "service": service_search}[name]
+    groups = {"first": retrieval_items()}
+    for it in json.loads(RETRIEVAL_NEW_SET.read_text(encoding="utf-8")):
+        groups.setdefault(f"new_{it['wording']}", []).append(it)
+    result = {"name": name, "ran_at": dt.datetime.now(KST).isoformat(timespec="seconds")}
+    with tracing_context(enabled=False):
+        for pan_id in {it["pan_id"] for items in groups.values() for it in items}:
+            if backend_for(pan_id) != "pgvector":
+                raise RuntimeError(f"DB에 공고 {pan_id}가 없습니다. 먼저 적재하세요.")
+        for group, items in groups.items():
+            hit, rows = hit_at_3(items, search)
+            result[group] = {
+                "hit": round(hit, 3),
+                "hits": f"{sum(r['hit'] for r in rows)}/{len(rows)}",
+                "chars_mean": round(statistics.mean(r["chars"] for r in rows)),
+                "search_ms_median": statistics.median(r["ms"] for r in rows),
+                "missed": [
+                    {k: r[k] for k in ("id", "pan_id", "query", "page", "top_pages")}
+                    for r in rows
+                    if not r["hit"]
+                ],
+            }
+    (RESULTS_DIR / f"questions_{name}.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return result
 
 
 def run_case(case: dict, search: Search) -> dict:

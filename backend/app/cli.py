@@ -92,6 +92,10 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--version", type=int, default=1)
     v = sub.add_parser("eval", help="평가 데이터셋으로 수치 4종 (#20 기준선)")
     v.add_argument("name", nargs="?", default="baseline")
+    w = sub.add_parser(
+        "eval-questions", help="질문 답변 검색을 처음 공고와 새 공고로 재기 (#175)"
+    )
+    w.add_argument("name", nargs="?", default="service")
     d = sub.add_parser("dataset", help="LangSmith 데이터셋 lh-agent-eval (#21)")
     d.add_argument("action", choices=["upload", "run"])
     d.add_argument("--setting", default="baseline", help="run에서 쓸 검색 설정")
@@ -155,6 +159,18 @@ def main(argv: list[str] | None = None) -> None:
         print(
             f"  결과 파일 eval/results/{r['name']}.json, LangSmith 프로젝트 {r['langsmith_project']}"
         )
+        return
+
+    if args.cmd == "eval-questions":
+        from . import evaluation
+
+        r = evaluation.run_questions(args.name)
+        for group, v in r.items():
+            if isinstance(v, dict):
+                print(
+                    f"{group:13} {v['hit']:.3f} ({v['hits']})  글자 {v['chars_mean']}"
+                    f"  검색 {v['search_ms_median']}ms"
+                )
         return
 
     if args.cmd == "dataset":
