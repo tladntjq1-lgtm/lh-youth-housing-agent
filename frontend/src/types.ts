@@ -158,6 +158,8 @@ export interface House {
 }
 
 export interface OpenNotice {
+  // 공고 기관 (#113). 없으면 LH
+  agency?: string
   pan_id: string
   version: number
   title: string
@@ -184,6 +186,8 @@ export interface OpenNotice {
 // 판정하지 않는 공고와 '공고문 어디를 확인하라' 안내 (#19). backend/app/other_notices.py
 export type Fit = '가능' | '확인' | '어려움'
 export interface OtherNotice {
+  // 공고 기관 (#113, #114). 없으면 LH
+  agency?: string
   pan_id: string
   title: string
   region: string

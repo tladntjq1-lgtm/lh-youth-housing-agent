@@ -867,6 +867,12 @@ span.pchip {
   background: #f3f4f6;
 }
 
+/* 공고 기관 표시 (LH·SH·GH, #114) */
+.facts .agency {
+  font-weight: 700;
+  color: var(--brand);
+}
+
 .facts .fact-strong {
   background: var(--action-bg);
   color: var(--action);

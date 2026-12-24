@@ -392,7 +392,7 @@ def test_new_notice_is_judged_only_after_approval(fake):
     published.sync(None)
     assert PAN not in shown()
     others = [o.pan_id for o in other_notices.load_other_notices(TODAY)]
-    assert set(others) == {PAN, "2099000000000002"}
+    assert {p for p in others if p.isdigit()} == {PAN, "2099000000000002"}
 
     ok, _ = collect.decide(None, PAN, 1, "approved")
     assert ok

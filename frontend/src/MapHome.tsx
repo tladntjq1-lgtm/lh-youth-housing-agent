@@ -24,6 +24,8 @@ const ANYONE: Omit<UserProfile, 'user_id'> = {
 
 export interface MapNotice {
   key: string
+  // 공고 기관 (#113): LH, SH, GH
+  agency: string
   title: string
   region: string
   supply_type: string
@@ -38,6 +40,7 @@ type View = 'all' | 'seoul' | 'gyeonggi'
 function toNotices(r: SearchResult): MapNotice[] {
   const judged = r.notices.map((n) => ({
     key: `${n.pan_id}-${n.version}`,
+    agency: n.agency ?? 'LH',
     title: n.title,
     region: n.region,
     supply_type: n.supply_type,
@@ -47,6 +50,7 @@ function toNotices(r: SearchResult): MapNotice[] {
   }))
   const others = (r.others ?? []).map((o) => ({
     key: `${o.pan_id}-other`,
+    agency: o.agency ?? 'LH',
     title: o.title,
     region: o.region,
     supply_type: o.supply_type,
@@ -187,6 +191,7 @@ export default function MapHome({
     if (!sido) return
     setSample({
       key: `sample-${Date.now()}`,
+      agency: 'LH',
       title: `[예제] ${area} 청년 매입임대 모집공고`,
       region: sido,
       supply_type: '예제 알림',
@@ -366,7 +371,7 @@ export default function MapHome({
               <li key={n.key}>
                 <strong>{n.title}</strong>
                 <span>
-                  {n.supply_type} · {due(n.apply_end)}
+                  {n.agency} · {n.supply_type} · {due(n.apply_end)}
                 </span>
                 <span>
                   {n.places.length > 0
@@ -378,7 +383,7 @@ export default function MapHome({
                 </span>
                 {n.detail_url && (
                   <a href={n.detail_url} target="_blank" rel="noreferrer">
-                    {n.detail_url.includes('i-sh.co.kr') ? 'SH' : 'LH'} 공고 원문
+                    {n.agency} 공고 원문
                   </a>
                 )}
               </li>

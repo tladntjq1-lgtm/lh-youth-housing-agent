@@ -390,8 +390,15 @@ def _clip(text: str, limit: int = TEXT_LIMIT) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def _where(r) -> str:
+    """카드 머리의 [서울]. LH가 아닌 공고는 기관을 붙인다: [서울·SH] (#113)."""
+    where = SHORT.get(r.region, r.region)
+    agency = getattr(r, "agency", "LH") or "LH"
+    return where if agency == "LH" else f"{where}·{agency}"
+
+
 def _card(title: str, lines: list[str], url: str | None, site: str) -> dict:
-    """공고 한 건을 textCard 하나로. 버튼은 LH 공고 원문과 우리 웹."""
+    """공고 한 건을 textCard 하나로. 버튼은 공고 원문(LH·SH·GH)과 우리 웹."""
     buttons = []
     if url:
         buttons.append({"label": "공고 보기", "action": "webLink", "webLinkUrl": url})
@@ -466,7 +473,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
         where = " · ".join(x for x in (rent, _pages(d)) if x)
         cards.append(
             _card(
-                f"✅ [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}",
+                f"✅ [{_where(r)}] {_short_title(r.title)}",
                 [f"{_rank_label(d)}{via} · {_when(r.apply_end)}", where, _ranks(d)],
                 r.detail_url,
                 site,
@@ -493,7 +500,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
             )
         cards.append(
             _card(
-                f"❔ [{SHORT.get(r.region, r.region)}] {_short_title(r.title)}",
+                f"❔ [{_where(r)}] {_short_title(r.title)}",
                 [f"{_when(r.apply_end)}", f"필요: {need}", _ranks(r.decision)],
                 r.detail_url,
                 site,
@@ -508,9 +515,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
         tail.append(f"🔕 넘긴 공고 {len(hidden)}건")
         for r in hidden[:3]:
             why = (r.filtered_reason or "").replace("자격 기준에 맞지 않음: ", "")
-            tail.append(
-                f"• [{SHORT.get(r.region, r.region)}] {_short_title(r.title)} ({why})"
-            )
+            tail.append(f"• [{_where(r)}] {_short_title(r.title)} ({why})")
     if others:
         kinds = "·".join(dict.fromkeys(o.supply_type for o in others))
         if tail:

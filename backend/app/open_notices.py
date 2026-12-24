@@ -53,6 +53,7 @@ class RentSummary(BaseModel):
 
 
 class NoticeResult(BaseModel):
+    agency: str = Field(default="LH", description="공고 기관: LH, SH, GH (#113)")
     pan_id: str
     version: int
     title: str
@@ -253,6 +254,7 @@ def judge_open_notices(
             continue
         results.append(
             NoticeResult(
+                agency=event.agency,
                 pan_id=event.pan_id,
                 version=event.version,
                 title=event.title,

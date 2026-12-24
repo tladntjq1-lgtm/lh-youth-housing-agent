@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Action = Literal["ACTION", "SILENT", "HOLD"]
 Result = Literal["pass", "fail", "unknown"]
@@ -45,6 +45,14 @@ class NoticeEvent(BaseModel):
     detail_url: str | None = None
     attachments: list[Attachment] = Field(default_factory=list)
     received_at: str | None = None
+
+    @model_validator(mode="after")
+    def _agency_from_pan_id(self) -> NoticeEvent:
+        """LH가 아닌 공고 번호는 'SH-...', 'GH-...'로 시작한다 (#113). 기관 칸이 없으면 번호로 정한다."""
+        prefix = self.pan_id.split("-", 1)[0]
+        if self.agency == "LH" and prefix in ("SH", "GH"):
+            self.agency = prefix
+        return self
 
 
 class ParentsInfo(BaseModel):

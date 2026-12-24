@@ -42,7 +42,8 @@
 | 필드 | 값 | LH 공고 목록 API에서 |
 | --- | --- | --- |
 | `event_type` | `new` / `correction` / `duplicate` | 우리가 판별 |
-| `pan_id` | 공고 번호 | `PAN_ID` |
+| `pan_id` | 공고 번호. LH가 아닌 공고는 `SH-…`, `GH-…`로 시작한다 (#113) | `PAN_ID` |
+| `agency` | `LH` / `SH` / `GH`. 없으면 공고 번호 앞머리로 정하고, 그것도 없으면 `LH` (#113) | 우리가 매김 |
 | `title` | 공고명 | `PAN_NM` |
 | `region_code`, `region` | 서울 `11`, 경기 `41` | `CNP_CD`(요청값), `CNP_CD_NM` |
 | `upp_type_code` | 임대주택 `06`, 주거복지 `13`(매입임대) | `UPP_AIS_TP_CD` |

@@ -5,6 +5,7 @@ cd backend
 ..\\.venv\\Scripts\\python -m app.ingest --pan-id 2015122300021160  # 공고 번호로 골라서
 ..\\.venv\\Scripts\\python -m app.ingest --fake-embed               # 모델 호출 없이 (개발용)
 ..\\.venv\\Scripts\\python -m app.ingest --search "소득 기준" --pan-id 2015122300021160
+..\\.venv\\Scripts\\python -m app.ingest --local ../data/manual/events/evt-SH-<번호>-v1.json  # 내려받은 PDF로 (SH·GH)
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import sys
 
 from . import lh, store
 from .embed import FakeEmbedder, OpenAIEmbedder
-from .pipeline import ingest_row, order_rows
+from .pipeline import ingest_local, ingest_row, order_rows
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fake-embed", action="store_true", help="OpenAI 대신 가짜 임베딩")
     p.add_argument("--search", help="적재 대신 검색만 해 본다")
     p.add_argument("--section", help="--search와 함께: 섹션으로 좁힌다")
+    p.add_argument(
+        "--local",
+        action="append",
+        default=[],
+        metavar="EVENT_JSON",
+        help="내려받은 PDF와 손으로 쓴 이벤트 json으로 적재 (SH·GH, 여러 번 가능)",
+    )
     args = p.parse_args(argv)
 
     embedder = FakeEmbedder() if args.fake_embed else OpenAIEmbedder()
@@ -42,6 +50,15 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"{r['score']:.3f} {r['chunk_id']} p{r['page']} {r['section']} {kind}"
                 f" | {r['text'][:80]!r}"
+            )
+        return 0
+
+    if args.local:
+        for path in args.local:
+            r = ingest_local(conn, path, embedder)
+            print(
+                f"{r.event_type:10} {r.pan_id} v{r.version} "
+                f"청크 {r.chunks}(표 {r.tables}) | {r.note}"
             )
         return 0
 
