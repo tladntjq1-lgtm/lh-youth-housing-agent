@@ -258,5 +258,8 @@
 ["미혼도 되나요?", {"is_married": null}],
 ["언니는 결혼했고 저는 아직이에요", {"is_married": ["!", true]}],
 ["강원도 원주 사는 신혼 3년차 자산 9000 차 1500", {"current_place": "원주시", "is_married": true, "total_assets": 90000000, "car_value": 15000000}],
-["인천 부평구 거주, 월급 265, 미혼, 만 29세", {"current_region": "인천광역시", "monthly_income": 2650000, "is_married": false}]
+["인천 부평구 거주, 월급 265, 미혼, 만 29세", {"current_region": "인천광역시", "monthly_income": 2650000, "is_married": false}],
+["저 스물넷 대학생인데 미혼이에요", {"birth_date": "2001", "student_status": "university"}],
+["스물일곱 미혼이고 월 240 벌어요", {"birth_date": "1998", "monthly_income": 2400000}],
+["상담 직원 스물 두 명이 있나요", {"birth_date": null}]
 ]
