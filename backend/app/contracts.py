@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from .places import canon_sido
 
 Action = Literal["ACTION", "SILENT", "HOLD"]
 Result = Literal["pass", "fail", "unknown"]
@@ -76,6 +78,26 @@ class UserProfile(BaseModel):
         description="생일을 정확히 모를 때('00년생', '만 27세') 가능한 가장 늦은 출생일. 이때 birth_date는 가장 이른 출생일",
     )
     is_married: bool | None = None
+    marriage_date: str | None = Field(
+        default=None,
+        description="혼인신고일 (#166). 정확히 모르면 가능한 가장 이른 날이고 marriage_date_until이 가장 늦은 날",
+    )
+    marriage_date_until: str | None = None
+    marriage_planned: bool = Field(
+        default=False, description="예비신혼부부 (입주 전까지 혼인신고 예정)"
+    )
+    is_dual_income: bool | None = Field(
+        default=None, description="맞벌이. 부부 모두 소득이 있으면 소득 기준이 올라간다"
+    )
+    children_count: int | None = Field(default=None, description="미성년 자녀 수")
+    youngest_child_birth: str | None = Field(
+        default=None, description="막내 자녀 출생일. 범위는 혼인신고일과 같은 방식"
+    )
+    youngest_child_birth_until: str | None = None
+    pregnant: bool = False
+    housing_benefit: bool | None = Field(
+        default=None, description="주거급여를 받는지 (행복주택 주거급여수급자 계층)"
+    )
     is_homeless: bool | None = None
     household_size: int = 1
     monthly_income: int | None = None
@@ -103,6 +125,17 @@ class UserProfile(BaseModel):
     max_deposit: int | None = None
     subscription_count: int = 0
     applied_pan_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("wanted_regions")
+    @classmethod
+    def _wanted_now(cls, v: list[str]) -> list[str]:
+        """옛 이름(광주광역시, 전라남도)으로 저장한 조건도 지금 이름으로 읽는다 (#166)."""
+        return list(dict.fromkeys(canon_sido(x) for x in v))
+
+    @field_validator("current_region")
+    @classmethod
+    def _home_now(cls, v: str | None) -> str | None:
+        return canon_sido(v) if v else v
 
 
 class Citation(BaseModel):

@@ -74,6 +74,13 @@ FIELDS: dict[str, tuple[str, str, str]] = {
     "birth": ("출생 연도", "몇 년생인가요?", "99년생"),
     "homeless": ("무주택 여부", "지금 집이 없으신가요(무주택)?", "무주택"),
     "married": ("혼인 여부", "결혼하셨나요?", "미혼"),
+    "wedding": ("혼인신고일", "혼인신고는 언제 하셨나요?", "2023년 5월 혼인신고"),
+    "children": (
+        "자녀",
+        "미성년 자녀가 있나요? 있으면 막내는 언제 태어났나요?",
+        "자녀 없음|자녀 1명 막내 2024년 3월생",
+    ),
+    "dual": ("맞벌이 여부", "부부 모두 소득이 있나요(맞벌이)?", "맞벌이|외벌이"),
     "income": ("월소득", "한 달 소득이 얼마인가요?", "소득 250"),
     "assets": ("총자산", "총자산이 얼마인가요?", "자산 3000"),
     "car": ("자동차", "자동차가 있으면 차량가액이 얼마인가요?", "차 0"),
@@ -103,6 +110,12 @@ def field_of(missing: str) -> str | None:
         return "parents"
     if "무주택" in missing:
         return "homeless"
+    if missing.startswith("혼인신고일"):
+        return "wedding"
+    if "자녀" in missing:
+        return "children"
+    if "맞벌이" in missing:
+        return "dual"
     if "혼인" in missing:
         return "married"
     if "생년월일" in missing or "생일" in missing:
@@ -338,6 +351,9 @@ KEYWORDS = {
     "birth": ("년생", "생년", "나이", "출생"),
     "homeless": ("무주택", "집"),
     "married": ("혼인", "결혼", "미혼"),
+    "wedding": ("혼인신고", "언제 결혼", "결혼은 언제"),
+    "children": ("자녀", "아이"),
+    "dual": ("맞벌이", "모두 소득"),
     "income": ("소득", "월급", "버"),
     "assets": ("자산",),
     "car": ("자동차", "차"),
@@ -809,9 +825,10 @@ APPLIED_SAID = re.compile(
 def build_tools(turn: Turn) -> list:
     @tool
     def understand_conditions(rewrite: str = "") -> str:
-        """사용자의 이번 메시지에서 조건(출생 연도, 혼인, 무주택, 소득, 자산, 자동차, 부모, 지역, 대학생, 성별)을
+        """사용자의 이번 메시지에서 조건(출생 연도, 혼인, 자녀, 맞벌이, 무주택, 소득, 자산, 자동차, 부모, 지역, 대학생, 성별)을
         코드로 읽어 대화 조건에 더한다. 사용자의 말이 표준 형식과 다르면 rewrite에 표준 형식으로 옮겨 적는다.
-        표준 형식 예: '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주'. 사는 곳은 '거주'를 붙이고,
+        표준 형식 예: '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주'.
+        부부면 '2023년 5월 혼인신고 자녀 1명 막내 2025년 3월생 맞벌이', 결혼 전이면 '예비신혼부부'. 사는 곳은 '거주'를 붙이고,
         지역 이름만 쓰는 것은 '그 지역 공고만 보기'다. 숫자는 사용자가 쓴 그대로 쓰고,
         사용자가 말하지 않은 조건이나 숫자는 넣지 않는다."""
         return json.dumps(turn.understand(rewrite), ensure_ascii=False)

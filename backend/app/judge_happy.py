@@ -57,6 +57,30 @@ def residence_rank(rules: dict, profile: UserProfile) -> int | None:
     return 3
 
 
+def other_groups(p: UserProfile, published_at: str) -> list[str]:
+    """규칙을 정리하지 않은 행복주택 계층 중 이 사람이 볼 만한 것 (#166)."""
+    year = int(published_at[:4])
+    seven, senior = f"{year - 7}{published_at[4:10]}", f"{year - 65}{published_at[4:10]}"
+    born = p.youngest_child_birth_until or p.youngest_child_birth
+    no_kid = not p.pregnant and (p.children_count == 0 or bool(born and born < seven))
+    wed = p.marriage_date_until or p.marriage_date
+    long_wed = bool(wed and wed < seven)
+    out = []
+    if (
+        p.marriage_planned
+        or (p.is_married and not (long_wed and no_kid))
+        or p.welfare_status == "single_parent"
+        or (p.children_count and not no_kid)
+        or p.pregnant
+    ):
+        out.append("신혼부부·한부모 계층")
+    if p.birth_date and p.birth_date <= senior:
+        out.append("고령자 계층")
+    if p.housing_benefit or p.welfare_status == "basic_livelihood":
+        out.append("주거급여수급자 계층")
+    return out
+
+
 def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, precheck):
     from .judge import Judgement  # 순환 import를 피한다
 
@@ -302,6 +326,16 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
             missing.append("사는 곳 (시·군·구)")
         elif rank != 1:
             missing.append("직장이나 대학이 1순위 지역에 있는지")
+    # 대학생·청년 계층은 안 되지만 다른 계층일 수 있으면 넘기지 않고 '확인 필요'로 둔다.
+    # 그 계층의 소득·자산 표는 아직 정리하지 않아서 공고문에서 확인해야 한다 (#166).
+    others = other_groups(profile, event.published_at)
+    failed = [c for c in criteria if c.result == "fail"]
+    if others and failed and all(c.criterion in ("혼인", "대상") for c in failed):
+        names = "·".join(others)
+        for c in failed:
+            c.result = "unknown"
+            c.rule += f". {names}은 기준이 달라요"
+        missing = [f"공고문의 {names} 기준과 모집 여부"]
     results = [c.result for c in criteria]
     action = (
         "SILENT" if "fail" in results else "HOLD" if "unknown" in results else "ACTION"

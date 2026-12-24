@@ -99,7 +99,7 @@ def test_row_fields_follow_contract():
     row = {
         "PAN_ID": "2015122300021154",
         "PAN_NM": "[경기북부] 2026년 3차 청년 매입임대주택 예비입주자 모집공고",
-        "_CNP_CD": "41",
+        "CNP_CD_NM": "경기도",
         "UPP_AIS_TP_CD": "13",
         "AIS_TP_CD": "26",
         "AIS_TP_CD_NM": "매입임대",

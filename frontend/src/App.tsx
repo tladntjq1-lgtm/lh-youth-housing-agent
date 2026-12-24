@@ -311,7 +311,7 @@ const NAV: { key: Tab; label: string; sub: string }[] = [
 const HEAD: Record<Tab, { crumb: string; title: string; hero: string }> = {
   map: {
     crumb: '지도로 보기',
-    title: '서울·경기 열린 공고 지도',
+    title: '열린 공고 지도',
     hero: '공고가 열린 지역을 한눈에 보고, 관심 지역을 등록하면 새 공고를 알려 드려요.',
   },
   search: {
@@ -579,7 +579,7 @@ export default function App() {
           <span className="mark">LH</span>
           <div>
             <b>청년 임대 공고 비서</b>
-            <small>서울·경기 · LH/SH</small>
+            <small>전국 · LH/SH/지방공사</small>
           </div>
         </div>
         <button

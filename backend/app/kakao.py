@@ -12,7 +12,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from .places import SIDO_OF, find_places
+from .places import HONAM, SIDO_OF, find_places
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ REGIONS = {
     "부산": "부산광역시",
     "대구": "대구광역시",
     "인천": "인천광역시",
-    "광주": "광주광역시",
+    "광주": HONAM,
     "대전": "대전광역시",
     "울산": "울산광역시",
     "세종": "세종특별자치시",
@@ -33,12 +33,27 @@ REGIONS = {
     "충북": "충청북도",
     "충남": "충청남도",
     "전북": "전북특별자치도",
-    "전남": "전라남도",
+    "전남": HONAM,
     "경북": "경상북도",
     "경남": "경상남도",
     "제주": "제주특별자치도",
 }
-SHORT = {v: k for k, v in REGIONS.items()}
+SHORT = {v: k for k, v in REGIONS.items()} | {HONAM: "전남광주", "전국": "전국"}
+LONG = {
+    "충청북도": "충북",
+    "충청남도": "충남",
+    "전라북도": "전북",
+    "전라남도": "전남",
+    "경상북도": "경북",
+    "경상남도": "경남",
+}
+
+
+def find_regions(t: str) -> list[str]:
+    """글에 나온 시·도. '전남'과 '전라남도' 모두 읽는다."""
+    for full, short in LONG.items():
+        t = t.replace(full, short)
+    return list(dict.fromkeys(full for short, full in REGIONS.items() if short in t))
 
 EXAMPLE = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15"
 EXAMPLE_STUDENT = "05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15"
@@ -130,6 +145,115 @@ def _cut(t: str, m: re.Match) -> str:
     return t[: m.start()] + " " + t[m.end() :]
 
 
+KID = r"(?:막내|자녀|아이|아기|애|딸|아들)"
+WED = r"(?:혼인\s*신고|혼인|결혼)"
+SPAN_DAY = r"(\d{2}|\d{4})\s*(?:년|[-./])\s*(?:(\d{1,2})\s*(?:월|[-./])?)?\s*(?:(\d{1,2})\s*일?)?"
+
+
+def _span(m: re.Match) -> tuple[str, str] | None:
+    """'2024년', '2024.5', '2024년 5월 3일' → 가능한 첫날과 마지막 날."""
+    y, mo, d = _year(m.group(1)), m.group(2), m.group(3)
+    try:
+        if d:
+            day = dt.date(y, int(mo), int(d)).isoformat()
+            return day, day
+        if mo:
+            return _span_for_month(y, int(mo)) if 1 <= int(mo) <= 12 else None
+        return dt.date(y, 1, 1).isoformat(), dt.date(y, 12, 31).isoformat()
+    except ValueError:
+        return None
+
+
+def _span_text(a: str, b: str) -> str:
+    if a == b:
+        return a.replace("-", ".")
+    if a[:7] == b[:7]:
+        return f"{a[:4]}년 {int(a[5:7])}월"
+    return f"{a[:4]}년" if a[:4] == b[:4] else f"{a[:4]}~{b[:4]}년"
+
+
+def _family(t: str, ref: dt.date, prof: dict, said: list[str]) -> str:
+    """혼인 시기, 예비신혼부부, 자녀, 임신, 맞벌이, 주거급여를 읽고 글에서 지운다 (#166).
+    '막내 3살', '아이 2024년생'을 신청자 나이로 읽지 않도록 나이보다 먼저 읽는다."""
+
+    def has(pat: str) -> re.Match | None:
+        m = re.search(pat, t)
+        return None if m and re.match(NEG, t[m.end() :]) else m
+
+    # 막내가 태어난 때
+    if m := re.search(rf"{KID}\s*(?:는|은|가|이)?\s*{SPAN_DAY}\s*(?:에\s*)?(?:생|출생|태어)", t):
+        if s := _span(m):
+            prof["youngest_child_birth"], prof["youngest_child_birth_until"] = s
+            said.append(f"막내 {_span_text(*s)}생")
+        t = _cut(t, m)
+    elif m := re.search(rf"{KID}\s*(?:는|은|가|이)?\s*(?:만\s*)?(\d{{1,2}})\s*(세|살|개월)", t):
+        n = int(m.group(1))
+        if m.group(2) == "개월":
+            months = ref.year * 12 + ref.month - 1 - n
+            a = _span_for_month(*divmod(months - 1, 12)[:1], (months - 1) % 12 + 1)[0]
+            b = _span_for_month(months // 12, months % 12 + 1)[1]
+            s = (a, min(b, ref.isoformat()))
+        else:
+            s = _span_for_age(n, ref)
+        if n <= 18 or m.group(2) == "개월":
+            prof["youngest_child_birth"], prof["youngest_child_birth_until"] = s
+            said.append(f"막내 {n}{'개월' if m.group(2) == '개월' else '세'}")
+        t = _cut(t, m)
+    count = re.search(
+        rf"{KID}\s*(?:가|는|이)?\s*(?:(\d)\s*명?(?![\d.년월세살])|(하나|한\s*명|둘|두\s*명|셋|세\s*명))", t
+    )
+    if re.search(rf"{KID}\s*(?:는|은|가|이|도)?\s*(?:없|[xX](?![A-Za-z]))|무자녀|딩크", t):
+        prof["children_count"] = 0
+        said.append("자녀 없음")
+    elif count:
+        word = (count.group(2) or "").replace(" ", "")
+        n = int(count.group(1)) if count.group(1) else {"하": 1, "한": 1, "둘": 2, "두": 2}.get(word[:1], 3)
+        prof["children_count"] = n
+        said.append(f"자녀 {n}명" if n else "자녀 없음")
+        t = _cut(t, count)
+    elif "youngest_child_birth" in prof:
+        prof["children_count"] = 1
+    if has(r"임신\s*중|임신(?!\s*(?:안|계획|준비))|출산\s*예정"):
+        prof["pregnant"] = True
+        said.append("임신 중")
+
+    # 혼인 시기
+    wed = None
+    if m := (
+        re.search(rf"{SPAN_DAY}\s*(?:에\s*)?{WED}", t)
+        or re.search(rf"{WED}\s*(?:일|한\s*날)?\s*(?:은|는)?\s*:?\s*{SPAN_DAY}(?!차)", t)
+    ):
+        wed = _span(m)
+        t = _cut(t, m)
+    elif m := re.search(rf"{WED}\s*(?:한\s*지\s*)?(\d{{1,2}})\s*년\s*(차|째|됐|되)?", t):
+        n = int(m.group(1)) - (1 if m.group(2) in ("차", "째") else 0)
+        wed = _span_for_age(n, ref)  # 만 나이와 같은 셈: n년 넘고 n+1년은 안 됨
+        t = _cut(t, m)
+    planned = has(r"예비\s*(?:신혼\s*부부|신혼|부부|신부|신랑)|(?:결혼|혼인)\s*(?:할\s*)?예정|결혼\s*할")
+    if planned:
+        prof["marriage_planned"], prof["is_married"] = True, False
+        said.append("예비신혼부부")
+        t = _cut(t, planned)
+        t = re.sub(r"기혼|미혼", " ", t)
+    elif wed and wed[0] <= ref.isoformat():
+        prof["is_married"], prof["marriage_planned"] = True, False
+        prof["marriage_date"], prof["marriage_date_until"] = wed[0], min(wed[1], ref.isoformat())
+        said.append(f"{_span_text(*wed)} 혼인신고")
+    elif has(r"신혼\s*부부|신혼(?!\s*(?:희망|타운|집))|유부"):
+        prof["is_married"], prof["marriage_planned"] = True, False
+        said.append("기혼")
+    if m := has(r"맞벌이|둘\s*다\s*(?:일|벌|소득)"):
+        prof["is_dual_income"] = True
+        said.append("맞벌이")
+    elif re.search(r"외벌이|홑벌이|맞벌이", t):
+        prof["is_dual_income"] = False
+        said.append("외벌이")
+    if has(r"주거\s*급여"):
+        prof["housing_benefit"] = True
+        said.append("주거급여")
+    return t
+
+
 def parse(text: str, today: dt.date) -> Parsed:
     t = text.strip()
     prof: dict = {"user_id": "kakao", "parents": {}}
@@ -146,6 +270,8 @@ def parse(text: str, today: dt.date) -> Parsed:
         except ValueError:
             pass
         t = _cut(t, m)
+
+    t = _family(t, ref, prof, said)
 
     # 생년월일, 나이. 생일을 다 모르면 가능한 출생일 범위(birth_date ~ birth_until)로 둔다.
     full = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", t) or re.search(
@@ -172,7 +298,7 @@ def parse(text: str, today: dt.date) -> Parsed:
         t = _cut(t, m)
     elif (m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세(?!대)|살)", t)) and 14 <= int(
         m.group(1)
-    ) <= 70:
+    ) <= 99:
         # '1세대', '3살 조카'처럼 나이가 아닌 말은 빼고, 신청자 나이로 볼 수 있는 값만 읽는다 (#98)
         age = int(m.group(1))
         prof["birth_date"], prof["birth_until"] = _span_for_age(age, ref)
@@ -204,7 +330,10 @@ def parse(text: str, today: dt.date) -> Parsed:
         single = False
     if single is not None:
         prof["is_married"] = not single
-        said.append("미혼" if single else "기혼")
+        prof["marriage_planned"] = False
+        word = "미혼" if single else "기혼"
+        if word not in said:
+            said.append(word)
 
     # 성별: 남성전용·여성전용 집이 있는 공고를 가른다. '남성전용' 같은 집 이름은 조건이 아니다.
     g = re.search(r"(?<![가-힣])(남자|남성|여자|여성)(?!전용)", t)
@@ -227,6 +356,8 @@ def parse(text: str, today: dt.date) -> Parsed:
     ):
         if yes_no(pat):
             prof["welfare_status"] = status
+            if status == "single_parent":
+                prof.setdefault("is_married", False)
             said.append(label)
             break
 
@@ -282,9 +413,9 @@ def parse(text: str, today: dt.date) -> Parsed:
             t = t[: home.start()] + " " + t[home.end() :]
 
     places = find_places(t)
-    regions = [full for short, full in REGIONS.items() if short in t]
-    if "광주시" in places and "광주광역시" not in t and "광주 " not in t + " ":
-        regions = [r for r in regions if r != "광주광역시"]  # 경기 광주시
+    regions = find_regions(t)
+    if "광주시" in places and not re.search(r"광주광역시|광주 |전남|전라남도", t + " "):
+        regions = [r for r in regions if r != HONAM]  # 경기 광주시
     for place in places:
         if SIDO_OF[place] not in regions:
             regions.append(SIDO_OF[place])
@@ -331,6 +462,8 @@ HELP = (
     "· 나이는 '99년생', '1999.03.05'처럼 쓰면 정확해요 ('27세'는 만 나이로 봐요)\n"
     "· 대학생·취준생이면 '대학생'을 넣어요\n"
     "· 부모 정보(2순위): 부모 2인 부모 소득 500 부모 자산 20000\n"
+    "· 신혼부부: 2023년 5월 혼인신고 자녀 1명 막내 2025년 3월생 맞벌이 (소득·자산은 부부 합산)\n"
+    "· 예비신혼부부, 한부모, 임신 중도 알아들어요. 지역은 전국 시·도와 시·군·구를 써요\n"
     "· 마감된 공고를 보려면 '기준 12/15'처럼 날짜를 붙여요\n\n"
     "보낸 조건은 판정에만 쓰고 저장하지 않아요."
 )
@@ -353,9 +486,6 @@ def _pages(decision) -> str:
     pages = sorted({c.citation.page for c in decision.eligibility if c.citation})
     return f"공고문 {', '.join(map(str, pages[:3]))}쪽" if pages else ""
 
-
-# 공고문을 확인해 판정·안내하는 시·도 (다른 곳은 공고를 넣기 전까지 다루지 않는다)
-COVERED = ("서울특별시", "경기도")
 
 MARK = {"pass": "✓", "fail": "✗", "unknown": "?"}
 
@@ -415,7 +545,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
     1) 인사와 알아들은 조건, 건수 요약  2) 공고 카드 캐러셀  3) 넘긴·직접 확인할 공고와 링크."""
     from .contracts import UserProfile
     from .open_notices import judge_open_notices
-    from .other_notices import others_for
+    from .other_notices import fit_of, others_for
 
     profile = UserProfile(**p.profile)
     results = judge_open_notices(profile, today=p.today, include_hidden=True)
@@ -423,7 +553,9 @@ def answer(p: Parsed, site: str) -> list[dict]:
     hold = [r for r in results if r.shown and r.action == "HOLD"]
     hidden = [r for r in results if not r.shown]
     others = [
-        o for o in others_for(profile, results, p.today) if o.guide.youth != "어려움"
+        o
+        for o in others_for(profile, results, p.today)
+        if fit_of(profile, o.guide, p.today) != "어려움"
     ]
 
     # 1) 인사와 요약
@@ -436,11 +568,6 @@ def answer(p: Parsed, site: str) -> list[dict]:
     ]
     if p.missing:
         head.append(f"➕ 빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
-    other = [SHORT[r] for r in p.profile.get("wanted_regions", []) if r not in COVERED]
-    if other:
-        head.append(
-            f"※ {'·'.join(other)} 공고는 아직 다루지 않아요. 지금은 서울·경기 공고만 봐요."
-        )
     head.append("")
     if ok or hold:
         head.append(f"✅ 신청할 수 있어요 ({len(ok)})")

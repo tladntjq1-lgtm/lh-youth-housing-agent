@@ -1,9 +1,10 @@
-// 첫 화면 지도. 서울 25개 구와 경기 31개 시·군 위에 열린 공고를 표시하고,
+// 첫 화면 지도. 서울 25개 구와 경기 31개 시·군 위에 열린 공고를 표시하고, 다른 시·도는 이름으로 고른다.
 // 고른 관심 지역에 새 공고가 생기면 알려 준다. 관심 지역은 이 브라우저에만 저장한다.
 // 지도 경계: 통계청 2018 행정구역 (github.com/southkorea/southkorea-maps), 서울·경기만 추림.
 import { useCallback, useEffect, useState } from 'react'
 import { searchNotices } from './api'
 import MAP from './mapAreas.json'
+import { REGIONS, SHORT, sidoOf } from './places'
 import type { SearchResult, UserProfile } from './types'
 
 const SEOUL = '서울특별시'
@@ -69,15 +70,15 @@ function toNotices(r: SearchResult): MapNotice[] {
             .map((a): [string, number] => [a.name, 0]),
         },
   )
-  return named.filter(
-    (n) =>
-      (n.region === SEOUL || n.region === GYEONGGI) &&
-      (!n.apply_end || n.apply_end.slice(0, 10) >= r.today),
-  )
+  return named.filter((n) => !n.apply_end || n.apply_end.slice(0, 10) >= r.today)
 }
 
+const isSido = (area: string) => REGIONS.includes(area)
+// '전국' 공고는 어느 시·도를 골라도 보인다 (#166)
 const inArea = (n: MapNotice, area: string) =>
-  area === SEOUL || area === GYEONGGI ? n.region === area : n.places.some(([p]) => p === area)
+  isSido(area)
+    ? n.region === area || n.region === '전국'
+    : n.places.some(([p]) => p === area) && (sidoOf(area) ?? n.region) === n.region
 
 function load(key: string): string[] {
   try {
@@ -186,8 +187,7 @@ export default function MapHome({
 
   function showSample() {
     const area = watch[0]
-    const sido =
-      area === SEOUL || area === GYEONGGI ? area : MAP.areas.find((a) => a.name === area)?.sido
+    const sido = isSido(area) ? area : MAP.areas.find((a) => a.name === area)?.sido
     if (!sido) return
     setSample({
       key: `sample-${Date.now()}`,
@@ -207,9 +207,11 @@ export default function MapHome({
   const listed = picked
     ? all.filter((n) => inArea(n, picked))
     : viewSido
-      ? all.filter((n) => n.region === viewSido)
+      ? all.filter((n) => inArea(n, viewSido))
       : all
-  const viewLabel = view === 'seoul' ? '서울' : view === 'gyeonggi' ? '경기' : '서울·경기'
+  const viewLabel = view === 'seoul' ? '서울' : view === 'gyeonggi' ? '경기' : '전국'
+  // 지도에 그리지 않는 시·도는 이름과 공고 수로 고른다 (#166)
+  const elsewhere = REGIONS.filter((r) => r !== SEOUL && r !== GYEONGGI)
   // 아래 그린 것이 위에 오므로 고른 지역을 마지막에
   const areas = [...MAP.areas].sort((a, b) => Number(a.name === picked) - Number(b.name === picked))
   const unit = Number(BOX[view].split(' ')[2]) / 1000
@@ -323,6 +325,20 @@ export default function MapHome({
             )}
           </div>
 
+          <div className="map-regions" role="group" aria-label="다른 시·도 공고">
+            {elsewhere.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`pchip small${picked === r ? ' on' : ''}`}
+                aria-label={`${r} 공고 ${count(r)}건`}
+                onClick={() => setPicked(picked === r ? null : r)}
+              >
+                {SHORT(r)} {count(r)}
+              </button>
+            ))}
+          </div>
+
           <div className="watch">
             <p className="watch-title">관심 지역 알림</p>
             <div className="watch-add">
@@ -335,7 +351,7 @@ export default function MapHome({
                   onClick={() => toggleWatch(area)}
                 >
                   {watch.includes(area) ? '✓ ' : '+ '}
-                  {area === SEOUL ? '서울 전체' : area === GYEONGGI ? '경기 전체' : area}
+                  {isSido(area) ? `${SHORT(area)} 전체` : area}
                 </button>
               ))}
             </div>
@@ -379,7 +395,9 @@ export default function MapHome({
                         .slice(0, 4)
                         .map(([p, k]) => (k ? `${p} ${k}곳` : p))
                         .join(', ') + (n.places.length > 4 ? ` 외 ${n.places.length - 4}곳` : '')
-                    : `${n.region} (구·시는 공고문 확인)`}
+                    : n.region === '전국'
+                      ? '전국'
+                      : `${n.region} (구·시는 공고문 확인)`}
                 </span>
                 {n.detail_url && (
                   <a href={n.detail_url} target="_blank" rel="noreferrer">

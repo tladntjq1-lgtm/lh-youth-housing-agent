@@ -1227,6 +1227,17 @@ header p {
   color: #fff;
 }
 
+.map-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.map-regions .pchip {
+  padding: 4px 8px;
+}
+
 .map-legend {
   position: absolute;
   padding: 2px 8px 2px 0;

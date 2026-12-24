@@ -269,7 +269,7 @@ def test_rank1_only_notice():
         ("26년 4차 기숙사형 청년주택 모집 공고", "매입임대", None),
         ("수원당수 행복주택 입주자격완화 모집", "행복주택", None),
         ("파주시 중소기업체 기관공급(행복주택)", "행복주택", None),
-        ("신혼·신생아 매입임대Ⅰ", "매입임대", None),
+        ("신혼·신생아 매입임대Ⅰ", "매입임대", "newlywed"),
         ("하남풍산3단지 국민임대", "국민임대", None),
     ],
 )
@@ -334,7 +334,7 @@ def row(pan=PAN, title=EVENT["title"], end="2027.01.06", supply="행복주택"):
         "CLSG_DT": end,
         "PAN_NT_ST_DT": "2026.12.22",
         "AIS_TP_CD_NM": supply,
-        "_CNP_CD": "11",
+        "CNP_CD_NM": "서울특별시",
         "DTL_URL": "https://example.com",
     }
 

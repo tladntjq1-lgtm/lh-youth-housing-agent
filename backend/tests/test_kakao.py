@@ -276,11 +276,12 @@ def test_birth_year_forms(text, frm, until, said):
     assert said in p.said
 
 
-def test_uncovered_region_is_told():
+def test_every_region_is_covered():
+    """전국 공고를 다루므로 '아직 다루지 않아요'라고 하지 않는다 (#166)."""
     text = text_of(
         skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")
     )
-    assert "인천 공고는 아직 다루지 않아요" in text
+    assert "다루지 않아요" not in text
 
 
 # B10·B11 (#150): 소득·자산·차 뒤 '없/x'는 0이고 화면에는 '없음'으로 보인다. 월세·보증금은 '없'을 상한으로 보지 않는다.
