@@ -266,7 +266,8 @@ def _family(t: str, ref: dt.date, prof: dict, said: list[str]) -> str:
 
 
 def parse(text: str, today: dt.date) -> Parsed:
-    t = text.strip()
+    # '99년생 말고 98년생', '서울 말고 경기'는 앞의 말을 뺀다 (#180)
+    t = re.sub(r"\S+\s*말고(?=\s)", " ", text.strip())
     prof: dict = {"user_id": "kakao", "parents": {}}
     said: list[str] = []
 
@@ -364,7 +365,12 @@ def parse(text: str, today: dt.date) -> Parsed:
         said.append("남성" if male else "여성")
 
     homeless = yes_no(r"무주택")
-    if homeless is None and re.search(r"유주택|(?:집|주택)\s*(?:있|소유|보유)", t):
+    # '부모님 집 있어', '집 있어도 돼?', '집 있으면 못 넣어?'는 내 집이 있다는 말이 아니다 (#180)
+    own = re.search(
+        r"(부모[가-힣]*\s*|엄마[가-힣]*\s*|아빠[가-힣]*\s*)?(?:유주택|(?:집|주택)\s*(?:있|소유|보유))(?!어도|으면|다면|해도|하면)",
+        t,
+    )
+    if homeless is None and own and not own.group(1):
         homeless = False
     if homeless is not None:
         prof["is_homeless"] = homeless

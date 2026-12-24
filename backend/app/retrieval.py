@@ -13,14 +13,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 
 from langsmith import traceable
 
 from .contracts import RetrievedChunk
 from .notices import notice_chunks, search_notice
+
+log = logging.getLogger(__name__)
 
 POOL = 20
 RRF_K = 60
@@ -107,6 +111,8 @@ def hybrid_search(
 _WHEN = ("언제", "며칠", "기간", "일정", "마감", "발표")
 _PAPERS = ("서류", "등본", "초본", "증명", "확인서", "동의서", "사본", "제출")
 _SECTION_WORDS = (
+    # '임대기간'의 '기간'을 신청 일정으로 보지 않게 먼저 본다 (#180)
+    ("rent", ("임대기간", "임대 기간", "재계약", "거주기간", "거주 기간", "까지 살", "오래 살")),
     (
         "income_asset",
         ("소득", "자산", "재산", "자동차", "차가 ", "차량", "월급", "연봉", "수입")
@@ -149,12 +155,56 @@ def _with_next(hits: list[RetrievedChunk], ordered: list[dict]) -> list[Retrieve
     return list(out.values())
 
 
+# 공고문이 쓰는 말. '남편만 버는데', '누가 제일 먼저 뽑혀?'처럼 공고문에 없는 말로 물으면 이 말로 옮겨 함께 찾는다 (#180)
+NOTICE_TERMS = (
+    "신청자격, 무주택세대구성원, 순위, 배점, 혼인 기간, 자녀, 태아, 가구원수별 월평균소득, 맞벌이, "
+    "총자산가액, 자동차가액, 소득·자산 검증, 임대보증금, 월임대료, 청약신청 기간, 제출서류, 거주지, "
+    "당첨자 발표, 계약, 임대기간, 재계약"
+)
+WORDS_PROMPT = """LH·SH 임대주택 공고문에서 답을 찾으려고 한다. 사용자의 질문을 공고문에 적혀 있을 말로 바꿔 검색어 두 개를 만들어라.
+- 공고문은 이런 말을 쓴다: {terms}.
+- 첫째 검색어는 묻는 항목의 이름, 둘째는 그 답이 적힌 문장이나 표의 머리글처럼 쓴다.
+- 나이·금액 같은 답을 지어내지 마라. 한 줄에 하나씩, 검색어만 쓴다.
+
+질문: {query}"""
+WORDS_TIMEOUT = 8  # 초. 넘으면 원래 질문으로만 찾는다
+
+
+@lru_cache(maxsize=512)
+def _ask_words(query: str) -> str:
+    from .llm import get_llm
+
+    llm = get_llm("fast", reasoning_effort="low")
+    if llm is None:
+        return ""
+    reply = llm.bind(timeout=WORDS_TIMEOUT).invoke(
+        WORDS_PROMPT.format(terms=NOTICE_TERMS, query=query)
+    )
+    text = (
+        reply.content
+        if isinstance(reply.content, str)
+        else "".join(b.get("text", "") for b in reply.content if isinstance(b, dict))
+    )
+    lines = [re.sub(r"^\s*(?:[-•*]|\d+[.)])\s*", "", x).strip() for x in text.splitlines()]
+    return " ".join([x for x in lines if x][:2])[:120]
+
+
+def notice_words(query: str) -> str:
+    """질문을 공고문 말로 옮긴 검색어. 키가 없거나 실패하면 빈 글 (원래 질문으로만 찾는다)."""
+    try:
+        return _ask_words(query.strip())
+    except Exception:  # noqa: BLE001 - 검색어를 못 받아도 답은 해야 한다
+        log.warning("질문을 공고문 말로 옮기지 못해 원래 질문으로만 찾습니다")
+        return ""
+
+
 @traceable(run_type="retriever", name="find_passages")
 def find_passages(
-    pan_id, query, section=None, k=3, version=None
+    pan_id, query, section=None, k=3, version=None, words=""
 ) -> list[RetrievedChunk]:
     """질문에 답할 공고문 조각을 찾는다 (#175). 모델은 부르지 않는다.
 
+    words: 질문을 공고문 말로 옮긴 검색어 (#180). 있으면 질문과 따로 찾아 합친다.
     1) 섹션을 안 주면 질문으로 정하고, 그 섹션에서 k개를 찾는다. 서류 이름은 글자가 그대로 나오므로 hybrid로 찾는다.
     2) 찾은 조각의 다음 조각을 이어 붙인다.
     3) 섹션을 잘못 정했을 때를 위해 공고문 전체에서 가장 가까운 하나를 더한다. 그 섹션에 글이 없으면 전체에서 k개.
@@ -164,12 +214,17 @@ def find_passages(
         return []
     # 정정 공고가 들어와도 옛 버전 조각과 섞이지 않게, 방금 찾은 버전으로 고정한다
     version = anywhere[0].version
-    section = section or guess_section(query)
+    section = section or guess_section(query) or guess_section(words)
+    texts = [t for t in (words.strip(), query) if t]
     hits = []
     if section:
         search = hybrid_search if section == "documents" else search_notice
-        hits = search(pan_id, query, section=section, k=k, version=version)
-    hits = [*hits, anywhere[0]] if hits else anywhere
+    else:
+        search = search_notice
+        texts = texts[:-1]  # 질문 그대로 전체에서 찾은 것은 anywhere에 있다
+    for text in texts:
+        hits += search(pan_id, text, section=section, k=k, version=version)
+    hits += anywhere[:1] if section and hits else anywhere
     return _with_next(hits, notice_chunks(pan_id, version))
 
 

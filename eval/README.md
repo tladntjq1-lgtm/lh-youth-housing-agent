@@ -82,8 +82,8 @@ cd backend
 
 ### 새 공고 질문 `eval/retrieval_new.json` (#175)
 
-신혼부부 매입임대 8건과 행복주택 1건의 질문 433개. `scripts/build_retrieval_new_set.py`가 DB의 규칙 인용문으로 만든다. `app.cli eval-questions`가 `retrieval.json`과 함께 잰다. 로컬 DB에 이 공고들이 적재되어 있어야 한다.
-`wording`이 `check`인 질문은 점검용이다. 검색 방법을 이 질문에 맞춰 고치지 않는다.
+신혼부부 매입임대 8건과 행복주택 1건의 질문 541개. `scripts/build_retrieval_new_set.py`가 DB의 규칙 인용문으로 만든다. `app.cli eval-questions`가 `retrieval.json`과 함께 잰다. 로컬 DB에 이 공고들이 적재되어 있어야 한다.
+`wording`이 `fresh`인 질문(108개)은 점검용이다. 검색 방법을 이 질문에 맞춰 고치지 않는다. `check`(94개)는 처음에 점검용이었고, 실험 5(#180)부터는 방법을 고를 때 쓴다.
 
 ## 사례 파일 형식
 

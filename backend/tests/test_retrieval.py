@@ -144,8 +144,56 @@ def test_find_passages_falls_back_when_section_is_empty(monkeypatch):
 def test_new_retrieval_set_is_well_formed():
     items = json.loads((ROOT / "eval/retrieval_new.json").read_text(encoding="utf-8"))
     assert len({i["id"] for i in items}) == len(items) >= 400
-    assert {i["wording"] for i in items} == {"basic", "everyday", "check"}
+    assert {i["wording"] for i in items} == {"basic", "everyday", "check", "fresh"}
     assert len({i["pan_id"] for i in items}) == 9
     assert all(i["pages"] and i["quote"] and i["query"] for i in items)
     first = json.loads((ROOT / "eval/retrieval.json").read_text(encoding="utf-8"))
     assert not {i["pan_id"] for i in items} & {i["pan_id"] for i in first}
+
+
+def test_notice_words_search_together_with_question(monkeypatch):
+    """질문을 공고문 말로 옮긴 검색어가 있으면 둘 다로 찾아 합친다 (#180)."""
+    asked = []
+
+    def search(pan_id, query, section=None, k=3, version=None):
+        asked.append((query, section))
+        return [passage("rank" if query == "순위" else "other")]
+
+    monkeypatch.setattr(retrieval, "search_notice", search)
+    monkeypatch.setattr(retrieval, "notice_chunks", lambda *a: [])
+    found = retrieval.find_passages(PAN, "누가 제일 먼저 뽑혀?", words="순위")
+    # 질문만으로 모르는 섹션은 옮긴 말로 정한다
+    assert ("순위", "eligibility") in asked
+    assert [c.chunk_id for c in found] == ["rank", "other"]
+
+
+def test_notice_words_failure_keeps_question(monkeypatch):
+    """모델이 실패하거나 키가 없으면 원래 질문으로만 찾는다."""
+    from app import llm
+
+    def boom(*a, **k):
+        raise RuntimeError("시간 초과")
+
+    monkeypatch.setattr(llm, "get_llm", boom)
+    assert retrieval.notice_words("실패하는 질문") == ""
+    monkeypatch.setattr(llm, "get_llm", lambda *a, **k: None)
+    assert retrieval.notice_words("키 없는 질문") == ""
+
+
+def test_notice_words_cleans_model_reply(monkeypatch):
+    from langchain_core.language_models import FakeListChatModel
+
+    from app import llm
+
+    fake = FakeListChatModel(responses=["1. 가구원수별 월평균소득\n- 2인 가구 소득 기준표\n셋째 줄"])
+    monkeypatch.setattr(llm, "get_llm", lambda *a, **k: fake)
+    assert (
+        retrieval.notice_words("둘이 사는데 얼마까지?")
+        == "가구원수별 월평균소득 2인 가구 소득 기준표"
+    )
+
+
+def test_lease_period_is_not_apply_schedule():
+    assert retrieval.guess_section("임대기간 및 재계약 기준") == "rent"
+    assert retrieval.guess_section("몇 년까지 살 수 있어?") == "rent"
+    assert retrieval.guess_section("청약신청 기간") == "schedule"
