@@ -55,7 +55,7 @@ from . import cautions, happy_rent, kakao, nearby
 from .agents.subagents import text_of
 from .contracts import UserProfile
 from .llm import get_llm
-from .named_notice import named_event
+from .named_notice import named_event, named_others
 from .numcheck import unknown_numbers
 from .open_notices import (
     KST,
@@ -1251,11 +1251,14 @@ def asks_rule(text: str) -> bool:
 
 def asks_notice(text: str) -> bool:
     """이름을 부른 공고의 내용을 묻는 말인가 (#216). '부천 행복주택은 월세가 어느 정도 해?'의 부천은 희망 지역이 아니다."""
+    return only_contents(text) and named_event(text) is not None
+
+
+def only_contents(text: str) -> bool:
+    """내 조건은 말하지 않고 공고 내용만 물은 말인가."""
     if not (NOTICE_Q.search(text) or (RENT_WORDS.search(text) and RENT_ASK.search(text))):
         return False
     if LISTING.search(text) or APPLIED_SAID.search(text) or HYPO.search(text):
-        return False
-    if named_event(text) is None:
         return False
     # 내 조건도 함께 말했으면 조건을 읽어야 한다
     mine = kakao.parse(text, today_kst()).profile
@@ -1605,10 +1608,17 @@ def handle_mail_question(conv: Conversation, raw: str) -> Iterator[dict] | None:
 
 
 def rent_reply(conv: Conversation, raw: str, final: str) -> Iterator[dict]:
-    """임대료 질문은 집별 임대조건 표로 답한다. 모델을 부르지 않는다 (#206)."""
+    """임대료 질문은 집별 임대조건 표로 답한다 (#206)."""
+    return code_reply(conv, raw, final, "공고의 집별 임대조건 표를 확인했어요", "RENT_TABLE")
+
+
+def code_reply(
+    conv: Conversation, raw: str, final: str, step: str, code: str
+) -> Iterator[dict]:
+    """모델을 부르지 않고 코드가 만든 답을 보내고, 하던 질문을 이어서 묻는다."""
     conv.user_texts.append(raw)
-    yield {"type": "step", "text": "공고의 집별 임대조건 표를 확인했어요"}
-    conv.last_check = {"proposal": "", "final": final, "overrides": ["RENT_TABLE"]}
+    yield {"type": "step", "text": step}
+    conv.last_check = {"proposal": "", "final": final, "overrides": [code]}
     yield {"type": "message", "text": final}
     d = conv.draft
     fields = ["approve"] if d and d["status"] == "pending" else askable(conv.results)
@@ -1620,6 +1630,28 @@ def rent_reply(conv: Conversation, raw: str, final: str) -> Iterator[dict]:
         yield ev
     conv.history.append((raw, final + asked))
     del conv.history[:-MAX_TURNS_KEPT]
+
+
+def other_notice_answer(raw: str, today: dt.date) -> str | None:
+    """'직접 확인' 공고의 내용을 물었을 때의 답 (#218). 공고문을 읽어 두지 않아 원문 주소를 준다."""
+    if not only_contents(raw):
+        return None
+    day = kakao.parse(raw, today).today
+    found = named_others(raw, day)
+    if not found:
+        return None
+    lines = []
+    for o in found:
+        end = f"{int(o.apply_end[5:7])}/{int(o.apply_end[8:10])} 마감" if o.apply_end else "마감 미정"
+        lines.append(f"· {short_title(o.title)} ({o.agency}, {end})" + (f" {o.detail_url}" if o.detail_url else ""))
+    return (
+        "말씀하신 공고는 열려 있지만, 아직 제가 공고문을 읽어 두지 않은 '직접 확인' 공고예요. "
+        "임대료·서류·일정은 공고 원문에서 확인해 주세요.\n" + "\n".join(lines)
+    )
+
+
+# 모델이 드물게 섞는 한글·영어·한자가 아닌 글자 (#218)
+FOREIGN = re.compile(r"[\u0370-\u10ff\u1200-\u1dbf\u3040-\u30ff]+[ ,.]*")
 
 
 @traceable(run_type="chain", name="chat_turn")
@@ -1638,6 +1670,10 @@ def run_turn(
     rent = table_rent(conv.results, conv.profile, message.strip(), conv.today)
     if rent is not None:
         yield from rent_reply(conv, message.strip(), rent)
+        return
+    other = other_notice_answer(message.strip(), conv.today or today_kst())
+    if other is not None:
+        yield from code_reply(conv, message.strip(), other, "열린 공고 목록을 확인했어요", "OTHER_NOTICE")
         return
     turn = Turn(conv, message)
     conv.user_texts.append(turn.raw)
@@ -1732,7 +1768,7 @@ def run_turn(
             server_steps.append("SERVER_PREPARED")
     yield from turn.drain()
 
-    final = final.replace("**", "").strip()
+    final = FOREIGN.sub("", final.replace("**", "")).strip()
     proposal = final
     if turn.whatifs and not turn.judged and not overrides:
         # 가정 결과는 코드 문장(위 message)만 믿는다. 12/21 실측: 모델이 '확인 필요'로 바뀐 공고를
