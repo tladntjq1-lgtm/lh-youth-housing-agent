@@ -60,6 +60,13 @@ class _Memory:
     """data/manual의 source_pdf를 바로 청크로 나눠 메모리에서 찾는다."""
 
     @staticmethod
+    def has_pdf(pan_id: str) -> bool:
+        try:
+            return (REPO_ROOT / load_notice(pan_id)["source_pdf"]).exists()
+        except (FileNotFoundError, KeyError):
+            return False
+
+    @staticmethod
     @cache
     def index(pan_id: str, version: int):
         from .ingest.chunker import chunk_pdf
@@ -140,6 +147,8 @@ def backend_for(pan_id: str) -> str:
     choice = os.getenv("SEARCH_BACKEND", "auto").strip().lower()
     if choice in ("pgvector", "memory"):
         if choice == "pgvector" and not _Pg.ready(pan_id):
+            if _Memory.has_pdf(pan_id):  # DB에 없어도 공고문 PDF가 함께 배포된 공고
+                return "memory"
             raise RuntimeError(
                 f"pgvector에 공고 {pan_id}가 없습니다. 적재(#10)를 먼저 하세요."
             )

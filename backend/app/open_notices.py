@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 
 from pydantic import BaseModel, Field
 
@@ -21,6 +22,7 @@ from .config import MANUAL_DIR, VAR_DIR
 from .contracts import Action, Criterion, Decision, NoticeEvent, UserProfile
 from .places import SIDO_OF, place_of
 
+log = logging.getLogger(__name__)
 KST = dt.timezone(dt.timedelta(hours=9))
 ORDER = {"ACTION": 0, "HOLD": 1, "SILENT": 2}
 
@@ -185,8 +187,13 @@ def judge_open_notices(
         closed = not is_open(event, today)
         if closed and not include_hidden:
             continue
-        notice, source = rules_for(event, prepare=prepare)
-        decision = agent_tools.decide(event, p, notice)
+        try:
+            notice, source = rules_for(event, prepare=prepare)
+            decision = agent_tools.decide(event, p, notice)
+        except Exception:
+            # 공고 하나가 잘못돼도 나머지는 찾는다. 뺀 공고는 '직접 확인' 목록에 남는다.
+            log.exception("판정하지 못해 뺀 공고: %s v%s", event.pan_id, event.version)
+            continue
         if source == "none":
             decision.reason = "아직 공고 조사(판정 기준 정리)를 하지 않은 공고예요."
 
