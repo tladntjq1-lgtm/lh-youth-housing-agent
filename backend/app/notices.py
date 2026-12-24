@@ -15,7 +15,7 @@ import json
 import logging
 import os
 import re
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -139,12 +139,18 @@ class _Pg:
     @classmethod
     def search(cls, pan_id, query, section, k, version) -> list[dict]:
         from .ingest import store
+
+        return store.search(cls.conn, cls.vector(query), pan_id, section, k, version)
+
+    @classmethod
+    @lru_cache(maxsize=256)
+    def vector(cls, query: str):
+        """질문 임베딩. 질문 하나로 섹션을 바꿔 여러 번 찾으므로 한 번만 만든다 (#175)."""
         from .ingest.embed import OpenAIEmbedder
 
         if cls.embedder is None:
             cls.embedder = OpenAIEmbedder()
-        vec = cls.embedder.embed_query(query)
-        return store.search(cls.conn, vec, pan_id, section, k, version)
+        return cls.embedder.embed_query(query)
 
 
 def backend_for(pan_id: str) -> str:
