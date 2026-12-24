@@ -196,10 +196,9 @@ def test_sh_unknown_student_is_asked_not_rejected():
     assert d.action == "HOLD" and d.missing_info == ["대학·대학원 재학 여부"]
     assert field_of(d.missing_info[0]) == "student"
     sh = _item(max_monthly_rent=600_000)
-    assert askable([sh])[0] == "student"
-    # 다른 공고도 확인 중이면 모두에게 필요한 것부터 묻는다
+    # 다른 공고가 함께 확인 중이어도 빼지 않고 한 번에 묻는다 (#226)
     lh = {"action": "HOLD", "missing_info": ["무주택 여부", "혼인 여부", "생년월일"]}
-    assert "student" not in askable([sh, lh])
+    assert {"student", "homeless", "married", "birth"} <= set(askable([sh, lh]))
 
 
 def test_sh_household_money_is_asked_as_fields():

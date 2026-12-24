@@ -156,8 +156,15 @@ def test_my_things_are_not_about_notices():
 
 
 def test_offers_to_widen_when_region_has_nothing(monkeypatch):
+    from app.other_notices import OtherNotice, guide_for
+
     conv = _conv(ME + " 제주")
-    monkeypatch.setattr(nearby, "_listed", lambda *a: [])
+    conv.asked = list(chat_agent.FIELDS)  # 조건은 이미 한 번 물었다 (#226)
+    here = OtherNotice(
+        pan_id="j", title="제주 행복주택", region="제주특별자치도", supply_type="행복주택",
+        apply_end=None, detail_url=None, guide=guide_for("행복주택", ""),
+    )  # fmt: skip
+    monkeypatch.setattr(nearby, "_listed", lambda *a: [here])
     monkeypatch.setattr(chat_agent.Turn, "_judge_all", lambda self, p: [])
     ev = _run(conv, "아예 없어?")
     assert ev[-1]["type"] == "ask" and ev[-1]["examples"] == ["전국으로 넓혀 줘"]

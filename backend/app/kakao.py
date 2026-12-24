@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from . import cautions, nearby, plain
 from .nearby import asks_nearby
-from .places import HONAM, SHARED, SIDO_OF, find_places
+from .places import HONAM, SHARED, SIDO_OF, find_places, town_to_place
 
 log = logging.getLogger(__name__)
 
@@ -214,7 +214,9 @@ def _family(t: str, ref: dt.date, prof: dict, said: list[str]) -> str:
             prof["youngest_child_birth"], prof["youngest_child_birth_until"] = s
             said.append(f"막내 {_span_text(*s)}생")
         t = _cut(t, m)
-    elif m := re.search(rf"{KID}\s*(?:는|은|가|이)?\s*(?:만\s*)?(\d{{1,2}})\s*(세|살|개월)", t):
+    elif m := re.search(
+        rf"{KID}\s*(?:는|은|가|이)?\s*(?:태어난\s*지\s*)?(?:이제\s*)?(?:만\s*)?(\d{{1,2}})\s*(세|살|개월)", t
+    ):
         n = int(m.group(1))
         if m.group(2) == "개월":
             months = ref.year * 12 + ref.month - 1 - n
@@ -350,9 +352,15 @@ def _move_to_parents(text: str, prof: dict, said: list[str]) -> None:
         said.append(f"부모 {n}인")
 
 
+PARENTS_HOME = re.compile(
+    r"(?:부모님?|어머니|아버지|엄마|아빠|가족|본가)(?:께서|은|는|이|가|도)?\s+(?:[가-힣]+\s+)?[가-힣]+?(?:에서|에)?\s*"
+    r"(?:사시|살고|사셔|사세|계시|계셔|거주하|사는데|있고|있어)[가-힣]*"
+)
+
+
 def parse(text: str, today: dt.date) -> Parsed:
     # '99년생 말고 98년생', '서울 말고 경기'는 앞의 말을 뺀다 (#180)
-    t = re.sub(r"\S+\s*말고(?=\s)", " ", text.strip())
+    t = town_to_place(re.sub(r"\S+\s*말고(?=\s)", " ", text.strip()))
     prof: dict = {"user_id": "kakao", "parents": {}}
     said: list[str] = []
 
@@ -432,6 +440,8 @@ def parse(text: str, today: dt.date) -> Parsed:
         if left
         else yes_no(r"대학원?생|대학교|대학원|대학(?:에)?\s*(?:다니|다녀|재학)")
     )
+    if student is None and re.search(rf"(?<![가-힣])학생{NEG}", t):
+        student = False  # '학생아님', '학생은 아니야' (#226)
     if student:
         prof["student_status"] = "university"
         # 휴학생은 다음 학기 복학 예정일 때만 대학생으로 신청할 수 있다 (공고문 서류 안내)
@@ -530,9 +540,11 @@ def parse(text: str, today: dt.date) -> Parsed:
         unclear = ["부모"] if unclear else []
 
     # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
+    # '부모님은 대전 살고 나는 서울'의 대전은 내 이야기가 아니다. '부모님이랑 서울 살아'는 내가 사는 곳이다 (#226)
+    t = PARENTS_HOME.sub(" ", t)
     # '제주도에서 살고 싶어요'는 희망 지역이다
     for home in re.finditer(
-        r"(?:사는\s*곳\s*:?\s*([가-힣]+))|([가-힣]+?)(?:에서|에)?\s*(?:거주|살아|살고(?!\s*싶)|사는|삽니다|살아요)",
+        r"(?:사는\s*곳\s*:?\s*([가-힣]+))|([가-힣]+?)(?:에서|에)?\s*(?:거주|자취|살아|살고(?!\s*싶)|사는|삽니다|살아요)",
         t,
     ):
         word = home.group(1) or home.group(2)
@@ -769,7 +781,7 @@ def answer(p: Parsed, site: str) -> list[dict]:
         head.append(
             "지금 열린 공고가 없어요. '기준 12/15'처럼 날짜를 붙이면 그날 기준으로 볼 수 있어요."
         )
-    elif p.near and found.listed:
+    elif found.listed:
         head.append(
             f"📋 직접 확인할 공고 ({len(found.listed)})\n"
             "아직 자격을 판정하지 않는 공고예요. 아래 카드에서 공고문을 확인해 주세요."

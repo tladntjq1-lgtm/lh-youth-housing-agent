@@ -135,7 +135,7 @@ def test_notice_without_table_goes_to_the_assistant(monkeypatch):
 
 def test_conversation_turn_uses_no_model():
     """모델 없이 답하고, 모자란 정보는 이어서 묻는다."""
-    conv = chat_agent.Conversation(id="c-rent", guest=None)
+    conv = chat_agent.Conversation(id="c-rent", guest=None, said={"서울": "서울"})
     found = judge_open_notices(
         UserProfile(user_id="t", wanted_regions=["서울특별시"]), dt.date(2026, 12, 24)
     )
@@ -144,6 +144,9 @@ def test_conversation_turn_uses_no_model():
     events = list(chat_agent.run_turn(conv, "이 공고 임대료 얼마야?", None))
     assert [e["type"] for e in events] == ["step", "message", "ask"]
     assert "308,000~659,000원" in events[1]["text"]
-    assert events[2]["fields"][0] == "student" and conv.pending == events[2]["fields"]
+    assert "student" in events[2]["fields"] and conv.pending == events[2]["fields"]
+    # 다시 물어도 같은 것을 또 묻지 않는다 (#226)
+    again = list(chat_agent.run_turn(conv, "이 공고 임대료 얼마야?", None))
+    assert [e["type"] for e in again] == ["step", "message"]
     assert conv.last_check["overrides"] == ["RENT_TABLE"]
     assert "308,000" in conv.history[-1][1]

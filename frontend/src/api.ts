@@ -1,6 +1,7 @@
 import type {
   AskAnswer,
   ChatEvent,
+  ChatExtra,
   Example,
   HistoryItem,
   NoticeEvent,
@@ -259,11 +260,12 @@ export function sendChat(
   message: string,
   onEvent: (e: ChatEvent) => void,
   memory: Record<string, unknown> | null = null,
+  extra: ChatExtra = {},
 ) {
   if (import.meta.env.VITE_CHAT_MOCK === '1') return mockChat(conversationId, message, onEvent)
   return stream<ChatEvent>(
     '/api/chat',
-    { conversation_id: conversationId, message, memory },
+    { conversation_id: conversationId, message, memory, ...extra },
     onEvent,
   )
 }

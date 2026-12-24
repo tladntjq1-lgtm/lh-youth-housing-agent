@@ -2128,3 +2128,122 @@ button.secondary {
     display: none;
   }
 }
+
+/* 조건 칸 (#226): 여러 조건을 골라 한 번에 보낸다 */
+.cond-form {
+  flex: none;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.cond-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+.cond-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cond-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cond-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.cond-chip {
+  padding: 8px 12px;
+  font-size: 14px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+button.cond-chip[aria-pressed='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+.cond-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cond-input input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cond-unit {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cond-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+
+/* 대화로 찾은 공고 (#227) */
+.chat-log.first {
+  max-height: none;
+}
+.chat-results {
+  display: grid;
+  gap: 16px;
+}
+.chat-results h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.chat-results section > p {
+  margin: 0 0 8px;
+}
+.chat-results section > button {
+  margin-top: 8px;
+}
+.ncard-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chat-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.chat-side {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.chat-examples[hidden] {
+  display: none;
+}
+
+/* 휴대폰: 제목이 꺾이지 않게 버튼을 다음 줄로 내린다 */
+.chat .card-head {
+  flex-wrap: wrap;
+}
+.chat .card-head h3 {
+  white-space: nowrap;
+}

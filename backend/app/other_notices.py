@@ -184,6 +184,16 @@ def guide_for(supply_type: str, title: str) -> Guide:
             senior="어려움",
             check=["'입주자격' 장의 혼인·출산 요건", "소득·자산 기준 표"],
         )
+    if "미리내집" in title:
+        # SH 장기전세주택2. 이름에 '신혼'이 없지만 신혼부부에게 준다 (#227)
+        return Guide(
+            who="신혼부부·예비신혼부부 (SH 장기전세)",
+            youth="어려움",
+            student="어려움",
+            couple="가능",
+            senior="어려움",
+            check=["'신청자격' 장의 혼인 기간 요건", "면적별 소득·자산 기준 표"],
+        )
     if supply_type == "매입임대" and "든든전세" in title:
         return Guide(
             who="무주택세대구성원(소득 제한 없이 전세형으로 공급하는 경우가 많아요)",
