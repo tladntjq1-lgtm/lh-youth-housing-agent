@@ -57,6 +57,7 @@ from .contracts import UserProfile
 from .llm import get_llm
 from .numcheck import unknown_numbers
 from .open_notices import KST, judge_open_notices, latest_events
+from .places import find_places
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,7 @@ FIELDS: dict[str, tuple[str, str, str]] = {
         "남성인가요, 여성인가요? (남성전용·여성전용 집을 가려요)",
         "남성|여성",
     ),
+    "home": ("사는 곳", "지금 어느 시·구에 사세요?", "하남에 살아"),
     "region": ("희망 지역", "어느 지역 공고를 볼까요?", "서울 경기"),
 }
 FIELD_ORDER = list(FIELDS)
@@ -107,6 +109,8 @@ def field_of(missing: str) -> str | None:
         return "birth"
     if missing.startswith("성별"):
         return "gender"
+    if missing.startswith("사는 곳"):
+        return "home"
     for prefix, key in (("소득", "income"), ("자산", "assets"), ("자동차", "car")):
         if missing.startswith(prefix):
             return key
@@ -339,6 +343,7 @@ KEYWORDS = {
     "car": ("자동차", "차"),
     "parents": ("부모",),
     "gender": ("성별", "남성", "여성", "남자", "여자"),
+    "home": ("사는", "사세요", "사시", "거주"),
     "region": ("지역", "어디"),
 }
 
@@ -514,6 +519,14 @@ class Turn:
         money = [f for f in self.conv.pending if f in MONEY_PREFIX]
         if len(money) == 1 and re.fullmatch(r"[\d,]+\s*(만\s*원?|원)?", text):
             return MONEY_PREFIX[money[0]] + text
+        # 사는 곳을 물었는데 '하남시'라고만 답하면 희망 지역이 아니라 사는 곳이다 (#164)
+        if (
+            "home" in self.conv.pending
+            and re.fullmatch(r"[가-힣 ]{2,12}", text.strip())
+            and (find_places(text) or text.strip() in ("서울", "인천"))
+            and "살" not in text
+        ):
+            return text.strip() + " 살아"
         return text
 
     def drain(self) -> Iterator[dict]:

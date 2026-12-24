@@ -14,6 +14,7 @@ from ..contracts import Decision, NoticeEvent, ProposedAction, UserProfile
 from ..judge import judge, precheck, template_reason
 from ..notices import notice_chunks, search_notice
 from .rules import NoticeRules, check_rules, missing_rules
+from .rules_happy import HappyRules, check_happy_rules
 
 FILES_ROOT = VAR_DIR / "agent_files"
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -83,11 +84,24 @@ def record_rules(pan_id: str, version: int, rules: NoticeRules) -> str:
     코드가 인용문과 숫자를 공고문과 대조하고, 맞지 않는 항목은 버린다. 결과 파일 경로와 버린 항목을 돌려준다."""
     if isinstance(rules, dict):
         rules = NoticeRules(**rules)
+    return _save_rules(pan_id, version, rules, check_rules)
+
+
+@tool
+def record_happy_rules(pan_id: str, version: int, rules: HappyRules) -> str:
+    """행복주택 공고 조사 결과를 저장한다. 모든 quote는 search_notice_text가 준 원문을 그대로 복사해야 한다.
+    코드가 인용문, 숫자, 계층, 지역을 공고문과 대조하고, 맞지 않는 항목은 버린다. 버린 항목과 이유를 돌려준다."""
+    if isinstance(rules, dict):
+        rules = HappyRules(**rules)
+    return _save_rules(pan_id, version, rules, check_happy_rules)
+
+
+def _save_rules(pan_id: str, version: int, rules, check) -> str:
     try:
         published_at = load_event(pan_id, version).published_at
     except FileNotFoundError:
         published_at = None  # 이벤트가 없으면 기준일을 대조하지 않는다
-    notice, rejected = check_rules(
+    notice, rejected = check(
         pan_id, version, rules, notice_chunks(pan_id, version), published_at
     )
     path = write_json(rules_path(pan_id, version), notice)

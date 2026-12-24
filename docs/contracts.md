@@ -168,7 +168,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 
 - `action`: `ACTION` / `SILENT` / `HOLD`.
 - `eligibility[].result`: `pass` / `fail` / `unknown`.
-- `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` 중 하나.
+- `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` / `성별` / `대상` / `사는 곳`(행복주택에서 1순위만 모집할 때, #164) 중 하나.
 - `eligible_rank`: 해당하는 가장 높은 순위(1~3). 자격이 없거나 모르면 `null`.
 - `action`이 `HOLD`이면 `missing_info`를 반드시 채운다. 예: `["부모 월소득 (2순위 판정)", "공고문 소득 기준표 쪽"]`.
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
@@ -285,7 +285,7 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 
 - `step`, `message`는 여러 번 올 수 있다. `results`는 올 때마다 목록 전체를 바꾼다.
 - 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
-- `ask.fields` 값: `birth`(출생 연도), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
+- `ask.fields` 값: `birth`(출생 연도), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `home`(사는 곳, #164), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
 - 오류: 게스트 ID 형식 400, 다른 게스트의 대화 403, OpenAI 키 없음 503, 횟수 초과 429 (`Retry-After`).
 
 서버가 지키는 것
@@ -318,7 +318,7 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 - `delta`: 마지막 답의 글 조각 (#146). 모델이 쓰는 대로 먼저 보낸다. 화면은 이어 붙여 임시로 보여 주다가 다음 이벤트가 오면 지운다.
   검사를 거친 최종 답은 뒤따르는 `message`로 다시 온다 (검사에 걸리면 글이 바뀔 수 있다). 모르는 화면은 무시해도 된다.
 - `message`: 비서의 말. 여러 번 올 수 있다 (알아들은 조건 → 판정 설명).
-- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `region` 중에서 고른다.
+- `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `home`, `region` 중에서 고른다.
   화면은 `examples`를 눌러 바로 답할 수 있게 보여 줘도 된다. 답이 오면 같은 대화에서 다시 판정한다.
   `fields`가 `["approve"]`이면 캘린더 파일을 만들지 승인을 묻는 것이다 (#140). `examples`는 `["캘린더 만들어 줘", "지금은 안 만들래"]`.
 - `results`: 열린 공고 판정 목록. 올 때마다 목록 전체를 바꾼다. `action`, `rank`, `pages`는 코드 판정 값 그대로다.

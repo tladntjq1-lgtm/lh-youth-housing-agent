@@ -116,6 +116,7 @@ class Criterion(BaseModel):
         "자동차",
         "지역",
         "신청이력",
+        "사는 곳",
         "성별",
     ]
     result: Result

@@ -23,6 +23,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from . import published
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .contracts import ParentsInfo, UserProfile
 from .graph import build_graph, config_for, default_checkpointer, resume, start
@@ -45,6 +46,7 @@ STEP_MESSAGES = {
 app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
+published.refresh_later()  # 서버가 뜨면 승인된 새 공고부터 받는다 (#164)
 limiter = RateLimiter()
 # 메일 보내기(#112)는 따로, 더 좁게 센다. 공개 서버에서 남에게 메일을 퍼붓는 데 쓰이지 않게 막는다.
 mail_limiter = RateLimiter(
