@@ -30,7 +30,9 @@ YEONGJONG = {"용유동", "운서동", "영종동", "영종1동"}
 SIZE = 1000  # 지도마다 긴 쪽의 길이
 TOLERANCE = 1.2  # 이보다 작은 굴곡은 편다
 KX = math.cos(math.radians(36))
-FONT = 26  # 이름 글자 크기 (MapHome.tsx와 같다)
+# 지도가 놓이는 칸과 그 화면에서 보일 이름 글자 크기(px). 자리가 모자라면 뒤의 크기를 쓴다
+WIDE = (960, 700), (17, 16, 15)  # PC
+SMALL = (390, 550), (13, 12.5, 12, 11.5, 11)  # 휴대폰
 # 멀리 떨어진 섬은 네모 칸에 옮겨 그린다: (경도 범위, 위도 범위) 묶음들, 붙일 쪽, 줄이는 비율
 EAST = [((130.5, 131.3), (37, 38)), ((131.5, 132.5), (37, 38))]  # 울릉도, 독도
 NATION_INSET = (EAST, "corner", 1)
@@ -179,12 +181,27 @@ def draw(groups: dict[str, list], arcs: list, geo, inset=None) -> dict:
                 continue
             kept.append(pts)
         drawn[name] = kept
-    at = label_points(drawn)
+    width, height = round((x1 - x0) * scale), round((y1 - y0) * scale)
+    fonts, spots, counts = [], [], []
+    rooms = {n: room_of(shapes) for n, shapes in drawn.items()}
+    for stage, sizes in (WIDE, SMALL):
+        zoom = min(stage[0] / (width + 20), stage[1] / (height + 20))
+        # 공고 수까지 쓰면 겹치는 지도는 이름만 쓴다
+        for px, count in [*((px, True) for px in sizes[:3]), *((px, False) for px in sizes)]:
+            if at := label_points(rooms, px / zoom, (width, height), count):
+                break
+        else:
+            raise SystemExit(f"이름이 겹친다: {', '.join(list(drawn)[:3])} … {stage}")
+        if px != sizes[0] or not count:
+            print(next(iter(drawn)), stage, px, "공고 수" if count else "이름만")
+        fonts.append(round(px / zoom, 1))
+        spots.append(at)
+        counts.append(count)
     areas = [
-        {"name": n, "x": at[n][0], "y": at[n][1], "d": "".join(map(path, shapes))}
+        {"name": n, "at": [at[n] for at in spots], "d": "".join(map(path, shapes))}
         for n, shapes in drawn.items()
     ]
-    out = {"width": round((x1 - x0) * scale), "height": round((y1 - y0) * scale), "areas": areas}
+    out = {"width": width, "height": height, "fonts": fonts, "counts": counts, "areas": areas}
     if frame:
         a, b, c, d = frame
         out["inset"] = [round(v * scale) for v in (a - x0, b - y0, c - a, d - b)]
@@ -224,32 +241,65 @@ def signed_area(pts) -> float:
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1], strict=True)) / 2
 
 
-def label_points(drawn: dict[str, list]) -> dict[str, tuple[int, int]]:
-    """이름을 쓸 자리. 자기 땅 안에서 경계와 멀고, 먼저 쓴 이름('서울 12' 길이)과 겹치지 않는 곳."""
-    boxes: list[tuple] = []
-    out = {}
-    for name in sorted(drawn, key=lambda n: abs(signed_area(drawn[n][0]))):  # 좁은 곳부터
-        text = 2 if name in SIDO.values() else max(2, len(name) - 1)
-        w, h = (text + 1.2) * FONT, FONT * 1.1
-        shapes = drawn[name]
-        edges = [e for pts in shapes for e in zip(pts, pts[1:] + pts[:1], strict=True)]
-        x0, y0, x1, y1 = box(shapes[0])
-        best, at = -math.inf, ((x0 + x1) / 2, (y0 + y1) / 2)
-        for i in range(1, 30):
-            for j in range(1, 30):
-                x, y = x0 + (x1 - x0) * i / 30, y0 + (y1 - y0) * j / 30
-                if not inside((x, y), edges):
-                    continue
-                room = min(min(to_segment((x, y), a, b) for a, b in edges), w)
-                overlap = sum(
-                    max(0, (w + bw) / 2 - abs(x - bx)) * max(0, (h + bh) / 2 - abs(y - by))
-                    for bx, by, bw, bh in boxes
-                )
-                if room - overlap > best:
-                    best, at = room - overlap, (x, y)
-        boxes.append((*at, w, h))
-        out[name] = round(at[0]), round(at[1])
+def room_of(shapes: list) -> list[tuple]:
+    """이름을 둘 만한 자리들: (x, y, 경계까지 거리, 땅 안인지)."""
+    edges = [e for pts in shapes for e in zip(pts, pts[1:] + pts[:1], strict=True)]
+    x0, y0, x1, y1 = box(shapes[0])
+    out = []
+    for i in range(-6, 37):
+        for j in range(-6, 37):
+            p = x0 + (x1 - x0) * i / 30, y0 + (y1 - y0) * j / 30
+            out.append((*p, min(to_segment(p, a, b) for a, b in edges), inside(p, edges)))
     return out
+
+
+def label_points(rooms: dict[str, list], font: float, limit: tuple, counts: bool) -> dict | None:
+    """이름을 쓸 자리. 자기 땅 안에서 경계와 먼 곳을 고르고, 다른 이름과 겹치면 옮긴다.
+
+    counts면 '서울 12'처럼 공고 수까지 쓸 너비를 잡는다. 어떻게 해도 겹치면 None.
+    """
+    size, spots = {}, {}
+    for name, room_at in rooms.items():
+        text = 2 if name in SIDO.values() else max(2, len(name) - 1)
+        w, h = (text + (1.5 if counts else 0.2)) * font, font * 1.15
+        size[name] = w, h
+        found = []
+        for x, y, room, own in room_at:
+            if abs(x - limit[0] / 2) > (limit[0] - w) / 2 + 8:
+                continue
+            if abs(y - limit[1] / 2) > (limit[1] - h) / 2 + 8:
+                continue
+            # 땅 밖이면 멀수록 나쁘다. 글자의 반 넘게 벗어나면 어디 이름인지 모른다
+            if own:
+                found.append((-min(room, w / 2) - room / 4, x, y))
+            elif room < font * 0.6:
+                found.append((font + room * 4, x, y))
+        spots[name] = sorted(found)
+    at = {n: spots[n][0][1:] for n in rooms}
+
+    def overlap(name, x, y) -> float:
+        w, h = size[name]
+        return sum(
+            max(0, (w + size[o][0]) / 2 - abs(x - ox)) * max(0, (h + size[o][1]) / 2 - abs(y - oy))
+            for o, (ox, oy) in at.items()
+            if o != name
+        )
+
+    for _ in range(12):
+        before = dict(at)
+        for name in sorted(rooms, key=lambda n: len(spots[n])):
+            best = math.inf
+            for cost, x, y in spots[name]:
+                if cost >= best:
+                    break
+                total = cost + overlap(name, x, y)
+                if total < best:
+                    best, at[name] = total, (x, y)
+        if at == before:
+            break
+    if any(overlap(n, *at[n]) > 0 for n in rooms):
+        return None
+    return {n: (round(x), round(y)) for n, (x, y) in at.items()}
 
 
 def inside(p, edges) -> bool:

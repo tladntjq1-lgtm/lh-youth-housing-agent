@@ -1,7 +1,7 @@
 // 첫 화면 지도. 전국 시·도 위에 열린 공고 수를 표시하고, 시·도를 누르면 그 안의 시·군·구를 크게 보여 준다 (#170).
 // 고른 관심 지역에 새 공고가 생기면 알려 준다. 관심 지역은 이 브라우저에만 저장한다.
 // 지도 경계: 통계청 2018 행정구역을 scripts/build_map.py가 지금 행정구역으로 합친 것.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { searchNotices } from './api'
 import MAP_JSON from './mapAreas.json'
 import { REGIONS, SHORT, sidoOf } from './places'
@@ -13,7 +13,9 @@ const GYEONGGI = '경기도'
 interface AreaMap {
   width: number
   height: number
-  areas: { name: string; x: number; y: number; d: string }[]
+  fonts: number[]
+  counts: boolean[]
+  areas: { name: string; at: number[][]; d: string }[]
   // 멀리 떨어진 섬을 옮겨 그린 칸 [x, y, 너비, 높이]
   inset?: number[]
 }
@@ -102,6 +104,19 @@ const inArea = (n: MapNotice, area: string) =>
 // 지도에 쓰는 짧은 이름: 강원, 전남, 수원, 중구
 const mapName = (name: string) =>
   isSido(name) ? SHORT(name).slice(0, 2) : name.replace(/(?<=..)[시군구]$/, '')
+
+// 이름 글자 크기와 자리는 넓은 화면용(--w…)과 좁은 화면용(--s…)이 따로 있고, index.css가 고른다 (#172)
+const labelStyle = (fonts: number[], at: number[][]) => {
+  const [w, s] = at
+  return {
+    '--wf': `${fonts[0]}px`,
+    '--wx': `${w[0]}px`,
+    '--wy': `${w[1]}px`,
+    '--sf': `${fonts[1]}px`,
+    '--sx': `${s[0]}px`,
+    '--sy': `${s[1]}px`,
+  } as CSSProperties
+}
 
 function load(key: string): string[] {
   try {
@@ -216,6 +231,7 @@ export default function MapHome({
   const shown = picked ?? view
   const listed = shown ? all.filter((n) => inArea(n, shown)) : all
   const map = view ? MAP.sidos[view] : MAP.nation
+  const countClass = `${map.counts[0] ? '' : 'wide-off'} ${map.counts[1] ? '' : 'small-off'}`
   // 관심 지역으로 등록할 수 있는 곳. 세종은 고른 지역과 시·도가 같다
   const watchable = [...new Set([picked, ...(view ? [view] : [SEOUL, GYEONGGI])])].filter(
     (a) => a !== null,
@@ -317,13 +333,11 @@ export default function MapHome({
               return (
                 <text
                   key={a.id}
-                  className={n > 0 ? 'label has' : 'label'}
-                  x={a.x}
-                  y={a.y}
-                  fontSize={26}
+                  className={n > 0 ? 'map-label has' : 'map-label'}
+                  style={labelStyle(map.fonts, a.at)}
                 >
                   {mapName(a.name)}
-                  {n > 0 ? ` ${n}` : ''}
+                  {n > 0 && <tspan className={countClass}>{` ${n}`}</tspan>}
                 </text>
               )
             })}
