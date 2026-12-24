@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app import chat_agent
 from app.kakao import parse
 from app.plain import standard
 
@@ -56,3 +57,31 @@ def test_standard_words_stay(text):
 def test_student_on_leave_is_told_the_condition():
     """휴학생은 다음 학기 복학 예정일 때만 대학생으로 신청한다."""
     assert "대학생(다음 학기 복학 예정)" in parse("휴학생이에요", DAY).said
+
+
+GYEONGGI, SEOUL = "경기도", "서울특별시"
+
+
+def _said_in_turn(*messages: str) -> chat_agent.Conversation:
+    conv = chat_agent.Conversation(id="c", guest=None)
+    for text in messages:
+        chat_agent.Turn(conv, text).understand("")
+    return conv
+
+
+@pytest.mark.parametrize(
+    "messages, regions, places",
+    [
+        (("경기", "서울도 볼래요"), [GYEONGGI, SEOUL], None),
+        (("서울", "경기도 볼래요"), [GYEONGGI], None),  # '경기도'는 지역 이름이다
+        (("서울", "경기도도 볼래요"), [SEOUL, GYEONGGI], None),
+        (("수원시", "서울도 추가해줘"), [GYEONGGI, SEOUL], ["수원시"]),
+        (("경기", "수원도 괜찮아요"), [GYEONGGI], None),  # 이미 경기 전체를 본다
+        (("경기", "서울로 바꿔줘"), [SEOUL], None),
+    ],
+)
+def test_also_region_is_added(messages, regions, places):
+    conv = _said_in_turn(*messages)
+    assert conv.profile["wanted_regions"] == regions
+    assert conv.profile.get("wanted_places") == places
+    assert [s for s in conv.said.values()] == [conv.region_said]

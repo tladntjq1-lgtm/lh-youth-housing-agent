@@ -722,6 +722,33 @@ class Turn:
 
     # --- 도구가 부르는 일 ---
 
+    def _add_region(self, before: dict, heard: list[str], added: list[str]) -> list[str]:
+        """'서울도 볼래요': 앞서 말한 지역을 바꾸지 않고 더한다 (#208)."""
+        prof = self.conv.profile
+        regions = list(dict.fromkeys(before["wanted_regions"] + prof["wanted_regions"]))
+        places = list(dict.fromkeys(before["wanted_places"] + (prof.get("wanted_places") or [])))
+        # 시·도 전체를 보기로 한 곳은 그대로 전체를 본다
+        whole = [
+            r
+            for part in (before, prof)
+            for r in part["wanted_regions"]
+            if not any(SIDO_OF[p] == r for p in part.get("wanted_places") or [])
+        ]
+        places = [p for p in places if SIDO_OF[p] not in whole]
+        prof["wanted_regions"] = regions
+        if places:
+            prof["wanted_places"] = places
+        else:
+            prof.pop("wanted_places", None)
+        said = "·".join(
+            places
+            + [kakao.SHORT[r] for r in regions if not any(SIDO_OF[p] == r for p in places)]
+        )
+        self.conv.near, self.conv.near_place, self.conv.region_said = False, None, said
+        self.conv.said = {k: v for k, v in self.conv.said.items() if v not in heard}
+        self.conv.said[said] = said
+        return [x for x in added if x not in heard] + [said]
+
     def understand(self, rewrite: str = "") -> dict:
         self.understood = True
         if HYPO.search(self.raw) and self.conv.results:
@@ -758,6 +785,8 @@ class Turn:
         applied_talk = bool(APPLIED_SAID.search(self.raw))
         near = nearby.asks_nearby(self.raw)
         old_region, explicit = self.conv.region_said, False
+        more, heard = adds_region(self.raw), []
+        before = {k: self.conv.profile.get(k) or [] for k in ("wanted_regions", "wanted_places")}
         for text in sources:
             p = kakao.parse(text, self.today)
             if applied_talk or (near and text is rewrite):
@@ -769,6 +798,7 @@ class Turn:
                 p.region_said = None
             if p.region_said:
                 explicit = True
+                heard.append(p.region_said)
                 self.conv.near, self.conv.near_place = p.near, p.near_place
                 self.conv.region_said = p.region_said
                 if "wanted_places" not in p.profile:
@@ -790,6 +820,8 @@ class Turn:
                     self.conv.said[key] = s
                     if s not in added:
                         added.append(s)
+        if more and explicit and before["wanted_regions"]:
+            added = self._add_region(before, heard, added)
         if near and not explicit and not applied_talk:
             self.conv.near = True
         home = self.conv.profile.get("current_region")
@@ -1169,6 +1201,16 @@ RULE_Q = re.compile(
 )
 QUESTION_END = re.compile(r"(?:\?|까|나요|가요|을까요|는지)\s*[?.!~]*\s*$")
 LISTING = re.compile(r"공고(?:가|는|도|를|들)?\s*(?:있|없|보여|찾|알려|뭐)")
+
+
+def adds_region(text: str) -> bool:
+    """'서울도 볼래요', '청주도 추가해줘'. '경기도'의 '도'는 더한다는 말이 아니다."""
+    names = "|".join(n for n in kakao.REGIONS if n not in ("경기", "강원", "제주"))
+    names += "|" + "|".join(rf"{p[:-1]}{p[-1]}?" for p in SIDO_OF if len(p) > 2)
+    return bool(
+        re.search(rf"(?:{names}|경기도|강원도|제주도)도(?![가-힣])", text)
+        or re.search(r"지역\s*(?:을|도)?\s*(?:추가|더)", text)
+    )
 
 
 def asks_rule(text: str) -> bool:
