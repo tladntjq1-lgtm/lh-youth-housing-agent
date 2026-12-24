@@ -12,6 +12,8 @@ import logging
 import re
 from dataclasses import dataclass, field
 
+from . import nearby
+from .nearby import asks_nearby
 from .places import HONAM, SIDO_OF, find_places
 
 log = logging.getLogger(__name__)
@@ -104,10 +106,24 @@ class Parsed:
     today: dt.date
     said: list[str] = field(default_factory=list)  # 알아들은 조건 (사람이 읽는 말)
     missing: list[str] = field(default_factory=list)
+    near: bool = False  # '주변 공고'를 물었다 (#184)
+    near_place: str | None = None  # 그 가운데 구·시. 이 이름이 든 공고를 앞에 둔다
+    region_said: str | None = None  # said 가운데 희망 지역을 적은 말
 
     @property
     def understood(self) -> bool:
         return bool(self.said)
+
+
+def _sido(word: str) -> str | None:
+    found = next((full for short, full in REGIONS.items() if word.startswith(short)), None)
+    return found or next(iter(find_regions(word)), None)
+
+
+def near_label(regions: list[str], place: str | None) -> str:
+    """'청주시 주변(충북)', 구·시를 모르면 '충북 주변'."""
+    names = "·".join(SHORT[r] for r in regions)
+    return f"{place} 주변({names})" if place else f"{names} 주변"
 
 
 def _years_before(d: dt.date, n: int) -> dt.date:
@@ -429,16 +445,20 @@ def parse(text: str, today: dt.date) -> Parsed:
     )
     if home:
         word = home.group(1) or home.group(2)
+        start = home.start()
         at = find_places(word)
-        sido = next(
-            (full for short, full in REGIONS.items() if word.startswith(short)), None
-        )
+        sido = _sido(word)
+        before = re.search(r"([가-힣]+)\s*$", t[:start])
+        if not (at or sido) and before and re.search(r"[구군동읍면리]$", word):
+            # '청주시 흥덕구 사는데', '대전 서구 살아': 앞의 시·도나 시로 읽는다 (#184)
+            at, sido = find_places(before.group(1)), _sido(before.group(1))
+            start = before.start()
         if at or sido:
             prof["current_region"] = SIDO_OF[at[0]] if at else sido
             if at:
                 prof["current_place"] = at[0]
             said.append(f"사는 곳 {at[0] if at else SHORT[sido]}")
-            t = t[: home.start()] + " " + t[home.end() :]
+            t = t[:start] + " " + t[home.end() :]
 
     places = find_places(t)
     regions = find_regions(t)
@@ -447,20 +467,25 @@ def parse(text: str, today: dt.date) -> Parsed:
     for place in places:
         if SIDO_OF[place] not in regions:
             regions.append(SIDO_OF[place])
-    if regions:
+    near, near_place, region_said = asks_nearby(t), None, None
+    if near:
+        # '청주 사는데 주변 공고', '청주 근처 공고': 그 시·도 전체를 보고 청주 공고를 앞에 둔다 (#184)
+        near_place = places[0] if places else None
+        if not regions and "current_region" in prof:
+            regions, near_place = [prof["current_region"]], prof.get("current_place")
+        if regions:
+            prof["wanted_regions"] = regions
+            region_said = near_label(regions, near_place)
+    elif regions:
         prof["wanted_regions"] = regions
         if places:
             prof["wanted_places"] = places
-        said.append(
-            "·".join(
-                places
-                + [
-                    SHORT[r]
-                    for r in regions
-                    if not any(SIDO_OF[p] == r for p in places)
-                ]
-            )
+        region_said = "·".join(
+            places
+            + [SHORT[r] for r in regions if not any(SIDO_OF[p] == r for p in places)]
         )
+    if region_said:
+        said.append(region_said)
 
     if prof["parents"]:
         prof["parents"]["included"] = True
@@ -478,7 +503,17 @@ def parse(text: str, today: dt.date) -> Parsed:
     ):
         if key not in prof:
             missing.append(name)
-    return Parsed(profile=prof, today=ref, said=said, missing=missing)
+    if near and "wanted_regions" not in prof:
+        missing.insert(0, "사는 곳(예: 청주 거주)")
+    return Parsed(
+        profile=prof,
+        today=ref,
+        said=said,
+        missing=missing,
+        near=near,
+        near_place=near_place,
+        region_said=region_said,
+    )
 
 
 # ---------- 답 만들기 ----------
@@ -578,11 +613,18 @@ def answer(p: Parsed, site: str) -> list[dict]:
     from .other_notices import fit_of, others_for
 
     profile = UserProfile(**p.profile)
-    results = judge_open_notices(profile, today=p.today, include_hidden=True)
+    found = nearby.search(
+        profile,
+        p.today,
+        lambda q: judge_open_notices(q, today=p.today, include_hidden=True),
+        near=p.near,
+        place=p.near_place,
+    )
+    results = found.results
     ok = [r for r in results if r.shown and r.action == "ACTION"]
     hold = [r for r in results if r.shown and r.action == "HOLD"]
     hidden = [r for r in results if not r.shown]
-    others = [
+    others = found.listed or [
         o
         for o in others_for(profile, results, p.today)
         if fit_of(profile, o.guide, p.today) != "어려움"
@@ -599,6 +641,8 @@ def answer(p: Parsed, site: str) -> list[dict]:
     if p.missing:
         head.append(f"➕ 빠진 조건: {', '.join(p.missing)} (알려 주면 더 정확해요)")
     head.append("")
+    if wide := nearby.widened_text(profile.wanted_regions, found, SHORT):
+        head.append(f"🧭 {wide}")
     if ok or hold:
         head.append(f"✅ 신청할 수 있어요 ({len(ok)})")
         if hold:
@@ -609,6 +653,11 @@ def answer(p: Parsed, site: str) -> list[dict]:
     elif all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
         head.append(
             "지금 열린 공고가 없어요. '기준 12/15'처럼 날짜를 붙이면 그날 기준으로 볼 수 있어요."
+        )
+    elif p.near and found.listed:
+        head.append(
+            f"📋 직접 확인할 공고 ({len(found.listed)})\n"
+            "아직 자격을 판정하지 않는 공고예요. 아래 카드에서 공고문을 확인해 주세요."
         )
     else:
         head.append("지금 조건으로 신청할 수 있는 공고가 없어요.")
@@ -663,6 +712,17 @@ def answer(p: Parsed, site: str) -> list[dict]:
                 site,
             )
         )
+    if p.near:
+        # 주변을 물었으면 아직 판정하지 않는 공고도 카드로 보여 준다 (#184)
+        cards += [
+            _card(
+                f"📋 [{_where(o)}] {_short_title(o.title)}",
+                [_when(o.apply_end), "직접 확인: 아직 자격을 판정하지 않는 공고예요"],
+                o.detail_url,
+                site,
+            )
+            for o in found.listed
+        ]
     if cards:
         outputs.append({"carousel": {"type": "textCard", "items": cards[:CARD_MAX]}})
 
@@ -722,6 +782,11 @@ def handle(body: dict, site: str, today: dt.date) -> dict:
         # 오픈빌더 버튼은 보낼 말이 14자까지라 짧은 말을 예시 조건으로 바꾼다 (웰컴 블록)
         utterance = SHORTCUTS.get(re.sub(r"\s+", "", utterance), utterance)
         parsed = parse(utterance, today)
+        if parsed.near and "wanted_regions" not in parsed.profile:
+            return reply(
+                "가까운 공고를 찾으려면 사는 곳이 필요해요. "
+                "이렇게 보내 주세요: 청주 사는데 결혼 2년차야, 주변 공고 보여줘"
+            )
         if not parsed.understood:
             return reply(HELP)
         outputs = answer(parsed, site)

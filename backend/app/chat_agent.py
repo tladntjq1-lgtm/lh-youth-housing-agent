@@ -51,13 +51,13 @@ from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.types import Command
 from langsmith import traceable
 
-from . import kakao
+from . import kakao, nearby
 from .agents.subagents import text_of
 from .contracts import UserProfile
 from .llm import get_llm
 from .numcheck import unknown_numbers
 from .open_notices import KST, judge_open_notices, latest_events
-from .places import find_places
+from .places import SIDO_OF, find_places
 from .retrieval import NOTICE_TERMS
 
 log = logging.getLogger(__name__)
@@ -159,6 +159,13 @@ class Conversation:
     prepared: list[str] = field(
         default_factory=list
     )  # 준비를 챙긴 공고 (같은 공고를 또 챙기지 않게)
+    # '주변 공고' (#184): 사는 시·도로 찾고, 볼 만한 공고가 없으면 이웃 시·도까지 넓힌다
+    near: bool = False  # 사는 곳 주변을 찾는 중. 사는 곳을 고쳐 말하면 지역도 따라 바뀐다
+    near_place: str | None = None
+    region_said: str | None = None
+    listed: list[dict] = field(default_factory=list)  # 판정하지 않는 '직접 확인' 공고
+    widened: list[str] = field(default_factory=list)
+    widened_text: str = ""
 
 
 class ConversationStore:
@@ -293,6 +300,22 @@ def summary_text(items: list[dict], profile: dict | None = None) -> str:
     return "\n".join(lines)
 
 
+def nothing_to_apply(conv: Conversation) -> bool:
+    return not any(it["action"] in ("ACTION", "HOLD") for it in conv.results)
+
+
+def nearby_summary(conv: Conversation) -> str:
+    """신청하거나 확인할 판정 공고가 없고 '직접 확인' 공고만 있을 때의 정리 (#184)."""
+    if not nothing_to_apply(conv):
+        return ""
+    if conv.listed:
+        return (
+            "자격까지 판정한 공고 중에는 맞는 것이 없어요. "
+            f"위의 직접 확인할 공고 {len(conv.listed)}건은 공고문에서 자격을 확인해 보세요."
+        )
+    return conv.widened_text
+
+
 def _when(start: str | None, end: str | None) -> str:
     """'12/14 10:00 ~ 12/16 16:00'. 시간이 0시면 날짜만."""
 
@@ -421,6 +444,7 @@ def guard_reply(
     items: list[dict],
     extra_counts: set[int] | None = None,
     about_notice: bool = False,
+    listed: int = 0,
 ) -> list[str]:
     """모델 문장이 판정과 맞는지 본다. 바꿀 이유 코드 목록 (비었으면 그대로 써도 됨).
 
@@ -451,7 +475,11 @@ def guard_reply(
         if it["action"] == "ACTION" and it["rank"]:
             by_rank[it["rank"]] = by_rank.get(it["rank"], 0) + 1
     ok_counts = (
-        set(c.values()) | {len(items)} | set(by_rank.values()) | (extra_counts or set())
+        set(c.values())
+        | {len(items)}
+        | set(by_rank.values())
+        | (extra_counts or set())
+        | ({listed} if listed else set())  # 판정하지 않는 '직접 확인' 공고 (#184)
     )
     wrong = [n for n in re.findall(r"(\d+)\s*건", text) if int(n) not in ok_counts]
     if wrong:
@@ -603,6 +631,7 @@ class Turn:
         self.whatifs: list[str] = []  # 이번 메시지의 가정 판정 결과
         self.files: dict[str, str] = {}  # 이번 메시지에서 만든 작업 파일 (경로 → 내용)
         self.extra_counts: set[int] = set()  # 가정 판정에서 나온 건수 (답 검사가 인정)
+        self.listed_text = ""  # 이번에 보여 줄 '직접 확인' 공고 목록
 
     def _with_context(self, text: str) -> str:
         """'3000'처럼 숫자만 답하면, 되물은 돈 항목이 하나일 때 그 이름을 붙인다."""
@@ -613,7 +642,7 @@ class Turn:
         if (
             "home" in self.conv.pending
             and re.fullmatch(r"[가-힣 ]{2,12}", text.strip())
-            and (find_places(text) or text.strip() in ("서울", "인천"))
+            and (find_places(text) or text.strip() in kakao.REGIONS)
             and "살" not in text
         ):
             return text.strip() + " 살아"
@@ -662,19 +691,23 @@ class Turn:
                 sources.insert(0, rewrite)
         added: list[str] = []
         applied_talk = bool(APPLIED_SAID.search(self.raw))
+        near = nearby.asks_nearby(self.raw)
+        old_region, explicit = self.conv.region_said, False
         for text in sources:
             p = kakao.parse(text, self.today)
-            if applied_talk and "wanted_regions" in p.profile:
+            if applied_talk or (near and text is rewrite):
                 # '부천 행복주택은 이미 신청했어'의 지역은 공고 이름이지 희망 지역이 아니다 (#150 B5)
-                region_said = "·".join(p.profile.get("wanted_places") or []) or None
+                # '주변'을 물었으면 모델이 옮긴 지역 말고 사용자가 쓴 말에서만 지역을 읽는다 (#184)
                 p.profile.pop("wanted_regions", None)
                 p.profile.pop("wanted_places", None)
-                p.said = [
-                    x
-                    for x in p.said
-                    if not (region_said and x.startswith(region_said))
-                    and not all(part in kakao.SHORT.values() for part in x.split("·"))
-                ]
+                p.said = [x for x in p.said if x != p.region_said]
+                p.region_said = None
+            if p.region_said:
+                explicit = True
+                self.conv.near, self.conv.near_place = p.near, p.near_place
+                self.conv.region_said = p.region_said
+                if "wanted_places" not in p.profile:
+                    self.conv.profile.pop("wanted_places", None)
             if p.today != self.today:
                 self.today = self.conv.today = p.today
             for k, v in p.profile.items():
@@ -692,6 +725,24 @@ class Turn:
                     self.conv.said[key] = s
                     if s not in added:
                         added.append(s)
+        if near and not explicit and not applied_talk:
+            self.conv.near = True
+        home = self.conv.profile.get("current_region")
+        if self.conv.near and not explicit and home:
+            # '주변 공고 보여줘'만 말했거나, 사는 곳을 나중에 말하거나 고쳤다
+            place = self.conv.profile.get("current_place")
+            if place and SIDO_OF[place] != home:
+                place = None
+            s = kakao.near_label([home], place)
+            if s != self.conv.region_said:
+                self.conv.profile["wanted_regions"] = [home]
+                self.conv.profile.pop("wanted_places", None)
+                self.conv.near_place, self.conv.region_said = place, s
+                self.conv.said[s] = s
+                added.append(s)
+        if old_region and old_region != self.conv.region_said:
+            # 희망 지역을 바꾸면 앞에 말한 지역은 지운다
+            self.conv.said = {k: v for k, v in self.conv.said.items() if v != old_region}
         self.added += [s for s in added if s not in self.added]
         if added:
             self.step("조건을 알아들었어요: " + " · ".join(added))
@@ -714,17 +765,46 @@ class Turn:
 
     def _judge(self, profile_dict: dict) -> tuple[list, list[dict]]:
         profile = UserProfile(**{**profile_dict, "user_id": "chat"})
-        results = judge_open_notices(profile, today=self.today, include_hidden=True)
-        items = [
+        results = self._judge_all(profile)
+        return results, self._items(results)
+
+    def _judge_all(self, profile: UserProfile) -> list:
+        return judge_open_notices(profile, today=self.today, include_hidden=True)
+
+    @staticmethod
+    def _items(results: list) -> list[dict]:
+        return [
             item_of(r)
             for r in results
             if not (r.filtered_reason or "").startswith("신청 마감")
         ]
-        return results, items
+
+    def _find(self) -> tuple[list, list[dict]]:
+        """희망 지역의 판정 공고와 '직접 확인' 공고를 함께 찾는다 (#184)."""
+        profile = UserProfile(**{**self.conv.profile, "user_id": "chat"})
+        found = nearby.search(
+            profile, self.today, self._judge_all, self.conv.near, self.conv.near_place
+        )
+        self.conv.widened = found.widened
+        self.conv.widened_text = nearby.widened_text(
+            profile.wanted_regions, found, kakao.SHORT
+        )
+        listed = [
+            {
+                "title": o.title,
+                "region": kakao.SHORT.get(o.region, o.region),
+                "apply_end": o.apply_end,
+            }
+            for o in found.listed
+        ]
+        if listed and listed != self.conv.listed:
+            self.listed_text = nearby.listed_text(found.listed, kakao.SHORT)
+        self.conv.listed = listed
+        return found.results, self._items(found.results)
 
     def judge(self) -> dict:
         self.judged = True
-        results, items = self._judge(self.conv.profile)
+        results, items = self._find()
         self.conv.results = items
         self.conv.decisions = {r.pan_id: (r.decision, r.title) for r in results}
         self.step(f"열린 공고 {len(items)}건을 코드로 판정했어요")
@@ -740,6 +820,11 @@ class Turn:
             self.conv.draft = None
             self.step("판정이 바뀌어 승인을 기다리던 캘린더 초안을 지웠어요")
         self.events.append({"type": "results", "items": items})
+        if self.conv.widened_text:
+            self.step(self.conv.widened_text)
+        if self.listed_text:
+            self.events.append({"type": "message", "text": self.listed_text})
+            self.listed_text = ""
         need = askable(items)
         return {
             "today": self.today.isoformat(),
@@ -757,6 +842,12 @@ class Turn:
                 }
                 for it in items
             ],
+            "직접_확인_공고": {
+                "건수": len(self.conv.listed),
+                "목록": self.conv.listed[: nearby.SHOW],
+                "안내": "판정하지 않은 공고다. 목록은 서버가 이미 보여 줬으니 다시 나열하지 않는다.",
+            },
+            "넓힌_지역": self.conv.widened_text,
             "ask_needed": [FIELDS[f][0] for f in need],
             "prepared_before": list(self.conv.prepared),
         }
@@ -849,6 +940,9 @@ class Turn:
                 profile.setdefault("parents", {}).update(v or {})
             else:
                 profile[k] = v
+        if self.conv.widened and profile.get("wanted_regions"):
+            # 이웃 시·도까지 넓혀 본 판정과 같은 범위로 비교한다 (#184)
+            profile["wanted_regions"] = profile["wanted_regions"] + self.conv.widened
         _, items = self._judge(profile)
         before = {it["pan_id"]: it for it in self.conv.results}
 
@@ -898,6 +992,8 @@ class Turn:
                 "search": self.searched,
                 "prepared": self.prepared,
                 "what_if": self.whatifs,
+                "listed": self.conv.listed,
+                "listed_count": len(self.conv.listed),
             },
             ensure_ascii=False,
         )
@@ -1116,6 +1212,8 @@ PROMPT = """너는 LH·SH 청년 임대 공고 대화 비서의 조정자다. �
 3. 결과의 ask_needed가 있으면 ask_user로 쉬운 질문 하나를 만든다.
 4. 공고 내용(소득 기준, 서류, 일정, 임대료)이나 규칙('누가 먼저 뽑혀?', '부모님이 집이 있어도 돼?')을 물으면 task로 notice-reader 서브에이전트에게 맡긴다 (subagent_type='notice-reader', description에 pan_id와 질문).
    서브에이전트가 돌려준 쪽수와 내용만 써서 답한다. 찾지 못했다고 하면 모른다고 말한다.
+   '주변', '근처' 공고를 물으면 서버가 사는 곳에서 가까운 공고를 찾는다. rewrite에는 '청주 거주'처럼 사는 곳만 적는다.
+   직접_확인_공고는 자격을 판정하지 않은 공고다. 신청할 수 있다고 말하지 말고, 있다는 것만 짧게 알린다.
 5. 어떤 공고를 이미 신청했다고 하면 mark_applied 뒤에 find_and_judge_notices를 다시 부른다.
 6. 판정 결과에 신청할 수 있는 공고가 있으면, 사용자가 시키지 않아도 마감이 가장 가까운 공고 하나에 prepare_application을 불러 신청 준비(일정, 서류, 캘린더 초안)를 챙긴다.
    이미 챙긴 공고(prepared_before)는 다시 챙기지 않는다. 캘린더를 만들지는 서버가 사용자에게 묻는다.
@@ -1432,7 +1530,11 @@ def run_turn(
             conv.results,
             turn.extra_counts,
             about_notice=bool(turn.searched) and not turn.judged,
+            listed=len(conv.listed),
         )
+        if turn.judged and nothing_to_apply(conv) and (conv.listed or conv.widened):
+            # 모델이 '충북에는 공고가 없어요'라고 해 바로 위 목록과 어긋나지 않게 한다 (#184)
+            overrides.append("NEARBY_CODE_TEXT")
         if turn.added and not turn.whatifs and "가정" in final:
             # '월소득 300인데 돼?'를 조건으로 넣고 다시 판정했는데, 모델이 '가정'이라며 예전 조건 기준이라고 했다 (#180)
             overrides.append("NOT_HYPOTHETICAL")
@@ -1440,7 +1542,7 @@ def run_turn(
         if turn.whatifs and not turn.judged:
             final = "위의 가정 결과를 확인해 보세요. 지금 조건의 판정은 그대로예요."
         elif conv.results and (turn.judged or not turn.searched):
-            final = summary_text(conv.results, conv.profile)
+            final = nearby_summary(conv) or summary_text(conv.results, conv.profile)
         elif turn.searched:
             pages = sorted(set(re.findall(r", (\d+)쪽\]", "\n".join(turn.searched))))
             final = "공고문에서 찾은 부분을 확인해 보세요" + (
@@ -1452,6 +1554,12 @@ def run_turn(
                 f"예: {kakao.EXAMPLE.split(' 기준')[0]}"
             )
         log.info("대화 답을 코드 문장으로 바꿈: %s", ",".join(overrides))
+    if turn.judged and conv.widened_text and conv.widened_text not in final:
+        final = f"{conv.widened_text}\n{final}"
+    need_home = nearby.asks_nearby(turn.raw) and not conv.region_said
+    if need_home:
+        overrides.append("NEED_HOME")
+        final = "가까운 공고부터 찾으려면 사는 곳이 필요해요."
     fields = askable(conv.results) if conv.results else []
     if not conv.said:
         fields = ["birth", "income", "region"]
@@ -1460,6 +1568,8 @@ def run_turn(
         fields = [
             "approve"
         ]  # 챙긴 준비의 승인을 먼저 묻는다. 빠진 정보는 승인 답 뒤에 묻는다
+    if need_home:
+        fields = ["home"]
     if fields:
         # 되묻기는 ask 이벤트가 따로 한다. 설명 끝의 질문은 빼서 같은 질문이 두 번 나오지 않게 한다.
         final = drop_questions(final) or summary_text(conv.results, conv.profile)
