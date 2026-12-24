@@ -128,7 +128,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 | `is_dual_income` | 맞벌이. 부부 모두 소득이 있으면 소득 기준이 올라간다. 이때 `monthly_income`, `total_assets`는 부부 합산 (#166) |
 | `housing_benefit` | 주거급여 수급. 행복주택 주거급여수급자 계층 안내 (#166) |
 | `welfare_status` | `none` / `basic_livelihood`(수급자) / `near_poverty`(차상위) / `single_parent`(한부모). 1순위 (p3) |
-| `student_status` | `none` / `university`(재학·입학·복학 예정) / `job_seeker`(졸업·중퇴 2년 이내 미취업). 19~39세가 아닐 때만 쓴다 (p3) |
+| `student_status` | `none` / `university`(재학·입학·복학 예정) / `job_seeker`(졸업·중퇴 2년 이내 미취업). LH 청년 공고는 19~39세가 아닐 때만 쓴다 (p3). 말하지 않았으면 `null`이고, 대학생만 뽑는 SH 공고는 거절하지 않고 묻는다 (#186) |
 | `parents` | 2순위는 본인과 부모 소득·자산을 합산한다. `included: false`면 2순위 판정은 `unknown` (p3) |
 | `subscription_count` | 청약통장 납입 횟수. 동순위 배점용, 자격 판정에는 안 쓴다 (p4). 필요 서류를 고를 때 쓴다: 없으면 0, 있는데 횟수를 모르면 1, 말하지 않았으면 `null`(서류 이름에 '청약통장이 있으면'을 붙인다) (#174) |
 | `max_monthly_rent`, `max_deposit` | 조건 검색 필터 |
@@ -290,7 +290,8 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 
 - `step`, `message`는 여러 번 올 수 있다. `results`는 올 때마다 목록 전체를 바꾼다.
 - 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
-- `ask.fields` 값: `birth`(출생 연도), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `home`(사는 곳, #164), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
+- `results.items`의 `passed`가 `true`면 자격이 아니라 희망 지역·월세 때문에 넘긴 공고다. `rent`는 임대조건 요약 한 문장이고, 모르면 `null` (#186).
+- `ask.fields` 값: `birth`(출생 연도), `student`(대학·대학원 재학, #186), `homeless`(무주택), `married`(혼인), `income`(월소득), `assets`(총자산), `car`(자동차), `parents`(부모 정보), `gender`(성별), `home`(사는 곳, #164), `region`(희망 지역), `approve`(캘린더 파일 만들기 승인, #140).
 - 오류: 게스트 ID 형식 400, 다른 게스트의 대화 403, OpenAI 키 없음 503, 횟수 초과 429 (`Retry-After`).
 
 서버가 지키는 것

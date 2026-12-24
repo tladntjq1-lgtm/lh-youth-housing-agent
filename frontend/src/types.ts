@@ -192,6 +192,7 @@ export interface OpenNotice {
     by_place?: Record<string, number>
     places?: string[]
     in_places?: number | null
+    note?: string | null
   }
 }
 
@@ -268,6 +269,9 @@ export interface ChatResult {
   apply_end?: string | null
   missing_info?: string[]
   reason?: string | null
+  // 자격이 아니라 희망 지역·월세 때문에 넘긴 공고 (#186)
+  passed?: boolean
+  rent?: string | null
 }
 
 export type ChatEvent =

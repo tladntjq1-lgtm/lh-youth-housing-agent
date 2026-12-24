@@ -77,9 +77,27 @@ def test_reads_negation(text, field, value):
     assert kakao.parse(text, TODAY).profile[field] == value
 
 
-def test_negated_student_and_welfare_are_not_set():
+def test_negated_student_and_welfare():
     p = kakao.parse("대학생x 수급자 아님 27세", TODAY).profile
-    assert "student_status" not in p and "welfare_status" not in p
+    # '학생이 아니라고 말한 것'과 '말하지 않은 것'을 가른다 (#186)
+    assert p["student_status"] == "none" and "welfare_status" not in p
+    assert "student_status" not in kakao.parse("27세 무주택", TODAY).profile
+
+
+@pytest.mark.parametrize(
+    "text,status",
+    [
+        ("대학원생", "university"),
+        ("대학 다녀요", "university"),
+        ("대학교 졸업 예정", "university"),
+        ("대학교 졸업했어", "none"),
+        ("대학 안 다녀요", "none"),
+        ("대학 졸업한 취준생", "job_seeker"),
+        ("대학생 아니고 취준생", "job_seeker"),
+    ],
+)
+def test_student_words(text, status):
+    assert kakao.parse(text, TODAY).profile["student_status"] == status
 
 
 def test_not_homeless_is_silent():
@@ -182,7 +200,9 @@ def test_skill_answers_condition_search():
     )
     # 청년 매입임대 2, 서울 기숙사형, 부천 행복주택. 구리 기숙사형은 남성전용이라 성별을 물어본다.
     assert "신청할 수 있어요 (4)" in text and len(text) <= 1000
-    assert "확인이 더 필요해요 (1)" in text and "필요: 성별" in text
+    # SH 장학관은 대학생만 뽑는데 학생인지 말하지 않았으므로 거절하지 않고 물어본다 (#186).
+    assert "확인이 더 필요해요 (2)" in text and "필요: 성별" in text
+    assert "필요: 대학·대학원 재학 여부" in text
     assert "3순위" in text and "공고문" in text
     assert "청년 계층 (순위는 사는 곳 따라)" in text and "None" not in text
     assert "마감 12/23" in text and "0시" not in text

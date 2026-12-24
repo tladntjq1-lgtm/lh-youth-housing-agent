@@ -106,7 +106,10 @@ class UserProfile(BaseModel):
     welfare_status: Literal[
         "none", "basic_livelihood", "near_poverty", "single_parent"
     ] = "none"
-    student_status: Literal["none", "university", "job_seeker"] = "none"
+    student_status: Literal["none", "university", "job_seeker"] | None = Field(
+        default=None,
+        description="none은 학생도 취업준비생도 아니라고 답한 것. 말하지 않았으면 None (#186)",
+    )
     gender: Literal["male", "female"] | None = Field(
         default=None,
         description="성별. 공급주택목록의 남성전용·여성전용 집을 가른다. 모르면 None",

@@ -56,7 +56,13 @@ from .agents.subagents import text_of
 from .contracts import UserProfile
 from .llm import get_llm
 from .numcheck import unknown_numbers
-from .open_notices import KST, judge_open_notices, latest_events
+from .open_notices import (
+    KST,
+    failed_rules,
+    judge_open_notices,
+    latest_events,
+    why_not,
+)
 from .places import SIDO_OF, find_places
 from .retrieval import NOTICE_TERMS
 
@@ -96,6 +102,12 @@ FIELDS: dict[str, tuple[str, str, str]] = {
         "남성인가요, 여성인가요? (남성전용·여성전용 집을 가려요)",
         "남성|여성",
     ),
+    # 대학생만 뽑는 공고(SH 장학관)에서만 묻는다 (#186)
+    "student": (
+        "대학·대학원 재학 여부",
+        "대학이나 대학원에 다니세요?",
+        "대학생|대학생 아님",
+    ),
     "home": ("사는 곳", "지금 어느 시·구에 사세요?", "하남에 살아"),
     "region": ("희망 지역", "어느 지역 공고를 볼까요?", "서울 경기"),
 }
@@ -110,6 +122,8 @@ def field_of(missing: str) -> str | None:
         return None
     if missing.startswith("부모"):
         return "parents"
+    if "재학" in missing:
+        return "student"
     if "무주택" in missing:
         return "homeless"
     if missing.startswith("혼인신고일"):
@@ -126,7 +140,13 @@ def field_of(missing: str) -> str | None:
         return "gender"
     if missing.startswith("사는 곳"):
         return "home"
-    for prefix, key in (("소득", "income"), ("자산", "assets"), ("자동차", "car")):
+    # SH 공고는 '세대 월소득', '세대 총자산'으로 적는다 (#186)
+    missing = missing.removeprefix("세대 ")
+    for prefix, key in (
+        (("소득", "월소득"), "income"),
+        (("자산", "총자산"), "assets"),
+        ("자동차", "car"),
+    ):
         if missing.startswith(prefix):
             return key
     return None
@@ -210,34 +230,64 @@ store = ConversationStore()
 # ---------- 결과 정리 (코드) ----------
 
 
-def item_of(r) -> dict:
+def _man(won: int) -> str:
+    return f"{won / 10_000:.1f}".removesuffix(".0") + "만 원"
+
+
+def rent_text(r, rent_cap: int | None = None, deposit_cap: int | None = None) -> str | None:
+    """'월세 60만 원 이하인 집 21곳 (전체 27곳)'. 임대조건을 모르거나 고른 구·시에 집이 없으면 None (#186)."""
+    rent = r.rent
+    total = rent.total if rent.in_places is None else rent.in_places
+    if not rent.known or not total:
+        return None
+    if rent_cap is not None and deposit_cap is None:
+        text = f"월세 {_man(rent_cap)} 이하인 집 {rent.affordable}곳 (전체 {total}곳)"
+    elif rent_cap is not None or deposit_cap is not None:
+        text = f"보증금·월세 조건에 맞는 집 {rent.affordable}곳 (전체 {total}곳)"
+    elif rent.cheapest:
+        text = f"집 {total}곳, 월세 {_man(rent.cheapest[0].monthly_rent)}부터"
+    else:
+        return None
+    return f"{text}. {rent.note}" if rent.note else text
+
+
+def item_of(r, profile: UserProfile | None = None) -> dict:
     """NoticeResult → 공통 약속의 results 항목. 판정 값은 코드 결과 그대로 옮긴다."""
     d = r.decision
     pages = sorted({c.citation.page for c in d.eligibility if c.citation})
-    reason = r.filtered_reason or d.reason or ""
+    reason = why_not(r) or d.reason or ""
+    # 자격이 아니라 희망 지역·월세 때문에 넘긴 공고. 신청할 수 있다거나 더 물어보지 않는다 (#186)
+    passed = not r.shown and not failed_rules(d)
     return {
         "pan_id": r.pan_id,
         "title": r.title,
         "agency": "SH" if r.pan_id.startswith("SH-") else "LH",
-        "action": r.action,
-        "rank": d.eligible_rank,
+        "action": "SILENT" if passed else r.action,
+        "passed": passed,
+        "rank": None if passed else d.eligible_rank,
         "pages": pages,
         "apply_end": (r.apply_end or "")[:10] or None,
-        "missing_info": list(d.missing_info),
-        "reason": reason.strip()[:200],
+        "missing_info": [] if passed else list(d.missing_info),
+        "reason": reason.strip()[:400],
+        "rent": rent_text(
+            r, profile and profile.max_monthly_rent, profile and profile.max_deposit
+        ),
     }
 
 
 def askable(items: list[dict]) -> list[str]:
     """확인 필요(HOLD) 공고를 마저 판정하려면 사용자에게 물을 항목. 많아도 셋까지만 묻는다."""
-    found = {
-        f
+    needs = [
+        {f for m in it["missing_info"] if (f := field_of(m))}
         for it in items
         if it["action"] == "HOLD"
-        for m in it["missing_info"]
-        if (f := field_of(m))
-    }
-    return [f for f in FIELD_ORDER if f in found][:3]
+    ]
+    found = set().union(*needs)
+    order = [f for f in FIELD_ORDER if f in found]
+    if needs and all("student" in n for n in needs):
+        # 남은 공고가 모두 대학생 전용이면 학생인지부터 묻는다 (#186)
+        order.sort(key=lambda f: f != "student")
+    return order[:3]
 
 
 def counts_of(items: list[dict]) -> dict[str, int]:
@@ -286,6 +336,9 @@ def summary_text(items: list[dict], profile: dict | None = None) -> str:
         if c[a]
     ]
     lines = [", ".join(parts) + "이에요."]
+    if c["SILENT"] == len(items):
+        # 신청할 공고가 없으면 왜 안 되는지 말한다 (#186)
+        lines += [f"· {short_title(it['title'])}: {it['reason']}" for it in items[:3]]
     for it in items:
         if it["action"] != "ACTION":
             continue
@@ -387,6 +440,7 @@ def approval_of(text: str) -> str | None:
 
 KEYWORDS = {
     "birth": ("년생", "생년", "나이", "출생"),
+    "student": ("대학", "학생", "재학"),
     "homeless": ("무주택", "집"),
     "married": ("혼인", "결혼", "미혼"),
     "wedding": ("혼인신고", "언제 결혼", "결혼은 언제"),
@@ -638,6 +692,12 @@ class Turn:
         money = [f for f in self.conv.pending if f in MONEY_PREFIX]
         if len(money) == 1 and re.fullmatch(r"[\d,]+\s*(만\s*원?|원)?", text):
             return MONEY_PREFIX[money[0]] + text
+        # '대학이나 대학원에 다니세요?'만 물었을 때의 '네', '아니요' (#186)
+        if self.conv.pending == ["student"]:
+            if re.fullmatch(r"(?:아니요?|아뇨|아니오|안\s*다녀요?)[.!~]*", text):
+                return "대학생 아님"
+            if re.fullmatch(r"(?:네|넵|예|응|맞아요?|다녀요?)[.!~]*", text):
+                return "대학생"
         # 사는 곳을 물었는데 '하남시'라고만 답하면 희망 지역이 아니라 사는 곳이다 (#164)
         if (
             "home" in self.conv.pending
@@ -766,15 +826,15 @@ class Turn:
     def _judge(self, profile_dict: dict) -> tuple[list, list[dict]]:
         profile = UserProfile(**{**profile_dict, "user_id": "chat"})
         results = self._judge_all(profile)
-        return results, self._items(results)
+        return results, self._items(results, profile)
 
     def _judge_all(self, profile: UserProfile) -> list:
         return judge_open_notices(profile, today=self.today, include_hidden=True)
 
     @staticmethod
-    def _items(results: list) -> list[dict]:
+    def _items(results: list, profile: UserProfile) -> list[dict]:
         return [
-            item_of(r)
+            item_of(r, profile)
             for r in results
             if not (r.filtered_reason or "").startswith("신청 마감")
         ]
@@ -800,7 +860,7 @@ class Turn:
         if listed and listed != self.conv.listed:
             self.listed_text = nearby.listed_text(found.listed, kakao.SHORT)
         self.conv.listed = listed
-        return found.results, self._items(found.results)
+        return found.results, self._items(found.results, profile)
 
     def judge(self) -> dict:
         self.judged = True
@@ -839,6 +899,7 @@ class Turn:
                     "apply_end": it["apply_end"],
                     "missing": it["missing_info"],
                     "reason": it["reason"],
+                    "임대료": it["rent"],
                 }
                 for it in items
             ],
@@ -1210,6 +1271,7 @@ PROMPT = """너는 LH·SH 청년 임대 공고 대화 비서의 조정자다. �
    사는 곳은 '서울 거주'처럼 '거주'를 붙인다. 지역 이름만 쓰면 '그 지역 공고만 보기'가 되므로, 사용자가 그 지역 공고만 원한다고 말할 때만 지역 이름만 쓴다.
 2. 조건을 알아들었으면 find_and_judge_notices를 부른다.
 3. 결과의 ask_needed가 있으면 ask_user로 쉬운 질문 하나를 만든다.
+   신청할 수 없는 공고는 reason에 있는 기준과 내 조건으로 왜 안 되는지 한 문장으로 말한다. 집이 희망 지역에 없으면 집이 있는 곳을 말한다.
 4. 공고 내용(소득 기준, 서류, 일정, 임대료)이나 규칙('누가 먼저 뽑혀?', '부모님이 집이 있어도 돼?')을 물으면 task로 notice-reader 서브에이전트에게 맡긴다 (subagent_type='notice-reader', description에 pan_id와 질문).
    서브에이전트가 돌려준 쪽수와 내용만 써서 답한다. 찾지 못했다고 하면 모른다고 말한다.
    '주변', '근처' 공고를 물으면 서버가 사는 곳에서 가까운 공고를 찾는다. rewrite에는 '청주 거주'처럼 사는 곳만 적는다.

@@ -52,6 +52,9 @@ class RentSummary(BaseModel):
         default=None, description="희망 구·시 안의 집 수. 구·시를 안 골랐으면 None"
     )
     cheapest: list[HouseOut] = Field(default_factory=list)
+    note: str | None = Field(
+        default=None, description="표의 금액을 그대로 내지 않는 공고의 안내 (#186)"
+    )
 
 
 class NoticeResult(BaseModel):
@@ -162,6 +165,42 @@ def apply_criterion(decision: Decision, c: Criterion) -> None:
         )
 
 
+# 희망 지역과 신청 이력은 자격이 아니라 사용자가 고른 것이라 따로 쓴다.
+# '(지역)'만 쓰면 "사는 곳 때문에 안 된다"로 읽힐 수 있다.
+OWN_CHOICE = {"지역": "희망 지역 밖", "신청이력": "이미 신청한 공고"}
+
+
+def failed_rules(decision: Decision) -> list[Criterion]:
+    """맞지 않는 자격 기준. 사용자가 고른 희망 지역·신청 이력은 뺀다."""
+    return [
+        c
+        for c in decision.eligibility
+        if c.result == "fail" and c.criterion not in OWN_CHOICE
+    ]
+
+
+def why_not(r: NoticeResult, short: bool = False) -> str | None:
+    """넘긴 이유를 기준, 내 조건, 공고문 쪽수로 풀어 쓴다 (#186). '자격 기준에 맞지 않음: 대상'만으로는 알 수 없다."""
+    failed = failed_rules(r.decision)
+    if r.shown or not failed or (r.filtered_reason or "").startswith("신청 마감"):
+        return r.filtered_reason
+    if short:
+        return ", ".join(f"{c.criterion}: {c.rule}" for c in failed)
+    lines = []
+    for c in failed:
+        page = f", 공고문 {c.citation.page}쪽" if c.citation else ""
+        lines.append(f"{c.criterion} 기준: {c.rule} (내 조건: {c.user_value}{page})")
+    return " / ".join(lines)
+
+
+def no_house_text(rent: RentSummary) -> str:
+    """고른 구·시에 집이 없을 때, 집이 어디에 있는지까지 알려 준다."""
+    at = "·".join(list(rent.by_place)[:3])
+    return f"희망 지역({', '.join(rent.places)})에 집이 없음" + (
+        f" (집이 있는 곳: {at})" if at else ""
+    )
+
+
 def judge_open_notices(
     profile: dict | UserProfile,
     today: dt.date | None = None,
@@ -238,24 +277,22 @@ def judge_open_notices(
                     )
                     for h in ok[:3]
                 ],
+                note=hs.rent_note(event),
             )
 
         reason = None
         if closed:
             reason = f"신청 마감 ({event.apply_end[:10]})"
         elif decision.action == "SILENT":
-            # 희망 지역·신청 이력은 자격이 아니라 사용자가 고른 것이라 따로 쓴다.
-            # '(지역)'만 쓰면 "사는 곳 때문에 안 된다"로 읽힐 수 있다.
             failed = [c.criterion for c in decision.eligibility if c.result == "fail"]
-            own = {"지역": "희망 지역 밖", "신청이력": "이미 신청한 공고"}
-            elig = [c for c in failed if c not in own]
+            elig = [c for c in failed if c not in OWN_CHOICE]
             parts = (["자격 기준에 맞지 않음: " + ", ".join(elig)] if elig else []) + [
-                own[c] for c in failed if c in own
+                OWN_CHOICE[c] for c in failed if c in OWN_CHOICE
             ]
             reason = " · ".join(parts) or "자격 기준에 맞지 않음"
         elif rent.known and rent.in_places == 0:
-            reason = f"희망 구·시({', '.join(places)})에 집이 없음"
-        elif rent.known and rent.affordable == 0:
+            reason = no_house_text(rent)
+        elif rent.known and rent.affordable == 0 and not rent.note:
             reason = "월세·보증금 상한 이하인 주택이 없음" + (
                 f" ({', '.join(places)})" if places else ""
             )

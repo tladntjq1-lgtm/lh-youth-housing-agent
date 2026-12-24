@@ -142,12 +142,16 @@ def judge_sh(event: NoticeEvent, profile: UserProfile, retrieved, notice, preche
 
     # 대상: 장학생 공고는 대학·대학원 재학생만
     if s := rules.get("student"):
-        is_student = profile.student_status == "university"
+        # 말하지 않은 사람을 '재학생 아님'으로 거절하지 않고 물어본다 (#186)
+        res, shown = {
+            "university": ("pass", "대학·대학원생"),
+            None: ("unknown", "모름"),
+        }.get(profile.student_status, ("fail", "대학·대학원 재학생 아님"))
         criteria.append(
             crit(
                 "대상",
-                "pass" if is_student else "fail",
-                "대학·대학원생" if is_student else "대학·대학원 재학생 아님",
+                res,
+                shown,
                 s["rule"],
                 s["quote"],
             )
@@ -235,6 +239,7 @@ MISSING = {
     "소득": "세대 월소득",
     "자산": "세대 총자산",
     "자동차": "자동차 가액",
+    "대상": "대학·대학원 재학 여부",
 }
 
 

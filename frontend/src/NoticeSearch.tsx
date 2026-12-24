@@ -514,6 +514,7 @@ function NoticeCard({
             title="집 목록"
             badge={`조건 맞는 집 ${n.rent.affordable}곳 / 전체 ${n.rent.total}곳`}
           >
+            {n.rent.note && <p className="muted small">{n.rent.note}</p>}
             {byPlace.length > 0 && (
               <div className="place-chips">
                 {byPlace.map(([p, k]) => (
