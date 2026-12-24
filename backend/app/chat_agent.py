@@ -796,6 +796,11 @@ class Turn:
                 p.profile.pop("wanted_places", None)
                 p.said = [x for x in p.said if x != p.region_said]
                 p.region_said = None
+            if text is rewrite and not HOME_SAID.search(self.raw) and "home" not in self.conv.pending:
+                # '서울'이라고만 했는데 모델이 '서울 거주'로 옮기면 순위가 달라진다 (#210)
+                for k in ("current_region", "current_place"):
+                    p.profile.pop(k, None)
+                p.said = [x for x in p.said if not x.startswith("사는 곳")]
             if p.region_said:
                 explicit = True
                 heard.append(p.region_said)
@@ -1201,6 +1206,12 @@ RULE_Q = re.compile(
 )
 QUESTION_END = re.compile(r"(?:\?|까|나요|가요|을까요|는지)\s*[?.!~]*\s*$")
 LISTING = re.compile(r"공고(?:가|는|도|를|들)?\s*(?:있|없|보여|찾|알려|뭐)")
+
+
+# 사용자가 사는 곳을 말했다. '살 집', '살고 싶어요'는 희망 지역이다
+HOME_SAID = re.compile(
+    r"살(?:아|고(?!\s*싶)|며|면서|았|던)|삽니다|산다|사는|사세|사시|거주|자취|동네|제\s*집|저희\s*집|이사"
+)
 
 
 def adds_region(text: str) -> bool:

@@ -85,3 +85,20 @@ def test_also_region_is_added(messages, regions, places):
     assert conv.profile["wanted_regions"] == regions
     assert conv.profile.get("wanted_places") == places
     assert [s for s in conv.said.values()] == [conv.region_said]
+
+
+@pytest.mark.parametrize(
+    "raw, rewrite, home",
+    [
+        ("99년생 미혼 서울", "99년생 미혼 서울 거주", None),
+        ("서울에서 살 집 찾아요", "서울 거주", None),
+        ("서울 사는 99년생", "99년생 서울 거주", SEOUL),
+        ("집이 관악구고 거기서 자취해요", "관악구 거주", SEOUL),
+    ],
+)
+def test_model_cannot_add_residence(raw, rewrite, home):
+    """모델이 '서울'을 '서울 거주'로 옮겨도 말하지 않은 거주지는 쓰지 않는다. 거주지는 순위를 바꾼다."""
+    conv = chat_agent.Conversation(id="c", guest=None)
+    chat_agent.Turn(conv, raw).understand(rewrite)
+    assert conv.profile.get("current_region") == home
+    assert any(x.startswith("사는 곳") for x in conv.said.values()) == bool(home)
