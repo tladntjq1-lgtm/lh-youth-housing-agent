@@ -879,9 +879,14 @@ def test_task_once_and_only_for_notice_questions():
         AIMessage(content="", tool_calls=[{"name": "task", "args": {}, "id": "t1"}])
     ]
     assert "task" not in chat_agent.allowed_tools(used, asked)
-    # 모두 '해당 없음'이면 공고문 질문이어도 맡기지 않는다
+    # 모두 '해당 없음'이어도 공고 내용만 물으면 맡긴다 (#181)
     conv.results = [{"action": "SILENT", "pan_id": "a"}]
+    assert "task" in chat_agent.allowed_tools(msgs, asked)
+    # 이번 말에 조건이 있었으면 판정 설명만 한다. 신청할 수 있는 공고가 있을 때는 맡긴다
+    asked.added = ["월소득 250만"]
     assert "task" not in chat_agent.allowed_tools(msgs, asked)
+    conv.results.append({"action": "ACTION", "pan_id": "b"})
+    assert "task" in chat_agent.allowed_tools(msgs, asked)
 
 
 def test_search_capped_at_two(monkeypatch):
