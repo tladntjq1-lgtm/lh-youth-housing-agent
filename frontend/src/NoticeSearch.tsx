@@ -363,6 +363,7 @@ function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
         <div>
           <strong className="ncard-title">{n.title}</strong>
           <div className="facts">
+            <span className="agency">{n.agency ?? 'LH'}</span>
             <span>{SHORT(n.region)}</span>
             <span>{n.supply_type}</span>
             {n.apply_end && <span>{dday(n.apply_end, today)}</span>}
@@ -461,7 +462,7 @@ function NoticeCard({ n, today }: { n: OpenNotice; today: string }) {
       </div>
       {n.detail_url && (
         <a className="source" href={n.detail_url} target="_blank" rel="noreferrer">
-          LH 공고 원문 보기 ↗
+          {n.agency ?? 'LH'} 공고 원문 보기 ↗
         </a>
       )}
     </li>

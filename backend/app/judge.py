@@ -71,6 +71,34 @@ def precheck(event: NoticeEvent, profile: UserProfile) -> list[Criterion]:
     return out
 
 
+# 규칙 종류별 판정 모듈. LH 판정 코드로 안 되는 공고만 따로 둔다.
+KIND_JUDGES = {"happy_housing": ("judge_happy", "judge_happy")}
+
+
+def judge_for(event: NoticeEvent, rules: dict):
+    """기본 판정 대신 쓸 판정 함수. 없으면 None (#113).
+
+    1) 규칙 종류(rules.kind)에 등록된 모듈 (행복주택 등)
+    2) LH가 아닌 기관은 app/judge_<기관>.py가 있으면 그 안의 judge_<기관>
+       (judge_sh.py의 judge_sh, judge_gh.py의 judge_gh). 파일만 추가하면 쓰인다.
+    둘 다 없으면 LH 기본 판정을 쓴다. 판정 함수는 judge_happy와 같은 인자를 받는다:
+    (event, profile, retrieved, notice, precheck) -> Judgement
+    """
+    import importlib
+    import importlib.util
+
+    target = KIND_JUDGES.get(rules.get("kind", ""))
+    agency = (event.agency or "LH").lower()
+    if target is None and agency != "lh":
+        name = f"judge_{agency}"
+        if importlib.util.find_spec(f"{__package__}.{name}") is not None:
+            target = (name, name)
+    if target is None:
+        return None
+    module = importlib.import_module(f"{__package__}.{target[0]}")
+    return getattr(module, target[1])
+
+
 def judge(
     event: NoticeEvent,
     profile: UserProfile,
@@ -81,10 +109,9 @@ def judge(
     없으면 사람이 정리한 data/manual 규칙을 쓴다."""
     notice = notice or load_notice(event.pan_id)
     rules = notice["rules"]
-    if rules.get("kind") == "happy_housing":
-        from .judge_happy import judge_happy
-
-        return judge_happy(event, profile, retrieved, notice, precheck)
+    special = judge_for(event, rules)
+    if special is not None:
+        return special(event, profile, retrieved, notice, precheck)
     missing: list[str] = []
 
     def evidence(quote: str) -> Citation | None:
