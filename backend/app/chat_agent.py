@@ -98,7 +98,7 @@ FIELDS: dict[str, tuple[str, str, str]] = {
     "dual": ("맞벌이 여부", "부부 모두 소득이 있나요(맞벌이)?", "맞벌이|외벌이"),
     "income": ("월소득", "한 달 소득이 얼마인가요?", "소득 250"),
     "assets": ("총자산", "총자산이 얼마인가요?", "자산 3000"),
-    "car": ("자동차", "자동차가 있으면 차량가액이 얼마인가요?", "차 0"),
+    "car": ("자동차", "자동차가 있나요? 있으면 차값(차량가액)이 얼마인가요?", "차 없음"),
     "parents": (
         "부모 정보",
         "부모님 가구원 수와 월소득, 자산을 알려 주실래요?",
@@ -700,6 +700,12 @@ class Turn:
 
     def _with_context(self, text: str) -> str:
         """'3000'처럼 숫자만 답하면, 되물은 돈 항목이 하나일 때 그 이름을 붙인다."""
+        # 차를 물었을 때의 '있어요', '없어', '0' (#222)
+        if self.conv.pending == ["car"]:
+            if re.fullmatch(r"(?:차\s*)?(?:없\S*|아니요?|아뇨|[xX])[.!~]*|0", text):
+                return "차 없음"
+            if re.fullmatch(r"(?:차\s*)?(?:있\S*|네|넵|예|응)[.!~]*", text):
+                return "차 있음"
         money = [f for f in self.conv.pending if f in MONEY_PREFIX]
         if len(money) == 1 and re.fullmatch(r"[\d,]+\s*(만\s*원?|원)?", text):
             return MONEY_PREFIX[money[0]] + text
@@ -822,6 +828,10 @@ class Turn:
                 self.conv.region_said = p.region_said
                 if "wanted_places" not in p.profile:
                     self.conv.profile.pop("wanted_places", None)
+            if self.conv.profile.get("car_value") and p.profile.get("car_value", 0) is None:
+                # 차값을 이미 아는데 '차 있어요'라고 또 말해도 값을 지우지 않는다 (#222)
+                p.profile.pop("car_value")
+                p.said = [x for x in p.said if not x.startswith("차 있음")]
             if p.today != self.today:
                 self.today = self.conv.today = p.today
             for k, v in p.profile.items():
@@ -834,7 +844,9 @@ class Turn:
                 self.conv.profile[k] = v
             for s in p.said:
                 # '청약통장 없음' 뒤에 '있음'이라고 고치면 앞의 말을 바꾼다
-                key = "청약통장" if s.startswith("청약통장") else re.sub(r"[\d,.]+", "#", s)
+                # '차 없음' 뒤의 '차 1,500만'도 같다 (#222)
+                same = re.match(r"청약통장|(?:부모 )?(?:월소득|자산|차)(?=\s)", s)
+                key = same.group() if same else re.sub(r"[\d,.]+", "#", s)
                 if self.conv.said.get(key) != s:
                     self.conv.said[key] = s
                     if s not in added:
@@ -1143,7 +1155,7 @@ def build_tools(turn: Turn) -> list:
     def understand_conditions(rewrite: str = "") -> str:
         """사용자의 이번 메시지에서 조건(출생 연도, 혼인, 자녀, 맞벌이, 무주택, 소득, 자산, 자동차, 부모, 지역, 대학생, 성별, 청약통장)을
         코드로 읽어 대화 조건에 더한다. 사용자의 말이 표준 형식과 다르면 rewrite에 표준 형식으로 옮겨 적는다.
-        표준 형식 예: '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주'.
+        표준 형식 예: '99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주'.
         부부면 '2023년 5월 혼인신고 자녀 1명 막내 2025년 3월생 맞벌이', 결혼 전이면 '예비신혼부부'. 사는 곳은 '거주'를 붙이고,
         청약통장은 '청약통장 있음' 또는 '청약통장 없음'으로 적는다. 지역 이름만 쓰는 것은 '그 지역 공고만 보기'다. 숫자는 사용자가 쓴 그대로 쓰고,
         사용자가 말하지 않은 조건이나 숫자는 넣지 않는다."""
@@ -1396,7 +1408,7 @@ PROMPT = """너는 LH·SH 청년 임대 공고 대화 비서의 조정자다. �
 
 메시지마다 이렇게 한다.
 1. 조건이 담긴 메시지면 write_todos로 할 일(조건 해석, 공고 찾기·판정, 되묻기 또는 설명)을 적고, 같은 응답에서 understand_conditions를 부른다.
-   사용자의 말이 표준 형식('99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주')과 다르면 rewrite에 옮겨 적는다. 숫자는 사용자가 쓴 그대로 쓴다.
+   사용자의 말이 표준 형식('99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주')과 다르면 rewrite에 옮겨 적는다. 숫자는 사용자가 쓴 그대로 쓴다.
    사는 곳은 '서울 거주'처럼 '거주'를 붙인다. 지역 이름만 쓰면 '그 지역 공고만 보기'가 되므로, 사용자가 그 지역 공고만 원한다고 말할 때만 지역 이름만 쓴다.
 2. 조건을 알아들었으면 find_and_judge_notices를 부른다.
 3. 결과의 ask_needed가 있으면 ask_user로 쉬운 질문 하나를 만든다.
@@ -1513,11 +1525,19 @@ def ask_event(conv: Conversation, fields: list[str], q: str | None = None) -> di
             "fields": ["approve"],
             "examples": APPROVE_EXAMPLES,
         }
+    examples = combined_examples(fields)
+    if "car" in fields and "car_value" in conv.profile:
+        # 차가 있다고 했으니 차값만 묻는다 (#222)
+        examples = [x.replace("차 없음", "차 1500") for x in examples]
+        if fields == ["car"]:
+            q = "차값(차량가액)이 얼마인가요?"
+        elif not q:
+            q = code_question(fields, conv.results).replace("자동차", "차값(차량가액)")
     return {
         "type": "ask",
         "question": q or code_question(fields, conv.results),
         "fields": fields,
-        "examples": combined_examples(fields),
+        "examples": examples,
     }
 
 
@@ -1641,6 +1661,33 @@ def code_reply(
     del conv.history[:-MAX_TURNS_KEPT]
 
 
+def unclear_car(turn: Turn) -> list[str]:
+    """'차 0', '차 O'라고 한 사람('나', '부모'). 있다는 말인지 없다는 말인지 알 수 없다 (#222)."""
+    return kakao.parse(turn.message, turn.today).car_unclear
+
+
+def ask_car_again(conv: Conversation, turn: Turn, who: list[str]) -> Iterator[dict]:
+    """다른 조건은 알아듣고, 차는 '차 있음'이나 '차 없음'으로 다시 말해 달라고 한다."""
+    turn.understand()
+    conv.user_texts.append(turn.raw)
+    yield from (e for e in turn.drain() if e["type"] != "message")
+    heard = f"알아들은 조건: {' · '.join(turn.added)}. " if turn.added else ""
+    final = heard + "차는 있다는 말인지 없다는 말인지 헷갈려서 아직 판정하지 않았어요."
+    names = ["부모 차" if w == "부모" else "차" for w in who]
+    question = " ".join(
+        f"{'부모님 차가' if n == '부모 차' else '차가'} 있나요, 없나요?" for n in names
+    ) + f" '{names[0]} 있음'이나 '{names[0]} 없음'으로 다시 말해 주세요."
+    examples = [f"{n} {x}" for n in names for x in ("없음", "있음")]
+    if len(names) > 1:
+        examples.insert(0, " ".join(f"{n} 없음" for n in names))
+    conv.pending = ["car"] if names == ["차"] else ["parents"]
+    conv.last_check = {"proposal": "", "final": final, "overrides": ["CAR_UNCLEAR"]}
+    yield {"type": "message", "text": final}
+    yield {"type": "ask", "question": question, "fields": conv.pending, "examples": examples}
+    conv.history.append((turn.raw, f"{final}\n{question}"))
+    del conv.history[:-MAX_TURNS_KEPT]
+
+
 def other_notice_answer(raw: str, today: dt.date) -> str | None:
     """'직접 확인' 공고의 내용을 물었을 때의 답 (#218). 공고문을 읽어 두지 않아 원문 주소를 준다."""
     if not only_contents(raw):
@@ -1689,6 +1736,9 @@ def run_turn(
         yield from code_reply(conv, message.strip(), other, "열린 공고 목록을 확인했어요", "OTHER_NOTICE")
         return
     turn = Turn(conv, message)
+    if (who := unclear_car(turn)) and not (HYPO.search(turn.raw) and conv.results):
+        yield from ask_car_again(conv, turn, who)
+        return
     conv.user_texts.append(turn.raw)
     agent = build_agent(model, turn)
     started = time.monotonic()

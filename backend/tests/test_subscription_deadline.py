@@ -9,7 +9,7 @@ from app.contracts import UserProfile
 from app.open_notices import judge_open_notices
 
 DAY = dt.date(2026, 12, 15)
-LINE = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주"
+LINE = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주"
 
 
 @pytest.mark.parametrize(

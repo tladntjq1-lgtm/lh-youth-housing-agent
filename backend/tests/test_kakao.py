@@ -19,7 +19,7 @@ def age_on(birth: str, day: dt.date) -> int:
 
 
 def test_reads_one_line_conditions():
-    p = kakao.parse("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기", TODAY)
+    p = kakao.parse("27세 미혼 무주택 월소득 250 자산 3000 차 없음 서울 경기", TODAY)
     prof = p.profile
     assert age_on(prof["birth_date"], dt.date(2026, 12, 3)) == 27
     assert age_on(prof["birth_date"], TODAY) == 27
@@ -102,7 +102,7 @@ def test_student_words(text, status):
 
 def test_not_homeless_is_silent():
     text = text_of(
-        skill("27세 미혼 무주택x 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")
+        skill("27세 미혼 무주택x 월소득 250 자산 3000 차 없음 서울 경기 기준 12/15")
     )
     assert "유주택" in text and "신청할 수 있어요" not in text
     assert "무주택" in text  # 넘긴 이유
@@ -132,7 +132,7 @@ def test_birth_year_and_reference_date():
 
 def test_misread_words_are_not_conditions():
     """#98 '1세대'는 나이가 아니고, '0인 가구'는 버리고, '주차'는 자동차가 아니다."""
-    p = kakao.parse("무주택 1세대 미혼 월소득 250 자산 3000 차 0 서울", TODAY)
+    p = kakao.parse("무주택 1세대 미혼 월소득 250 자산 3000 차 없음 서울", TODAY)
     assert "birth_date" not in p.profile and "나이(예: 99년생)" in p.missing
     p = kakao.parse("0인 가구 99년생 부모 0명 서울", TODAY).profile
     assert p.get("household_size", 1) == 1 and "household_size" not in p["parents"]
@@ -144,7 +144,7 @@ def test_misread_words_are_not_conditions():
 def test_lists_missing_conditions():
     p = kakao.parse("27세 서울", TODAY)
     assert p.missing == ["혼인 여부", "무주택 여부", "월소득", "자산", "자동차"]
-    assert kakao.parse("대학생 미혼 무주택 소득 0 자산 0 차 0", TODAY).missing == []
+    assert kakao.parse("대학생 미혼 무주택 소득 0 자산 0 차 없음", TODAY).missing == []
 
 
 def test_nothing_understood():
@@ -196,7 +196,7 @@ def text_of(out: dict) -> str:
 
 def test_skill_answers_condition_search():
     text = text_of(
-        skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15")
+        skill("27세 미혼 무주택 월소득 250 자산 3000 차 없음 서울 경기 기준 12/15")
     )
     # 청년 매입임대 2, 서울 기숙사형, 부천 행복주택. 구리 기숙사형은 남성전용이라 성별을 물어본다.
     assert "신청할 수 있어요 (4)" in text and len(text) <= 1000
@@ -210,7 +210,7 @@ def test_skill_answers_condition_search():
 
 def test_skill_college_student():
     text = text_of(
-        skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15")
+        skill("대학생 21살 미혼 무주택 소득 0 자산 300 차 없음 서울 기준 12/15")
     )
     # 서울 청년 매입임대, 서울 기숙사형, SH 특화형 매입임대(대학생 장학생, #114)
     assert "신청할 수 있어요 (3)" in text
@@ -243,7 +243,7 @@ def test_skill_bad_body_still_answers():
 
 
 def test_skill_shows_ranks_and_asks_parents_when_over_rank3():
-    text = text_of(skill("27세 미혼 무주택 월소득 650 자산 3000 차 0 서울 기준 12/15"))
+    text = text_of(skill("27세 미혼 무주택 월소득 650 자산 3000 차 없음 서울 기준 12/15"))
     assert "확인이 더 필요해요" in text
     assert "순위 1✗ 2? 3✗" in text
     assert "부모 소득" in text
@@ -252,8 +252,8 @@ def test_skill_shows_ranks_and_asks_parents_when_over_rank3():
 def test_skill_family_gets_rank2():
     text = text_of(
         skill(
-            "27세 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 "
-            "부모 차 0 서울 기준 12/15"
+            "27세 미혼 무주택 월소득 650 자산 3000 차 없음 부모 2인 부모 소득 100 부모 자산 0 "
+            "부모 차 없음 서울 기준 12/15"
         )
     )
     assert "신청할 수 있어요 (1)" in text and "2순위" in text
@@ -261,7 +261,7 @@ def test_skill_family_gets_rank2():
 
 
 def test_skill_region_reason_is_wanted_region():
-    text = text_of(skill("27세 미혼 무주택 월소득 250 자산 3000 차 0 서울 기준 12/15"))
+    text = text_of(skill("27세 미혼 무주택 월소득 250 자산 3000 차 없음 서울 기준 12/15"))
     assert "희망 지역 밖" in text
 
 
@@ -299,7 +299,7 @@ def test_birth_year_forms(text, frm, until, said):
 def test_every_region_is_covered():
     """전국 공고를 다루므로 '아직 다루지 않아요'라고 하지 않는다 (#166)."""
     text = text_of(
-        skill("99년생 미혼 무주택 월소득 250 자산 3000 차 0 인천 서울 기준 12/15")
+        skill("99년생 미혼 무주택 월소득 250 자산 3000 차 없음 인천 서울 기준 12/15")
     )
     assert "다루지 않아요" not in text
 

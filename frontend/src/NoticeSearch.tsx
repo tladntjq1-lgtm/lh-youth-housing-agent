@@ -305,14 +305,14 @@ function kakaoLine(f: Form, day: string, today: string): string {
   if (Number(f.household_size) > 1) out.push(`${f.household_size}인 가구`)
   if (f.income.trim()) out.push(`월소득 ${f.income.trim()}`)
   if (f.assets.trim()) out.push(`자산 ${f.assets.trim()}`)
-  if (f.car.trim()) out.push(`차 ${f.car.trim()}`)
+  if (f.car.trim()) out.push(Number(f.car) ? `차 ${f.car.trim()}` : '차 없음')
   const welfare = { basic_livelihood: '수급자', near_poverty: '차상위', single_parent: '한부모' }
   if (f.welfare_status !== 'none') out.push(welfare[f.welfare_status])
   if (f.parents) {
     if (f.p_size.trim()) out.push(`부모 ${f.p_size.trim()}인`)
     if (f.p_income.trim()) out.push(`부모 소득 ${f.p_income.trim()}`)
     if (f.p_assets.trim()) out.push(`부모 자산 ${f.p_assets.trim()}`)
-    if (f.p_car.trim()) out.push(`부모 차 ${f.p_car.trim()}`)
+    if (f.p_car.trim()) out.push(Number(f.p_car) ? `부모 차 ${f.p_car.trim()}` : '부모 차 없음')
   }
   const home = f.current_place || (f.current_region ? SHORT(f.current_region) : '')
   if (home) out.push(`${home} 거주`)
@@ -669,17 +669,17 @@ function Section({
 }
 
 const ONE_LINE_EXAMPLES: [string, string][] = [
-  ['99년생 청년', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 서울 경기'],
+  ['99년생 청년', '99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주 서울 경기'],
   [
     '3인 가족 2순위',
-    '99년생 미혼 무주택 월소득 650 자산 3000 차 0 부모 2인 부모 소득 100 부모 자산 0 부모 차 0 서울 경기',
+    '99년생 미혼 무주택 월소득 650 자산 3000 차 없음 부모 2인 부모 소득 100 부모 자산 0 부모 차 없음 서울 경기',
   ],
   [
     '대학생',
-    '05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
+    '05년생 대학생 미혼 무주택 소득 0 자산 300 차 없음 부모 2인 부모 소득 300 부모 자산 5000 부모 차 없음 서울 거주 서울 경기',
   ],
-  ['종로구만', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
-  ['신혼부부', '2024년 5월 혼인신고 자녀 없음 맞벌이 무주택 월소득 400 자산 10000 차 0 충북'],
+  ['종로구만', '99년생 미혼 무주택 월소득 250 자산 3000 차 없음 종로구 월세 60'],
+  ['신혼부부', '2024년 5월 혼인신고 자녀 없음 맞벌이 무주택 월소득 400 자산 10000 차 없음 충북'],
 ]
 
 // ---------- 화면 ----------
@@ -850,7 +850,7 @@ export default function NoticeSearch({
               maxLength={300}
               value={line}
               onChange={(e) => setLine(e.target.value)}
-              placeholder="예: 99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 거주 구로구 경기"
+              placeholder="예: 99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주 구로구 경기"
             />
             <button type="submit" className="wide" disabled={busy || !line.trim()}>
               {busy ? '찾는 중…' : '알아듣고 찾기'}

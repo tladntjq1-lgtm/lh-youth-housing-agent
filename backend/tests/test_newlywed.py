@@ -237,7 +237,7 @@ def test_parse_family():
 
 
 def test_parse_single_youth_is_unchanged():
-    p = read("99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울")
+    p = read("99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울")
     assert p["is_married"] is False and not p["marriage_planned"]
     assert "children_count" not in p and "marriage_date" not in p
 

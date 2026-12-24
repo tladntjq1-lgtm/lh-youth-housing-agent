@@ -57,8 +57,8 @@ def find_regions(t: str) -> list[str]:
         t = t.replace(full, short)
     return list(dict.fromkeys(full for short, full in REGIONS.items() if short in t))
 
-EXAMPLE = "99년생 미혼 무주택 월소득 250 자산 3000 차 0 서울 경기 기준 12/15"
-EXAMPLE_STUDENT = "05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 서울 기준 12/15"
+EXAMPLE = "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 경기 기준 12/15"
+EXAMPLE_STUDENT = "05년생 대학생 미혼 무주택 소득 0 자산 300 차 없음 서울 기준 12/15"
 
 # ---------- 한 줄 조건 읽기 ----------
 
@@ -109,6 +109,7 @@ class Parsed:
     near: bool = False  # '주변 공고'를 물었다 (#184)
     near_place: str | None = None  # 그 가운데 구·시. 이 이름이 든 공고를 앞에 둔다
     region_said: str | None = None  # said 가운데 희망 지역을 적은 말
+    car_unclear: list[str] = field(default_factory=list)  # '차 0'이라고 한 사람: '나', '부모' (#222)
 
     @property
     def understood(self) -> bool:
@@ -279,6 +280,31 @@ def _family(t: str, ref: dt.date, prof: dict, said: list[str]) -> str:
         prof["housing_benefit"] = True
         said.append("주거급여")
     return t
+
+
+# '차 0'은 '0원'인지 'O(있음)'인지 알 수 없다. 짐작하지 않고 다시 묻는다 (#222)
+CAR = r"(?<![가-힣])(부모(?:님)?\s*)?(?:자동차|차량|자가용|차)(?:는|은|가|도)?\s*:?\s*"
+CAR_UNCLEAR = re.compile(CAR + r"(?:0(?![\d,.]|\s*(?:원|만|대|억))|[Oo○](?![A-Za-z])|ㅇ(?![가-힣ㄱ-ㅎㅏ-ㅣ]))")
+# '차 있음', '차 1대', '차 있는데 1500'. '차 있어도 돼?'는 차가 있다는 말이 아니다
+CAR_YES = re.compile(
+    CAR + r"(?:(?:[1-9]|한|두|세)\s*대(?!\s*도?\s*없)(?:\s*있[가-힣]*)?|(?:있|보유|소유)(?!어도|으면|다면|해도|하면|을|는지|나요|[가-힣]*\s*\?)[가-힣]*)"
+    r"(?:\s*,?\s*(\d[\d,]*\s*(?:만\s*원?|원)|\d{3,}(?!\d|\s*(?:년|명|인))))?"
+)
+CAR_HELP = "차 있음·차 없음으로 써 주세요"
+
+
+def _car(t: str, prof: dict, said: list[str], unclear: list[str]) -> str:
+    """차가 있는지 읽는다. 있다는데 차값을 모르면 값을 비워(None) 둔다."""
+    for m in list(CAR_UNCLEAR.finditer(t)):
+        unclear.append("부모" if m.group(1) else "나")
+    t = CAR_UNCLEAR.sub(" ", t)
+    t = re.sub(rf"({CAR})(?:한|1)\s*대도\s*(?=없)", r"\1", t)
+    for m in list(CAR_YES.finditer(t)):
+        who = "부모 " if m.group(1) else ""
+        value = AMOUNT.match(m.group(2)) if m.group(2) else None
+        (prof["parents"] if who else prof)["car_value"] = money(value) if value else None
+        said.append(f"{who}차 {man(money(value))}" if value else f"{who}차 있음(차값 모름)")
+    return CAR_YES.sub(" ", t)
 
 
 # 부모님 이야기만 한 말 (#220). '부모님 두 분이고 소득 300 자산 1억'의 소득은 내 소득이 아니다
@@ -473,6 +499,9 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["household_size"] = n
         said.append(f"{n}인 가구")
 
+    unclear: list[str] = []
+    t = _car(t, prof, said, unclear)
+
     # 돈: 소득, 자산, 차, 월세, 보증금. '차 없음'은 0.
     for pat, key, name in MONEY_FIELDS:
         for m in re.finditer(rf"(부모\s*(?:의\s*)?)?(?:{pat})\s*:?\s*", t):
@@ -498,6 +527,7 @@ def parse(text: str, today: dt.date) -> Parsed:
 
     if _only_parents(text):
         _move_to_parents(text, prof, said)
+        unclear = ["부모"] if unclear else []
 
     # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
     # '제주도에서 살고 싶어요'는 희망 지역이다
@@ -576,8 +606,14 @@ def parse(text: str, today: dt.date) -> Parsed:
         ("total_assets", "자산"),
         ("car_value", "자동차"),
     ):
-        if key not in prof:
+        if key == "car_value" and "나" in unclear:
+            missing.append(f"자동차({CAR_HELP})")
+        elif key == "car_value" and key in prof and prof[key] is None:
+            missing.append("차값(예: 차 1500)")
+        elif key not in prof:
             missing.append(name)
+    if "부모" in unclear:
+        missing.append(f"부모님 차(부모 {CAR_HELP})")
     if near and "wanted_regions" not in prof:
         missing.insert(0, "사는 곳(예: 청주 거주)")
     return Parsed(
@@ -588,6 +624,7 @@ def parse(text: str, today: dt.date) -> Parsed:
         near=near,
         near_place=near_place,
         region_said=region_said,
+        car_unclear=list(dict.fromkeys(unclear)),
     )
 
 
