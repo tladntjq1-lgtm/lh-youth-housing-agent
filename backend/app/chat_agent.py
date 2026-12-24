@@ -833,7 +833,7 @@ class Turn:
         if self.conv.near and not explicit and home:
             # '주변 공고 보여줘'만 말했거나, 사는 곳을 나중에 말하거나 고쳤다
             place = self.conv.profile.get("current_place")
-            if place and SIDO_OF[place] != home:
+            if place and SIDO_OF.get(place) != home:
                 place = None
             s = kakao.near_label([home], place)
             if s != self.conv.region_said:

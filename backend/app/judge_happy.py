@@ -7,6 +7,7 @@
   사는 곳을 모르면 자격 판정은 하고 순위만 비워 둔다 (3순위도 신청할 수 있으므로 보류하지 않는다).
   "2, 3순위는 모집하지 않음"인 공고(rank1_only, #164)는 다르다. 1순위 지역에 살지 않으면 보류한다.
   직장이나 대학이 그 지역이어도 1순위라서 사는 곳만으로 안 된다고 하지는 않는다.
+  한 공고에 단지가 여럿이고 1순위 지역이 다르면(complexes, #214) 단지마다 순위를 말한다.
 - 신혼부부·한부모·고령자·주거급여수급자 계층은 아직 판정하지 않고 안내만 한다.
 """
 
@@ -42,19 +43,35 @@ def _overall(results: list[str]) -> str:
     return "unknown" if "unknown" in results else "pass"
 
 
-def residence_rank(rules: dict, profile: UserProfile) -> int | None:
-    """사는 곳으로 정하는 순위. 모르면 None."""
-    r = rules["residence_rank"]
+def _rank_in(area: dict, rank2: list[str], profile: UserProfile) -> int | None:
     region, place = profile.current_region, profile.current_place
     if region is None:
         return None
-    if region in r["rank1_sidos"] or (place and place in r["rank1_places"]):
+    # 동구·서구처럼 여러 시에 있는 이름은 '전남광주통합특별시 동구'로 적혀 있다 (#214)
+    if region in area["rank1_sidos"] or (
+        place and {place, f"{region} {place}"} & set(area["rank1_places"])
+    ):
         return 1
-    if not place and region in {SIDO_OF.get(p) for p in r["rank1_places"]}:
+    sidos = {SIDO_OF.get(p) or p.split()[0] for p in area["rank1_places"]}
+    if not place and region in sidos:
         return None  # 같은 도인데 시를 모르면 1순위인지 가를 수 없다
-    if region == r["rank2_sido"]:
+    if region in rank2:
         return 2 if place else None
     return 3
+
+
+def complex_ranks(rules: dict, profile: UserProfile) -> dict[str, int | None]:
+    """단지마다 1순위 지역이 다른 공고의 (단지 이름, 순위). 단지가 하나거나 지역이 같으면 이름은 ""."""
+    r = rules["residence_rank"]
+    rank2 = r.get("rank2_sidos") or [r["rank2_sido"]]
+    areas = r.get("complexes") or [{**r, "name": ""}]
+    return {a["name"]: _rank_in(a, rank2, profile) for a in areas}
+
+
+def residence_rank(rules: dict, profile: UserProfile) -> int | None:
+    """사는 곳으로 정하는 순위. 모르거나 단지마다 다르면 None."""
+    ranks = set(complex_ranks(rules, profile).values())
+    return ranks.pop() if len(ranks) == 1 else None
 
 
 def other_groups(p: UserProfile, published_at: str) -> list[str]:
@@ -307,11 +324,14 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
             ]
 
     # 사는 곳 순위
+    ranks = complex_ranks(rules, profile)
     rank = residence_rank(rules, profile)
+    differ = len(set(ranks.values())) > 1 and None not in ranks.values()
     rr = rules["residence_rank"]
     for c in checks:
         c.rank = rank or 0
-    if only := rr.get("rank1_only"):
+    only = rr.get("rank1_only")
+    if only and not (differ and 1 in ranks.values()):
         home = profile.current_place or profile.current_region
         criteria.append(
             crit(
@@ -348,6 +368,12 @@ def judge_happy(event: NoticeEvent, profile: UserProfile, retrieved, notice, pre
         if rank
         else "사는 곳을 알려 주면 순위(1~3)를 알려 드려요"
     )
+    if differ:
+        each = ", ".join(
+            f"{n} {r}순위" if r == 1 or not only else f"{n} 모집 안 함"
+            for n, r in ranks.items()
+        )
+        reason_rank = f"단지마다 순위가 달라요: {each}"
     if action == "ACTION":
         reason = f"{chosen.group} 자격 충족 · {reason_rank}"
     elif action == "SILENT":

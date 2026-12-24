@@ -108,6 +108,10 @@ SECTION_HEAD = {
 }
 
 
+# 신혼부부 계층이 없는 공고에서 청년 계층이 끝나는 자리: 다른 계층의 제목이나 '4. 공급일정'
+NEXT_HEAD = re.compile(r"^\s*(?:\d-\d\.\s*(?!대학생|청년)[가-힣]|[4-9]\.\s+[가-힣])", re.MULTILINE)
+
+
 def group_pages(chunks: list[dict]) -> dict[str, tuple[int, int]]:
     """계층마다 (첫 쪽, 끝 쪽). '3-1. 대학생 계층' 같은 제목으로 찾는다. 제목을 못 찾은 계층은 없다."""
     first: dict[str, int] = {}
@@ -115,6 +119,14 @@ def group_pages(chunks: list[dict]) -> dict[str, tuple[int, int]]:
         for key, pat in SECTION_HEAD.items():
             if key not in first and pat.search(_sq(c["text"])):
                 first[key] = c["page"]
+    if "youth" in first and "newlywed" not in first:
+        later = [
+            c["page"]
+            for c in chunks
+            if c["page"] >= first["youth"] and NEXT_HEAD.search(c["text"])
+        ]
+        if later:
+            first["newlywed"] = min(later)
     out = {}
     for key, nxt in (("university", "youth"), ("youth", "newlywed")):
         if key in first and nxt in first and first[key] <= first[nxt]:
@@ -159,11 +171,14 @@ class HappyChecked(Checked):
             self.reject(field, "공고문에서 이 계층의 자리를 찾지 못함", quote)
             return None
         first, last = self.ranges[group]
-        found = find_quote(self.pan_id, self.chunks, quote)
-        if found and not first <= found.page <= last:
-            self.reject(field, f"다른 계층의 문장 ({found.page}쪽)", quote)
-            return None
-        return self.page(field, quote, *ok, **kw)
+        # 같은 표가 앞쪽의 공통 설명에도 있을 수 있다. 계층 안에도 있으면 그 자리로 본다 (#214)
+        inside = [c for c in self.chunks if first <= c["page"] <= last]
+        if not find_quote(self.pan_id, inside, quote):
+            if found := find_quote(self.pan_id, self.chunks, quote):
+                self.reject(field, f"다른 계층의 문장 ({found.page}쪽)", quote)
+                return None
+            inside = None
+        return self.page(field, quote, *ok, chunks=inside, **kw)
 
 
 def _short(name: str) -> str:

@@ -6,7 +6,7 @@ import { getConfig, mailSearch, parseConditions, searchNotices } from './api'
 import MailBox from './MailBox'
 import Chat from './Chat'
 import { dday, seoulToday } from './format'
-import { PLACES, REGIONS, SHORT, sidoOf } from './places'
+import { homePlaces, PLACES, REGIONS, SHORT, sidoOf } from './places'
 import type {
   Criterion,
   Example,
@@ -1192,11 +1192,11 @@ export default function NoticeSearch({
                   <span>사는 구·시</span>
                   <select
                     value={form.current_place}
-                    disabled={!PLACES[form.current_region]?.length}
+                    disabled={!homePlaces(form.current_region).length}
                     onChange={(e) => set('current_place', e.target.value)}
                   >
                     <option value="">모름</option>
-                    {(PLACES[form.current_region] ?? []).map((p) => (
+                    {homePlaces(form.current_region).map((p) => (
                       <option key={p}>{p}</option>
                     ))}
                   </select>

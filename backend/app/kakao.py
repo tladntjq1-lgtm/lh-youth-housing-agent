@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from . import cautions, nearby, plain
 from .nearby import asks_nearby
-from .places import HONAM, SIDO_OF, find_places
+from .places import HONAM, SHARED, SIDO_OF, find_places
 
 log = logging.getLogger(__name__)
 
@@ -463,16 +463,19 @@ def parse(text: str, today: dt.date) -> Parsed:
         start = home.start()
         at = find_places(word)
         sido = _sido(word)
+        gu = ""
         before = re.search(r"([가-힣]+)\s*$", t[:start])
         if not (at or sido) and before and re.search(r"[구군동읍면리]$", word):
             # '청주시 흥덕구 사는데', '대전 서구 살아': 앞의 시·도나 시로 읽는다 (#184)
             at, sido = find_places(before.group(1)), _sido(before.group(1))
             start = before.start()
+            if sido and not at and word in SHARED.get(sido, []):
+                gu = word  # '광주 동구 거주': 순위 지역을 구로 적는 공고가 있다 (#214)
         if at or sido:
             prof["current_region"] = SIDO_OF[at[0]] if at else sido
-            if at:
-                prof["current_place"] = at[0]
-            said.append(f"사는 곳 {at[0] if at else SHORT[sido]}")
+            if at or gu:
+                prof["current_place"] = at[0] if at else gu
+            said.append(f"사는 곳 {at[0] if at else f'{SHORT[sido]} {gu}'.strip()}")
             t = t[:start] + " " + t[home.end() :]
             break
 
@@ -488,7 +491,9 @@ def parse(text: str, today: dt.date) -> Parsed:
         # '청주 사는데 주변 공고', '청주 근처 공고': 그 시·도 전체를 보고 청주 공고를 앞에 둔다 (#184)
         near_place = places[0] if places else None
         if not regions and "current_region" in prof:
-            regions, near_place = [prof["current_region"]], prof.get("current_place")
+            # '동구'만으로는 어느 시인지 모르므로 여러 시에 있는 이름은 시·도로 찾는다
+            at = prof.get("current_place")
+            regions, near_place = [prof["current_region"]], at if at in SIDO_OF else None
         if regions:
             prof["wanted_regions"] = regions
             region_said = near_label(regions, near_place)

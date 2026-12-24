@@ -208,8 +208,9 @@ class Checked:
         *values_ok: bool,
         slots_ok: bool = True,
         rank_ok: bool = True,
+        chunks: list[dict] | None = None,
     ) -> int | None:
-        c = find_quote(self.pan_id, self.chunks, quote)
+        c = find_quote(self.pan_id, chunks or self.chunks, quote)
         reason = None
         if c is None:
             reason = "공고문에 없는 문장"

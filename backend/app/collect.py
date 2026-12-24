@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import cautions
+from . import cautions, happy_read
 from .agents import tools as agent_tools
 from .agents.rules import missing_rules
 from .config import MANUAL_DIR
@@ -107,9 +107,25 @@ def make_draft(conn, event: dict, research=None) -> dict:
     dropped_file = rules_file.with_name("rejected.json")
     dropped = json.loads(dropped_file.read_text(encoding="utf-8"))
     rules_file.unlink()
-    rules["facts"] = cautions.read(store.all_chunks(conn, pan_id, version))
+    chunks = store.all_chunks(conn, pan_id, version)
+    if happy:
+        rules, dropped = happy_read.fill(rules, dropped, chunks, event["published_at"])
+    rules["facts"] = cautions.read(chunks)
     store.save_draft(conn, pan_id, version, rules, dropped)
     return rules
+
+
+def refill(conn, event: dict, old: dict) -> dict:
+    """있던 행복주택 초안의 빠진 항목을 모델 없이 채운다 (#214). 돌려주는 값은 get_rules와 같은 모양."""
+    pan_id, version = event["pan_id"], event["version"]
+    rules, dropped = happy_read.fill(
+        old["rules"], old["dropped"], store.all_chunks(conn, pan_id, version), event["published_at"]
+    )
+    if rules["rules"] == old["rules"]["rules"]:
+        return old
+    store.save_draft(conn, pan_id, version, rules, dropped)
+    print(f"  빠진 항목을 채움, 남은 항목: {missing_rules(rules) or '없음'}")
+    return {**old, "rules": rules, "dropped": dropped}
 
 
 def other_agencies(
@@ -174,10 +190,21 @@ def run(
             if again:
                 print("  공고문을 새 방법으로 다시 읽음")
             old = store.get_rules(conn, r.pan_id, r.version)
-            if old and not (again and old["status"] == "draft"):
+            if old and old["status"] != "draft":
                 continue
             event = store.load_event(conn, r.pan_id, r.version)
-            if kind_of(event["title"], event["supply_type"]) == "newlywed":
+            kind = kind_of(event["title"], event["supply_type"])
+            if kind == "happy":
+                if not happy_read.has_groups(store.all_chunks(conn, r.pan_id, r.version)):
+                    print("  대학생·청년 계층이 없는 공고라 '직접 확인'에만 둠")
+                    if old:
+                        store.review(conn, r.pan_id, r.version, "rejected")
+                    continue
+                if old and missing_rules(old["rules"]):
+                    old = refill(conn, event, old)
+            if old and not again:
+                continue
+            if kind == "newlywed":
                 rules = make_newlywed_draft(conn, event)
             elif old and not missing_rules(old["rules"]):
                 # 다 뽑은 초안은 그대로 두고 유의 사항만 더한다. 모델을 다시 부르지 않는다
@@ -306,7 +333,9 @@ def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
                 )
             )
         if r := rules.get("residence_rank"):
-            out.append(("1순위 지역", r["labels"]["1"], r, r["quote"]))
+            for a in r.get("complexes") or [{**r, "name": ""}]:
+                home = "·".join((*a["rank1_sidos"], *a["rank1_places"]))
+                out.append((f"1순위 지역 {a['name']}".strip(), home, a, a["quote"]))
             if only := r.get("rank1_only"):
                 out.append(
                     ("모집하는 순위", "**1순위만 모집**", only, only["quote"])

@@ -417,7 +417,8 @@ def test_new_notice_is_judged_only_after_approval(fake):
     assert not collect.decide(None, PAN, 1, "approved")[0]
 
 
-def test_draft_with_missing_rules_cannot_be_approved(fake):
+def test_draft_with_missing_rules_cannot_be_approved(fake, monkeypatch):
+    monkeypatch.setattr(collect.happy_read, "read_residence", lambda chunks: None)
     collect_once(fake, [row()], rules(residence__rank1_only_quote=None))
     ok, text = collect.decide(None, PAN, 1, "approved")
     assert not ok and "residence_rank" in text
@@ -582,3 +583,30 @@ def test_chat_asks_home_and_reads_bare_place():
     assert read("고마워") == "고마워"
     Turn.conv.pending = ["income"]
     assert read("하남시") == "하남시"
+
+
+def test_old_happy_draft_is_filled_without_the_model(fake, monkeypatch):
+    """모델이 빠뜨린 항목은 다음 수집 때 코드로 채운다 (#214)."""
+    with monkeypatch.context() as m:
+        m.setattr(collect.happy_read, "read_residence", lambda chunks: None)
+        collect_once(fake, [row()], rules(residence__rank1_only_quote=None))
+    assert missing_rules(fake.rules[(PAN, 1)]["rules"]) == ["residence_rank"]
+
+    def no_model(*a, **kw):
+        raise AssertionError("모델을 부르면 안 된다")
+
+    monkeypatch.setitem(globals(), "fake_research", lambda r: no_model)
+    assert collect_once(fake, [row()]) == 0
+    r = fake.rules[(PAN, 1)]
+    assert missing_rules(r["rules"]) == []
+    assert r["rules"]["rules"]["residence_rank"]["rank1_places"] == ["의정부시", "하남시"]
+    assert r["rules"]["facts"]["cautions"]  # 유의 사항은 그대로 남는다
+    assert not any(x["field"].startswith("residence") for x in r["dropped"])
+
+
+def test_happy_notice_without_our_groups_gets_no_draft(fake, monkeypatch):
+    collect_once(fake, [row()])
+    monkeypatch.setattr(collect.happy_read, "has_groups", lambda chunks: False)
+    collect_once(fake, [row(), row("2099000000000004", "창업지원 행복주택")])
+    assert fake.rules[(PAN, 1)]["status"] == "rejected"
+    assert ("2099000000000004", 1) not in fake.rules
