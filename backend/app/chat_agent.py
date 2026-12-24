@@ -972,13 +972,17 @@ NOTICE_Q = re.compile(
 
 
 def reader_allowed(turn: Turn | None) -> bool:
-    """공고문 읽기 담당(task)을 보일지. 공고 내용을 물었고, 판정 결과가 모두 '해당 없음'이 아닐 때만 (#150 B7)."""
+    """공고문 읽기 담당(task)을 보일지. 공고 내용을 물었을 때만 (#150 B7).
+
+    조건을 말한 메시지는 결과가 모두 '해당 없음'이면 숨긴다. 판정 설명만 하면 되는데 담당까지 불러 느려졌다.
+    조건 없이 공고 내용만 물으면 '해당 없음'인 공고여도 찾아서 답한다 (#181).
+    """
     if turn is None:
         return True
     if not NOTICE_Q.search(turn.raw):
         return False
     res = turn.conv.results
-    return not res or any(it["action"] != "SILENT" for it in res)
+    return not res or not turn.added or any(it["action"] != "SILENT" for it in res)
 
 
 def allowed_tools(messages: list, turn: Turn | None = None) -> set[str]:
