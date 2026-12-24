@@ -407,7 +407,8 @@ def parse(text: str, today: dt.date) -> Parsed:
                 r"(?:은|는|이|가)?\s*(?:없|[xX](?![A-Za-z])|×|✗)", rest
             ):
                 target[key] = 0
-            elif a := AMOUNT.match(rest):
+            elif a := AMOUNT.match(re.sub(r"^(?:은|는|이|가)\s*", "", rest)):
+                # '자산은 5000이에요'처럼 조사가 붙은 말도 읽는다 (#178)
                 target[key] = money(a)
             else:
                 continue

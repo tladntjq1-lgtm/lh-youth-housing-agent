@@ -127,3 +127,27 @@ def test_account_correction_replaces_old_words():
         turn.understand("")
     assert conv.profile["subscription_count"] == 1
     assert [s for s in conv.said.values() if "청약통장" in s] == ["청약통장 있음"]
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("아니다 청약통장 있어요", None),
+        ("아니 월소득 300이야", None),
+        ("예비신혼부부예요", None),
+        ("네 자산은 5000이에요", None),
+        ("캘린더 만들어 줘", "approved"),
+        ("네, 만들어 주세요", "approved"),
+        ("지금은 안 만들래", "rejected"),
+        ("아니요 괜찮아요", "rejected"),
+    ],
+)
+def test_condition_is_not_an_approval_answer(text, answer):
+    """승인을 묻는 중에 조건을 고쳐 말하면 승인도 거절도 아니다 (#178)."""
+    assert chat_agent.approval_of(text) == answer
+
+
+def test_money_with_particle():
+    """'자산은 5000이에요'처럼 말해도 읽는다 (#178)."""
+    p = kakao.parse("월소득은 250이고 자산이 5000, 차는 없어", DAY).profile
+    assert (p["monthly_income"], p["total_assets"], p["car_value"]) == (2_500_000, 50_000_000, 0)
