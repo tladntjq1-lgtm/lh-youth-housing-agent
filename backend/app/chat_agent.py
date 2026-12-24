@@ -51,7 +51,7 @@ from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.types import Command
 from langsmith import traceable
 
-from . import kakao, nearby
+from . import cautions, kakao, nearby
 from .agents.subagents import text_of
 from .contracts import UserProfile
 from .llm import get_llm
@@ -187,6 +187,7 @@ class Conversation:
     listed: list[dict] = field(default_factory=list)  # 판정하지 않는 '직접 확인' 공고
     widened: list[str] = field(default_factory=list)
     widened_text: str = ""
+    only_one: str = ""  # '한 곳만 골라 신청하세요' 안내 (#205). 같은 글을 되풀이하지 않게 둔다
 
 
 class ConversationStore:
@@ -392,6 +393,9 @@ def plan_text(title: str, decision) -> str:
     docs = [d.name for d in decision.documents]
     if docs:
         lines.append("· 서류: " + ", ".join(docs))
+    for c in decision.cautions:
+        page = f" (공고문 {c.citation.page}쪽)" if c.citation else ""
+        lines.append(f"· 유의: {c.text}{page}")
     lines.append(
         "· 접수 일정을 캘린더 초안으로 만들어 두었어요. 승인하시기 전에는 만들지 않아요."
     )
@@ -886,6 +890,12 @@ class Turn:
         if self.listed_text:
             self.events.append({"type": "message", "text": self.listed_text})
             self.listed_text = ""
+        only = cautions.only_one(
+            [self.conv.decisions[it["pan_id"]][0] for it in items if it["action"] == "ACTION"]
+        )
+        if only and only != self.conv.only_one:
+            self.events.append({"type": "message", "text": "⚠️ " + only})
+        self.conv.only_one = only
         need = askable(items)
         return {
             "today": self.today.isoformat(),
@@ -910,6 +920,7 @@ class Turn:
                 "안내": "판정하지 않은 공고다. 목록은 서버가 이미 보여 줬으니 다시 나열하지 않는다.",
             },
             "넓힌_지역": self.conv.widened_text,
+            "한_곳만_신청": only and "서버가 사용자에게 이미 알렸다. 모두 신청하라고 말하지 않는다.",
             "ask_needed": [FIELDS[f][0] for f in need],
             "prepared_before": list(self.conv.prepared),
         }

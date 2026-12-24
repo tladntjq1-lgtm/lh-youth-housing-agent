@@ -12,7 +12,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from . import nearby
+from . import cautions, nearby, plain
 from .nearby import asks_nearby
 from .places import HONAM, SIDO_OF, find_places
 
@@ -298,6 +298,8 @@ def parse(text: str, today: dt.date) -> Parsed:
         except ValueError:
             pass
         t = _cut(t, m)
+    on_leave = re.search(r"휴학(?:생|\s*중)", t)
+    t = plain.standard(t, ref)
 
     if m := ACCOUNT_NO.search(t):
         prof["subscription_count"] = 0
@@ -334,7 +336,7 @@ def parse(text: str, today: dt.date) -> Parsed:
         prof["birth_date"], prof["birth_until"] = f"{y}-01-01", f"{y}-12-31"
         said.append(f"{y}년생")
         t = _cut(t, m)
-    elif (m := re.search(r"(?:만\s*)?(\d{1,2})\s*(?:세(?!대)|살)", t)) and 14 <= int(
+    elif (m := re.search(r"(?<!\d)(\d{1,2})\s*(?:세(?!대)|살(?!아|고|던))", t)) and 14 <= int(
         m.group(1)
     ) <= 99:
         # '1세대', '3살 조카'처럼 나이가 아닌 말은 빼고, 신청자 나이로 볼 수 있는 값만 읽는다 (#98)
@@ -363,8 +365,9 @@ def parse(text: str, today: dt.date) -> Parsed:
     )
     if student:
         prof["student_status"] = "university"
-        said.append("대학생")
-    elif yes_no(r"취준생|취업\s*준비생?"):
+        # 휴학생은 다음 학기 복학 예정일 때만 대학생으로 신청할 수 있다 (공고문 서류 안내)
+        said.append("대학생(다음 학기 복학 예정)" if on_leave else "대학생")
+    elif yes_no(r"취준(?:생|\s*중|\s*하|이)|취업\s*준비생?|구직\s*(?:중|자|활동)"):
         prof["student_status"] = "job_seeker"
         said.append("취업준비생")
     elif student is False:
@@ -394,7 +397,7 @@ def parse(text: str, today: dt.date) -> Parsed:
     homeless = yes_no(r"무주택")
     # '부모님 집 있어', '집 있어도 돼?', '집 있으면 못 넣어?'는 내 집이 있다는 말이 아니다 (#180)
     own = re.search(
-        r"(부모[가-힣]*\s*|엄마[가-힣]*\s*|아빠[가-힣]*\s*)?(?:유주택|(?:집|주택)\s*(?:있|소유|보유))(?!어도|으면|다면|해도|하면)",
+        r"(부모[가-힣]*\s*|엄마[가-힣]*\s*|아빠[가-힣]*\s*)?(?:유주택|(?:집|주택)\s*(?:있|소유|보유))(?!어도|으면|다면|해도|하면|나|을|는지|니|[가-힣]*\s*\?)",
         t,
     )
     if homeless is None and own and not own.group(1):
@@ -437,7 +440,8 @@ def parse(text: str, today: dt.date) -> Parsed:
             rest = t[m.end() :]
             # '소득은 없어', '자산 없음', '차 X'는 0. 월세·보증금은 '없'을 상한으로 보지 않는다.
             if key in ("monthly_income", "total_assets", "car_value") and re.match(
-                r"(?:은|는|이|가)?\s*(?:없|[xX](?![A-Za-z])|×|✗)", rest
+                r"(?:은|는|이|가|도)?\s*(?:거의|하나도|전혀|아예|딱히)?\s*(?:없|[xX](?![A-Za-z])|×|✗)",
+                rest,
             ):
                 target[key] = 0
             elif a := AMOUNT.match(re.sub(r"^(?:은|는|이|가)\s*", "", rest)):
@@ -450,11 +454,11 @@ def parse(text: str, today: dt.date) -> Parsed:
             said.append(("부모 " if parent else "") + f"{name} {amount}")
 
     # 사는 곳: '서울 거주', '수원에 살아', '사는 곳 구로구'. 희망 지역과 따로 읽고 글에서 지운다.
-    home = re.search(
-        r"(?:사는\s*곳\s*:?\s*([가-힣]+))|([가-힣]+?)(?:에서|에)?\s*(?:거주|살아|살고|사는|삽니다|살아요)",
+    # '제주도에서 살고 싶어요'는 희망 지역이다
+    for home in re.finditer(
+        r"(?:사는\s*곳\s*:?\s*([가-힣]+))|([가-힣]+?)(?:에서|에)?\s*(?:거주|살아|살고(?!\s*싶)|사는|삽니다|살아요)",
         t,
-    )
-    if home:
+    ):
         word = home.group(1) or home.group(2)
         start = home.start()
         at = find_places(word)
@@ -470,6 +474,7 @@ def parse(text: str, today: dt.date) -> Parsed:
                 prof["current_place"] = at[0]
             said.append(f"사는 곳 {at[0] if at else SHORT[sido]}")
             t = t[:start] + " " + t[home.end() :]
+            break
 
     places = find_places(t)
     regions = find_regions(t)
@@ -664,6 +669,8 @@ def answer(p: Parsed, site: str) -> list[dict]:
             head.append(f"❔ 확인이 더 필요해요 ({len(hold)})")
         if hidden:
             head.append(f"🔕 넘긴 공고 ({len(hidden)})")
+        if only := cautions.only_one([r.decision for r in ok]):
+            head.append(f"⚠️ {only}")
         head.append("👉 아래 카드를 옆으로 넘겨 보세요")
     elif all(r.filtered_reason and "마감" in r.filtered_reason for r in results):
         head.append(

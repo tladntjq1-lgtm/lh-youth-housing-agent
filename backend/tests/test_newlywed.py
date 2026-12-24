@@ -9,7 +9,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from app import chat_agent, collect, houses, other_notices
+from app import cautions, chat_agent, collect, houses, other_notices
 from app.agents.rules import missing_rules
 from app.agents.tools import decide
 from app.contracts import NoticeEvent, UserProfile
@@ -73,6 +73,43 @@ def test_extract_reads_the_real_tables():
     first = notice(ONE)["schedule"][0]
     assert first["start"].startswith("2026-12-28T10:00")
     assert first["end"].startswith("2026-12-30T16:00")
+
+
+def test_six_person_income_and_first_page_facts():
+    """#189·#191 초안을 공고문과 비교해 찾은 빠진 것 (#205)."""
+    one, two = notice(ONE), notice(TWO)
+    assert one["rules"]["income"]["single"]["by_household"]["6"] == 6_934_384
+    assert two["rules"]["income"]["dual"]["by_household"]["6"] == 19_812_526
+    assert one["facts"]["areas"]["names"] == "청주시 상당구·서원구·청원구·흥덕구, 음성군"
+    assert two["facts"]["areas"]["names"] == "청주시 서원구·흥덕구"
+    assert (one["facts"]["houses"]["count"], two["facts"]["houses"]["count"]) == (85, 7)
+    for n in (one, two):
+        assert len(n["facts"]["cautions"]) == 4
+        assert all(c["page"] == 1 for c in n["facts"]["cautions"])
+
+
+def test_only_one_of_two_notices_can_be_applied():
+    a, b = (judge(p, **NEWLY, children_count=0) for p in (ONE, TWO))
+    assert a.action == b.action == "ACTION"
+    assert "2건 중 한 곳만" in cautions.only_one([a, b])
+    assert cautions.only_one([a]) == ""
+
+
+def names(pan, **profile):
+    return " / ".join(d.name for d in judge(pan, **profile).documents)
+
+
+def test_documents_only_some_people_submit():
+    planned = names(ONE, is_married=False, marriage_planned=True, is_dual_income=False)
+    assert "예비 배우자의 주민등록표등본" in planned
+    assert "세대가 나뉘어" not in planned and "입양" not in planned
+    couple = names(ONE, **NEWLY, children_count=0)
+    assert "배우자 주민등록표등본 (세대가 나뉘어 있으면)" in couple
+    assert "예비 배우자" not in couple and "출생증명서" not in couple
+    kid = {**NEWLY, "children_count": 1, "youngest_child_birth": "2025-06-01"}
+    assert "출생증명서" in names(ONE, **kid) and "입양한 자녀가" in names(ONE, **kid)
+    old = {**NEWLY, "children_count": 1, "youngest_child_birth": "2022-06-01"}
+    assert "출생증명서" not in names(ONE, **old)
 
 
 def test_notice_date_in_brackets_is_read():

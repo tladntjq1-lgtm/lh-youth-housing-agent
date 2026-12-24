@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 
+import pymupdf
 import pytest
 
 from app import config
 from app.ingest import lh, pipeline, store
-from app.ingest.chunker import chunk_pdf, classify
+from app.ingest.chunker import chunk_pdf, classify, table_rows
 from app.ingest.embed import FakeEmbedder
 
 SEOUL_PDF = (
@@ -182,3 +184,51 @@ def test_store_save_and_search_roundtrip(seoul_chunks):
         assert top[0]["page"] == 3 and top[0]["is_table"] is True
     finally:
         conn.execute("DROP SCHEMA test_ingest CASCADE")
+
+
+def _two_up_pdf() -> bytes:
+    """한 장에 두 쪽을 나란히 넣은 PDF."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=842, height=595)
+    for x, n in ((30, 1), (450, 2)):
+        for i in range(3):
+            page.insert_text((x, 60 + i * 20), f"page{n} line{i}")
+        page.insert_text((x + 170, 580), f"- {n} -")
+    return doc.tobytes()
+
+
+def test_two_pages_on_one_sheet_are_read_left_then_right():
+    """충북 공고문은 한 장에 두 쪽이 나란하다. 섞지 않고 왼쪽부터 읽는다 (#205)."""
+    found = chunk_pdf(_two_up_pdf(), PAN, 1, "notice_pdf")
+    text = "\n".join(c.text for c in found)
+    assert {c.page for c in found} == {1}
+    lines = [x for x in text.splitlines() if x.startswith("page")]
+    assert lines == [f"page{n} line{i}" for n in (1, 2) for i in range(3)]
+
+
+def test_cell_without_border_is_filled():
+    """소득표의 맨 오른쪽 '6인가구' 칸은 선이 없어 None으로 나온다. 그 자리의 낱말로 채운다."""
+    box = SimpleNamespace
+    table = box(
+        rows=[
+            box(bbox=(0, 0, 30, 10), cells=[(0, 0, 10, 10), (10, 0, 20, 10), (20, 0, 30, 10)]),
+            box(bbox=(0, 10, 20, 20), cells=[(0, 10, 10, 20), (10, 10, 20, 20), None]),
+        ],
+        extract=lambda: [["비율", "5인", "6인"], ["70%", "500", None]],
+    )
+    words = [(1, 12, 9, 18, "70%"), (11, 12, 19, 18, "500"), (21, 12, 29, 18, "600")]
+    assert table_rows(table, words) == [["비율", "5인", "6인"], ["70%", "500", "600"]]
+
+
+def test_merged_cell_is_not_filled_with_its_own_words():
+    """가로로 합쳐진 칸이 덮은 자리는 빠진 칸이 아니다."""
+    box = SimpleNamespace
+    table = box(
+        rows=[
+            box(bbox=(0, 0, 20, 10), cells=[(0, 0, 10, 10), (10, 0, 20, 10)]),
+            box(bbox=(0, 10, 20, 20), cells=[(0, 10, 20, 20), None]),
+        ],
+        extract=lambda: [["가", "나"], ["합친 칸", None]],
+    )
+    words = [(1, 12, 6, 18, "합친"), (12, 12, 18, 18, "칸")]
+    assert table_rows(table, words) == [["가", "나"], ["합친 칸", ""]]

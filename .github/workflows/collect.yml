@@ -57,9 +57,17 @@ jobs:
         if: always() && steps.ready.outputs.ok == 'true'
         run: |
           shopt -s nullglob
-          gh issue list --state all --limit 500 --search '"[공고 확인]" in:title' --json title --jq '.[].title' > titles.txt
+          gh issue list --state all --limit 500 --search '"[공고 확인]" in:title' --json number,state,title --jq '.[] | "\(.number)\t\(.state)\t\(.title)"' > issues.txt
           for t in review/*.title; do
             title="$(cat "$t")"
-            if grep -qxF "$title" titles.txt; then continue; fi
+            line="$(awk -F '\t' -v t="$title" '$3 == t {print; exit}' issues.txt)"
+            if [ -n "$line" ]; then
+              # 공고문을 다시 읽어 초안이 달라졌으면 열린 이슈의 글을 바꾼다 (#205)
+              number="$(cut -f1 <<< "$line")"
+              if [ "$(cut -f2 <<< "$line")" = "OPEN" ] && ! diff -qB <(gh issue view "$number" --json body --jq .body | tr -d '\r') "${t%.title}.md" > /dev/null; then
+                gh issue edit "$number" --body-file "${t%.title}.md"
+              fi
+              continue
+            fi
             gh issue create --title "$title" --body-file "${t%.title}.md" --label "area:data"
           done

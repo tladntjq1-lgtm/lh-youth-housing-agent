@@ -196,6 +196,14 @@ class ScheduleItem(BaseModel):
     citation: Citation | None = None
 
 
+class Caution(BaseModel):
+    """공고문 첫머리의 신청 유의 사항. 어기면 무효가 되는 것 (#205)."""
+
+    name: str
+    text: str
+    citation: Citation | None = None
+
+
 class ProposedAction(BaseModel):
     type: Literal["calendar_ics"] = "calendar_ics"
     status: Literal["pending_approval", "approved", "rejected", "invalidated"] = (
@@ -237,6 +245,9 @@ class Decision(BaseModel):
     eligibility: list[Criterion] = Field(default_factory=list)
     documents: list[DocumentItem] = Field(default_factory=list)
     schedule: list[ScheduleItem] = Field(default_factory=list)
+    cautions: list[Caution] = Field(
+        default_factory=list, description="중복 신청 금지 같은 유의 사항 (#205)"
+    )
     missing_info: list[str] = Field(default_factory=list)
     proposed_action: ProposedAction | None = None
     decided_at: str

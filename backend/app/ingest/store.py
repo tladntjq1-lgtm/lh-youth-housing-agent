@@ -8,7 +8,7 @@ import os
 import psycopg
 from pgvector.psycopg import register_vector
 
-from .chunker import Chunk
+from .chunker import READER, Chunk
 
 DIM = int(os.getenv("EMBEDDING_DIM", "1536"))
 
@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS notices (
     ingested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (pan_id, version)
 );
+-- 어느 방법으로 PDF를 읽었나 (chunker.READER)
+ALTER TABLE notices ADD COLUMN IF NOT EXISTS reader INT NOT NULL DEFAULT 1;
 CREATE TABLE IF NOT EXISTS notice_chunks (
     chunk_id TEXT PRIMARY KEY,
     pan_id TEXT NOT NULL,
@@ -125,12 +127,12 @@ def save(conn, event: dict, meta: dict, chunks: list[Chunk], vectors: list) -> N
         conn.execute(
             """
             INSERT INTO notices (pan_id, version, source_pan_id, title, region, supply_type,
-                target_group, status, published_at, apply_end, content_hash, event)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                target_group, status, published_at, apply_end, content_hash, event, reader)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (pan_id, version) DO UPDATE SET
                 source_pan_id = EXCLUDED.source_pan_id, title = EXCLUDED.title,
                 status = EXCLUDED.status, content_hash = EXCLUDED.content_hash,
-                event = EXCLUDED.event, ingested_at = now()
+                event = EXCLUDED.event, reader = EXCLUDED.reader, ingested_at = now()
             """,
             (
                 event["pan_id"],
@@ -147,6 +149,7 @@ def save(conn, event: dict, meta: dict, chunks: list[Chunk], vectors: list) -> N
                 json.dumps(
                     {**event, "base_title": meta["base_title"]}, ensure_ascii=False
                 ),
+                READER,
             ),
         )
         with conn.cursor() as cur:
@@ -254,6 +257,16 @@ def load_event(conn, pan_id: str, version: int) -> dict | None:
     if row is None:
         return None
     return {k: v for k, v in row[0].items() if k != "base_title"}
+
+
+def read_before(conn, pan_id: str, version: int) -> dict | None:
+    """옛 방법으로 읽은 공고면 다시 저장할 때 쓸 meta, 아니면 None (#205)."""
+    row = conn.execute(
+        "SELECT source_pan_id, event->>'base_title' FROM notices "
+        "WHERE pan_id = %s AND version = %s AND reader < %s",
+        (pan_id, version, READER),
+    ).fetchone()
+    return dict(zip(("source_pan_id", "base_title"), row, strict=True)) if row else None
 
 
 def save_draft(

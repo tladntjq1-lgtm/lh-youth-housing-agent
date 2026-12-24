@@ -163,6 +163,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
   "schedule": [
     {"name": "청약 접수 마감", "start": null, "end": "2026-12-16", "citation": {"pan_id": "2015122300021160", "version": 1, "page": 1, "quote": "..."}}
   ],
+  "cautions": [{"name": "한 곳만 신청", "text": "매입임대는 한 곳만 신청할 수 있어요 …", "citation": {"page": 1}}],
   "missing_info": [],
   "proposed_action": {"type": "calendar_ics", "status": "pending_approval"},
   "decided_at": "2026-12-15T10:00:00+09:00",
@@ -175,6 +176,7 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 - `eligibility[].result`: `pass` / `fail` / `unknown`.
 - `eligibility[].criterion`: `나이` / `혼인` / `무주택` / `소득` / `자산` / `자동차` / `지역` / `신청이력` / `성별` / `대상` / `사는 곳`(행복주택에서 1순위만 모집할 때, #164) 중 하나.
 - `eligible_rank`: 해당하는 가장 높은 순위(1~3). 자격이 없거나 모르면 `null`.
+- `cautions`는 공고문에 적힌 신청 유의(중복 신청 금지 등)다. 판정을 바꾸지 않고 알리기만 한다. 없으면 빈 목록 (#205).
 - `action`이 `HOLD`이면 `missing_info`를 반드시 채운다. 예: `["부모 월소득 (2순위 판정)", "공고문 소득 기준표 쪽"]`.
 - `citation`이 없는 `pass`는 허용하지 않는다. 근거가 없으면 `unknown`으로 두고 HOLD를 검토한다.
 - `SILENT`이면 `proposed_action`은 `null`이다. `ACTION`이면 `{"type": "calendar_ics", "status": "pending_approval"}`로 시작한다.

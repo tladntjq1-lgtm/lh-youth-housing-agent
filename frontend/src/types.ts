@@ -62,6 +62,8 @@ export interface Decision {
     end?: string | null
     citation?: Citation | null
   }[]
+  // 중복 신청 금지 같은 유의 사항 (#205)
+  cautions?: { name: string; text: string; citation?: Citation | null }[]
   missing_info: string[]
   proposed_action?: { type: string; status: string } | null
   decided_at: string

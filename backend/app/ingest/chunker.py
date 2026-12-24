@@ -16,6 +16,8 @@ import pymupdf
 
 MAX_CHARS = 1200
 FILL_MAX_CHARS = 30
+# PDF 읽는 방법이 달라지면 올린다. 수집이 옛 방법으로 읽은 열린 공고를 다시 읽는다 (#205)
+READER = 2
 
 # 맞는 단어가 가장 많은 섹션을 고른다. 같으면 앞에 있는 섹션.
 SECTION_WORDS: list[tuple[str, tuple[str, ...]]] = [
@@ -61,9 +63,38 @@ def _clean(cell: str | None) -> str:
     return re.sub(r"\s+", " ", cell or "").strip()
 
 
-def table_rows(table) -> list[list[str]]:
+def _open_cells(table, raw, words) -> None:
+    """선이 끊겨 표 읽기가 놓친 칸을 그 자리의 낱말로 채운다 (#205).
+    LH 소득표의 맨 오른쪽 '6인가구' 칸이 이렇게 빠져 6인 이상 가구를 판정하지 못했다.
+    칸 자리는 머리 행에서 얻고, 다른 칸이 덮고 있는 자리(합쳐진 칸)는 건드리지 않는다."""
+    if not raw or None in table.rows[0].cells or len(table.rows[0].cells) != len(raw[0]):
+        return
+    taken = [c for row in table.rows for c in row.cells if c]
+    for r in range(1, len(raw)):
+        y0, y1 = table.rows[r].bbox[1], table.rows[r].bbox[3]
+        for c, value in enumerate(raw[r]):
+            if value is not None:
+                continue
+            x0, _, x1, _ = table.rows[0].cells[c]
+            inside = []
+            for w in words:
+                x, y = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
+                if (
+                    x0 <= x <= x1
+                    and y0 <= y <= y1
+                    and not any(
+                        t[0] <= x <= t[2] and t[1] <= y <= t[3] for t in taken
+                    )
+                ):
+                    inside.append(w[4])
+            if inside:
+                raw[r][c] = " ".join(inside)
+
+
+def table_rows(table, words=()) -> list[list[str]]:
     """표를 행 목록으로. 세로로 합쳐진 짧은 칸만 위 값으로 채운다."""
     raw = table.extract()
+    _open_cells(table, raw, words)
     rows = [[_clean(c) for c in r] for r in raw]
     for r in range(1, len(raw)):
         row_box = table.rows[r].bbox
@@ -122,13 +153,36 @@ def _overlaps(box, tables) -> bool:
     return False
 
 
+def page_parts(page) -> list:
+    """읽을 차례대로 나눈 자리. 한 장에 두 쪽을 나란히 넣은 PDF(충북지역본부)는 왼쪽, 오른쪽으로 가른다 (#205).
+    가르지 않으면 두 쪽의 글과 표가 줄마다 섞인다. 쪽 번호가 가운데가 아니라 반쪽마다 있는지로 알아본다."""
+    r = page.rect
+    if r.width <= r.height:
+        return [r]
+    mid = (r.x0 + r.x1) / 2
+    if any(w[0] < mid - 3 and w[2] > mid + 3 for w in page.get_text("words")):
+        return [r]
+    numbered = [
+        abs((b[0] + b[2]) / 2 - mid) > r.width / 8
+        for b in page.get_text("blocks")
+        if PAGE_NO.match(b[4].strip())
+    ]
+    if not numbered or not all(numbered):
+        return [r]
+    return [
+        pymupdf.Rect(r.x0, r.y0, mid, r.y1),
+        pymupdf.Rect(mid, r.y0, r.x1, r.y1),
+    ]
+
+
 def chunk_pdf(data: bytes, pan_id: str, version: int, source: str) -> list[Chunk]:
     chunks: list[Chunk] = []
     section = "etc"
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         for page_no, page in enumerate(doc, start=1):
             writer = _PageWriter(pan_id, version, source, page_no, section)
-            writer.run(page)
+            for part in page_parts(page):
+                writer.run(page, part)
             chunks += writer.chunks
             section = writer.section  # 다음 쪽은 이 쪽의 마지막 섹션에서 이어진다
     return chunks
@@ -165,13 +219,16 @@ class _PageWriter:
             self.emit(piece, False)
         self.buf.clear()
 
-    def run(self, page) -> None:
-        tables = list(page.find_tables().tables)
+    def run(self, page, part) -> None:
+        whole = part == page.rect
+        tables = list((page.find_tables() if whole else page.find_tables(clip=part)).tables)
+        self.words = page.get_text("words", clip=part)
+        self.half = not whole
         # 쪽 안의 글 덩어리와 표를 위에서 아래 순서로 놓는다
         items: list[tuple[float, str, object]] = [
             (t.bbox[1], "table", t) for t in tables
         ]
-        for b in page.get_text("blocks"):
+        for b in page.get_text("blocks") if whole else page.get_text("blocks", clip=part):
             if b[6] == 0 and not _overlaps(b[:4], tables) and b[4].strip():
                 items.append((b[1], "text", b[4]))
         items.sort(key=lambda x: x[0])
@@ -198,7 +255,13 @@ class _PageWriter:
             self.flush()
             context = ""
         self.buf.clear()
-        rows = table_rows(table)
+        rows = table_rows(table, self.words)
+        if self.half and rows:
+            # 두 쪽의 표가 하나로 잡히면 다른 쪽 칸은 모두 비어 있다
+            keep = [c for c in range(len(rows[0])) if any(r[c] for r in rows)]
+            rows = [[r[c] for c in keep] for r in rows]
+            if not keep:
+                return
         self.section = classify(" ".join(rows[0]) if rows else "") or self.section
         for i, piece in enumerate(_table_texts(rows)):
             self.emit(f"{context}\n{piece}" if context and i == 0 else piece, True)
