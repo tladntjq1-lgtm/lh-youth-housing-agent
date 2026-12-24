@@ -258,9 +258,14 @@ export function sendChat(
   conversationId: string | null,
   message: string,
   onEvent: (e: ChatEvent) => void,
+  memory: Record<string, unknown> | null = null,
 ) {
   if (import.meta.env.VITE_CHAT_MOCK === '1') return mockChat(conversationId, message, onEvent)
-  return stream<ChatEvent>('/api/chat', { conversation_id: conversationId, message }, onEvent)
+  return stream<ChatEvent>(
+    '/api/chat',
+    { conversation_id: conversationId, message, memory },
+    onEvent,
+  )
 }
 
 // 개발용 가짜 스트림. 백엔드 없이 화면을 만들 때만 VITE_CHAT_MOCK=1로 켠다.

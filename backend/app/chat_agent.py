@@ -190,6 +190,7 @@ class Conversation:
     near: bool = False  # 사는 곳 주변을 찾는 중. 사는 곳을 고쳐 말하면 지역도 따라 바뀐다
     near_place: str | None = None
     region_said: str | None = None
+    wide: bool = False  # '지역을 넓혀서', '전국' (#224)
     listed: list[dict] = field(default_factory=list)  # 판정하지 않는 '직접 확인' 공고
     widened: list[str] = field(default_factory=list)
     widened_text: str = ""
@@ -233,6 +234,68 @@ class ConversationStore:
 
 
 store = ConversationStore()
+
+
+# ---------- 서버가 바뀌어도 이어 가기 (#224) ----------
+# 새 버전을 배포하면 메모리의 대화가 사라진다. 서버에 저장하는 대신 화면이 조건을 들고 있다가 돌려준다.
+
+MEMORY_MAX = 6000  # 돌려받는 조건의 최대 글자 수
+FORGOT = (
+    "앞에서 나눈 대화가 지워졌어요 (서버가 새로 시작됐거나 30분이 지났어요). "
+    "번거롭지만 나이, 사는 곳, 소득 같은 조건을 다시 알려 주세요."
+)
+KEEP = ("near", "near_place", "region_said", "wide", "pending", "prepared")
+
+
+def snapshot(conv: Conversation) -> dict:
+    """화면이 들고 있을 대화 조건. 판정 결과는 넣지 않는다 (돌려받은 뒤 다시 판정한다)."""
+    return {
+        "profile": conv.profile,
+        "said": conv.said,
+        "today": conv.today.isoformat() if conv.today else None,
+        "draft": conv.draft["pan_id"]
+        if conv.draft and conv.draft["status"] == "pending"
+        else None,
+        **{k: getattr(conv, k) for k in KEEP},
+    }
+
+
+def restore(conv: Conversation, data: dict | None) -> bool:
+    """화면이 돌려준 조건으로 대화를 잇는다. 믿지 않고 형식을 검사하며, 판정은 코드가 다시 한다."""
+    if not data or len(json.dumps(data, ensure_ascii=False)) > MEMORY_MAX:
+        return False
+    try:
+        profile = dict(data.get("profile") or {})
+        said = {str(k)[:80]: str(v)[:80] for k, v in dict(data.get("said") or {}).items()}
+        if not said:
+            return True  # 아직 들은 조건이 없었다
+        checked = UserProfile(**{**profile, "user_id": "chat"}).model_dump()
+        # 말하지 않은 항목은 없는 채로 둔다
+        conv.profile = {k: checked[k] for k in profile if k in checked and k != "user_id"}
+        conv.profile["parents"] = {
+            k: v for k, v in checked["parents"].items() if k in (profile.get("parents") or {})
+        }
+        conv.said = said
+        conv.today = dt.date.fromisoformat(data["today"]) if data.get("today") else None
+        conv.near, conv.wide = bool(data.get("near")), bool(data.get("wide"))
+        for k in ("near_place", "region_said"):
+            setattr(conv, k, str(data[k])[:40] if data.get(k) else None)
+        for k in ("pending", "prepared"):
+            setattr(conv, k, [str(x)[:40] for x in data.get(k) or []][:20])
+        turn = Turn(conv, "")
+        results, conv.results = turn._find()
+        conv.decisions = {r.pan_id: (r.decision, r.title) for r in results}
+        for it in conv.results:
+            if it["pan_id"] == data.get("draft") and it["action"] == "ACTION":
+                conv.draft = {"pan_id": it["pan_id"], "title": it["title"], "status": "pending"}
+        if conv.pending == ["approve"] and not conv.draft:
+            conv.pending = []
+    except Exception:  # noqa: BLE001  손상된 값이면 잊었다고 말한다
+        log.warning("돌려받은 대화 조건을 쓰지 않음")
+        fresh = Conversation(id=conv.id, guest=conv.guest, touched=conv.touched)
+        conv.__dict__.update(fresh.__dict__)
+        return False
+    return True
 
 
 # ---------- 결과 정리 (코드) ----------
@@ -410,7 +473,7 @@ def plan_text(title: str, decision) -> str:
 
 # '월소득 300이면 어떻게 돼?', '결혼하면?', '자산이 1억이라면' 같은 가정 질문
 HYPO = re.compile(
-    r"(이라면|라면|이면\s*(어떻게|어때|돼|될|되)|하면\s*(어떻게|어때|돼|될|되)|면\s*\?|만약)"
+    r"(이라면|라면|이면\s*(어떻게|어때|돼|될|되)|하면\s*(어떻게|어때|돼|될|되)|면\s*\?|만약|(?<!으)면\s*(?:왜|몇\s*순위))"
 )
 
 
@@ -434,6 +497,8 @@ YES = re.compile(
 NO = re.compile(
     r"(아니|안\s*만들|안\s*할|나중|됐어|싫어|거절|필요\s*없|괜찮아요|괜찮습니다)"
 )
+NOT_APPROVAL = re.compile(r"왜|이유|순위|얼마|월세|임대료|보증금|서류|언제|어디|다른\s*공고")
+MAKE_CALENDAR = re.compile(r"(?:캘린더|일정\s*파일)\S*\s*(?:파일\S*\s*)?(?:좀\s*)?만들")
 APPROVE_EXAMPLES = ["캘린더 만들어 줘", "지금은 안 만들래"]
 
 
@@ -441,6 +506,9 @@ def approval_of(text: str) -> str | None:
     """승인을 물은 뒤의 답 → 'approved' | 'rejected' | None(다른 이야기). 모델이 아니라 코드가 읽는다."""
     if kakao.parse(text, today_kst()).said:
         # '아니다 청약통장 있어요', '예비신혼부부예요'는 답이 아니라 조건이다 (#178)
+        return None
+    if NOT_APPROVAL.search(text) or nearby.asks_wide(text):
+        # '기숙사형은 왜 1순위가 아니야?'의 '아니'는 거절이 아니다 (#224)
         return None
     if NO.search(text):
         return "rejected"
@@ -697,6 +765,10 @@ class Turn:
         self.files: dict[str, str] = {}  # 이번 메시지에서 만든 작업 파일 (경로 → 내용)
         self.extra_counts: set[int] = set()  # 가정 판정에서 나온 건수 (답 검사가 인정)
         self.listed_text = ""  # 이번에 보여 줄 '직접 확인' 공고 목록
+        self.wide = nearby.asks_wide(self.message)  # '지역을 넓혀서' (#224)
+        # '아예 없어?'. '자산이 하나도 없어'는 내 조건이다
+        self.seen_regions: list[str] = []  # 넓히기 전에 보던 지역
+        self.any_left = bool(ANY_LEFT.search(self.raw) and not MINE.search(self.raw))
 
     def _with_context(self, text: str) -> str:
         """'3000'처럼 숫자만 답하면, 되물은 돈 항목이 하나일 때 그 이름을 붙인다."""
@@ -709,6 +781,11 @@ class Turn:
         money = [f for f in self.conv.pending if f in MONEY_PREFIX]
         if len(money) == 1 and re.fullmatch(r"[\d,]+\s*(만\s*원?|원)?", text):
             return MONEY_PREFIX[money[0]] + text
+        # '전국으로 넓혀 찾아볼까요?'에 '네' (#224)
+        if self.conv.pending == ["widen"] and re.fullmatch(
+            r"(?:네|넵|넹|예|응|어|그래|좋아|ㅇㅇ|해\s*줘|찾아\s*줘|부탁\S*)(?:요)?[.!~]*", text
+        ):
+            return WIDEN_BUTTON
         # 부모 정보만 물었을 때의 '두 분이고 소득 300 자산 1억' (#220)
         if (
             self.conv.pending == ["parents"]
@@ -771,14 +848,14 @@ class Turn:
 
     def understand(self, rewrite: str = "") -> dict:
         self.understood = True
-        if HYPO.search(self.raw) and self.conv.results:
+        if HYPO.search(self.raw) and self.conv.results and not self.wide:
             # 12/21 E2E E1: '월소득 400이면?'에 모델이 what_if와 함께 조건 읽기도 불러 진짜 조건이 됐다
             return {
                 "added": [],
                 "all_conditions": list(self.conv.said.values()),
                 "note": "가정 질문이라 조건에 넣지 않았어요. what_if 결과로 답하세요.",
             }
-        if asks_contents(self.raw):
+        if asks_contents(self.raw) and not self.wide:
             if self.conv.results:
                 return {
                     "added": [],
@@ -805,7 +882,7 @@ class Turn:
         applied_talk = bool(APPLIED_SAID.search(self.raw))
         near = nearby.asks_nearby(self.raw)
         old_region, explicit = self.conv.region_said, False
-        more, heard = adds_region(self.raw), []
+        more, heard = adds_region(self.raw) or self.wide, []
         before = {k: self.conv.profile.get(k) or [] for k in ("wanted_regions", "wanted_places")}
         for text in sources:
             p = kakao.parse(text, self.today)
@@ -825,6 +902,7 @@ class Turn:
                 explicit = True
                 heard.append(p.region_said)
                 self.conv.near, self.conv.near_place = p.near, p.near_place
+                self.conv.wide = False
                 self.conv.region_said = p.region_said
                 if "wanted_places" not in p.profile:
                     self.conv.profile.pop("wanted_places", None)
@@ -853,6 +931,16 @@ class Turn:
                         added.append(s)
         if more and explicit and before["wanted_regions"]:
             added = self._add_region(before, heard, added)
+        if self.wide and not explicit and not applied_talk:
+            # '지역을 확대해서 봐도 없나요?': 고른 지역을 풀고 전국을 본다 (#224)
+            near = self.conv.near = False
+            self.seen_regions = before["wanted_regions"]
+            for k in ("wanted_regions", "wanted_places"):
+                self.conv.profile.pop(k, None)
+            if not self.conv.wide:
+                self.conv.said["전국"] = "전국"
+                added.append("전국")
+            self.conv.wide, self.conv.near_place, self.conv.region_said = True, None, "전국"
         if near and not explicit and not applied_talk:
             self.conv.near = True
         home = self.conv.profile.get("current_region")
@@ -866,6 +954,7 @@ class Turn:
                 self.conv.profile["wanted_regions"] = [home]
                 self.conv.profile.pop("wanted_places", None)
                 self.conv.near_place, self.conv.region_said = place, s
+                self.conv.wide = False
                 self.conv.said[s] = s
                 added.append(s)
         if old_region and old_region != self.conv.region_said:
@@ -911,8 +1000,15 @@ class Turn:
         """희망 지역의 판정 공고와 '직접 확인' 공고를 함께 찾는다 (#184)."""
         profile = UserProfile(**{**self.conv.profile, "user_id": "chat"})
         found = nearby.search(
-            profile, self.today, self._judge_all, self.conv.near, self.conv.near_place
+            profile,
+            self.today,
+            self._judge_all,
+            self.conv.near,
+            self.conv.near_place,
+            wide=self.conv.wide or self.any_left,
         )
+        if not profile.wanted_regions:
+            found.listed = nearby.spread(found.listed, self.seen_regions)
         self.conv.widened = found.widened
         self.conv.widened_text = nearby.widened_text(
             profile.wanted_regions, found, kakao.SHORT
@@ -925,7 +1021,8 @@ class Turn:
             }
             for o in found.listed
         ]
-        if listed and listed != self.conv.listed:
+        # 이미 보여 준 목록도 '아예 없어?', '다른 지역은?'이라고 다시 물으면 또 보여 준다
+        if listed and (listed != self.conv.listed or self.any_left or self.wide):
             self.listed_text = nearby.listed_text(found.listed, kakao.SHORT)
         self.conv.listed = listed
         return found.results, self._items(found.results, profile)
@@ -1249,6 +1346,15 @@ HOME_SAID = re.compile(
 )
 
 
+# '신청할 수 있는 공고는 아예 없어?', '하나도 없나요?' (#224)
+ANY_LEFT = re.compile(
+    r"(?:아예|하나도|한\s*개도|한\s*건도|전혀|정말|진짜)\s*(?:없|안\s*(?:돼|되))|공고\S*\s*없(?:어|나|을까|는\s*거)|"
+    r"(?:신청|지원)\S*\s*(?:수\s*)?(?:있|가능)\S*\s*(?:게|건|거|것|공고)\S*\s*없"
+)
+MINE = re.compile(r"자산|재산|빚|대출|소득|수입|월급|돈|예금|저축|통장|집이|집은|차가|차는|자녀|아이|부모")
+WIDEN_BUTTON = "전국으로 넓혀 줘"
+
+
 def adds_region(text: str) -> bool:
     """'서울도 볼래요', '청주도 추가해줘'. '경기도'의 '도'는 더한다는 말이 아니다."""
     names = "|".join(n for n in kakao.REGIONS if n not in ("경기", "강원", "제주"))
@@ -1556,7 +1662,10 @@ def handle_approval(
     """승인을 물은 뒤의 답이면 모델 없이 처리한다. 다른 이야기면 None."""
     answer = approval_of(raw)
     d = conv.draft
-    if conv.pending != ["approve"] or not d or d["status"] != "pending" or not answer:
+    if not d or d["status"] != "pending" or not answer:
+        return None
+    if conv.pending != ["approve"] and not (answer == "approved" and MAKE_CALENDAR.search(raw)):
+        # 다른 것을 묻고 난 뒤라도 '캘린더 만들어 줘'라고 하면 승인이다 (#224)
         return None
 
     def run() -> Iterator[dict]:
@@ -1740,12 +1849,19 @@ def run_turn(
         yield from ask_car_again(conv, turn, who)
         return
     conv.user_texts.append(turn.raw)
-    agent = build_agent(model, turn)
     started = time.monotonic()
     final = ""
     overrides: list[str] = []
+    # '지역을 확대해서', '아예 없어?'는 모델에 맡기지 않고 코드가 다시 찾는다 (#224)
+    by_code = (turn.wide or (turn.any_left and conv.said)) and not kakao.parse(
+        turn.message, turn.today
+    ).said
+    if by_code:
+        turn.understand("")
+        turn.judge()
+        overrides.append("WIDE_CODE_TEXT")
     try:
-        for chunk in agent.stream(
+        for chunk in () if by_code else build_agent(model, turn).stream(
             {"messages": _agent_messages(conv, turn.message)},
             {
                 # 도구를 하나씩 부르면 한 번에 4단계쯤 든다. 7번이면 30을 넘는다 (12/21 실측). 시간은 DEADLINE_SEC가 막는다
@@ -1857,6 +1973,8 @@ def run_turn(
             final = "위의 가정 결과를 확인해 보세요. 지금 조건의 판정은 그대로예요."
         elif conv.results and (turn.judged or not turn.searched):
             final = nearby_summary(conv) or summary_text(conv.results, conv.profile)
+            if by_code and conv.listed and not nothing_to_apply(conv):
+                final += f" 위의 직접 확인할 공고 {len(conv.listed)}건도 공고문에서 자격을 확인해 보세요."
         elif turn.searched and (table := rent_of_named(turn.raw, conv.profile)):
             # 모델이 '약 2,700만 원'처럼 어림해 막혔으면 표의 금액을 그대로 보여 준다 (#216)
             final = table
@@ -1915,6 +2033,16 @@ def run_turn(
         ev = ask_event(conv, fields, q)
         asked = "\n" + ev["question"]
         yield ev
+    elif (
+        turn.judged
+        and conv.profile.get("wanted_regions")
+        and not any(it["action"] == "ACTION" for it in conv.results)
+    ):
+        # 고른 지역에 신청할 수 있는 공고가 없으면 끝내지 않고 넓혀 볼지 묻는다 (#224)
+        conv.pending = ["widen"]
+        q = "지역을 넓혀서 전국 공고를 찾아볼까요?"
+        asked = "\n" + q
+        yield {"type": "ask", "question": q, "fields": ["region"], "examples": [WIDEN_BUTTON]}
     else:
         conv.pending = []
     conv.history.append((turn.raw, final + asked))
