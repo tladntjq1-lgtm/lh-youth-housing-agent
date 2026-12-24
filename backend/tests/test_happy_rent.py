@@ -181,3 +181,72 @@ def test_blocked_answer_falls_back_to_the_table():
     text = chat_agent.rent_of_named(q, {})
     assert "부천옥길 행복주택 16형: 월세 111,900~118,480원" in text and "부천상동" not in text
     assert chat_agent.rent_of_named("부천 행복주택 서류 뭐 내야 해?", {}) is None
+
+
+# --- '직접 확인' 공고를 이름으로 물었을 때 (#218) ---
+
+
+def _others(monkeypatch, *titles):
+    from types import SimpleNamespace
+
+    rows = [
+        SimpleNamespace(
+            pan_id=f"o{i}", title=t, region=r, agency="LH", apply_end="2027-01-06", detail_url=f"https://x/{i}"
+        )
+        for i, (t, r) in enumerate(titles)
+    ]
+    monkeypatch.setattr("app.other_notices.load_other_notices", lambda *a, **k: rows)
+
+
+GONGNEUNG = ("서울공릉, 서울양원S1BL 행복주택 예비입주자 모집공고", "서울특별시")
+SENIOR = ("고령자 매입임대주택 예비입주자 모집공고", "전국")
+
+
+def test_named_other_notice_gets_its_link(monkeypatch):
+    _others(monkeypatch, GONGNEUNG, SENIOR)
+    conv = chat_agent.Conversation(id="c-other", guest=None)
+    events = list(chat_agent.run_turn(conv, "공릉 행복주택 월세 얼마야?", None))
+    text = events[1]["text"]
+    assert "서울공릉" in text and "1/6 마감" in text and "https://x/0" in text and "https://x/1" not in text
+    assert conv.last_check["overrides"] == ["OTHER_NOTICE"]
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "부천 행복주택 서류 뭐 내야 해?",  # 판정하는 공고
+        "고령자도 신청 돼? 기준이 뭐야?",  # 공고 종류를 말하지 않음
+        "99년생 미혼인데 공릉 행복주택 월세 얼마야?",  # 내 조건도 말함
+        "공릉에 행복주택 공고 있어?",
+        "서류 뭐 내야 해?",
+    ],
+)
+def test_other_messages_are_not_taken_as_other_notice(monkeypatch, q):
+    _others(monkeypatch, GONGNEUNG, SENIOR)
+    assert chat_agent.other_notice_answer(q, DAY) is None
+
+
+def test_foreign_letters_are_removed():
+    clean = chat_agent.FOREIGN.sub("", "대학생 계층이에요. \u0a85\u0a97\u0abe\u0a89 안내된 63,369,000원, 매입임대Ⅱ (소득無) A형")
+    assert clean == "대학생 계층이에요. 안내된 63,369,000원, 매입임대Ⅱ (소득無) A형"
+
+
+@pytest.mark.parametrize(
+    "q,count",
+    [
+        ("장성 행복주택 서류 뭐 내야 해?", 1),
+        ("광주 행복주택 발표 언제야?", 2),
+        ("하남 행복주택 월세 얼마야?", 0),
+        ("태장 행복주택 월세 얼마야?", 1),
+    ],
+)
+def test_joined_place_names(monkeypatch, q, count):
+    honam = "전남광주통합특별시"
+    _others(
+        monkeypatch,
+        ("장성삼계 행복주택 예비입주자 모집(2026.12.15)", honam),
+        ("광주하남·우산·영광단주 행복주택 입주자격완화 예비입주자 모집", honam),
+        ("광주첨단 H-1BL 행복주택 예비입주자 모집", honam),
+        ("원주태장8 행복주택 예비입주자 모집", "강원특별자치도"),
+    )
+    assert (chat_agent.other_notice_answer(q, DAY) or "").count("\n· ") == count
