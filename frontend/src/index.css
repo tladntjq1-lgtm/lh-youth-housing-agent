@@ -1869,6 +1869,8 @@ button.secondary {
   .shell,
   .shell.open {
     grid-template-columns: 1fr;
+    /* 짧은 화면에서 위 메뉴 줄이 늘어나지 않게 남는 높이는 본문이 갖는다 */
+    grid-template-rows: auto 1fr;
   }
   aside.side {
     position: static;

@@ -1007,6 +1007,7 @@ export default function NoticeSearch({
                     <option value="no">없음</option>
                   </select>
                 </label>
+                {num('household_size', '가구원 수', '명')}
                 <div className="toggles wide">
                   <button
                     type="button"
@@ -1023,7 +1024,6 @@ export default function NoticeSearch({
                     {form.is_homeless ? '무주택' : '집 있음'}
                   </button>
                 </div>
-                {num('household_size', '가구원 수', '명')}
               </div>
             </Fold>
 
