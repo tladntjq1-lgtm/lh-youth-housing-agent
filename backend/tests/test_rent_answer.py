@@ -123,7 +123,8 @@ def test_several_notices_are_listed_and_named_one_is_picked():
     assert "308,000" not in rent_answer.answer(items, {}, "임대료 얼마야?")
 
 
-def test_notice_without_table_goes_to_the_assistant():
+def test_notice_without_table_goes_to_the_assistant(monkeypatch):
+    monkeypatch.setattr(rent_answer.happy_rent, "rents_for", lambda e: [])
     ev = next((e for e in latest_events() if houses.houses_for(e) is None), None)
     if ev is None:
         pytest.skip("모든 공고에 표가 있음")

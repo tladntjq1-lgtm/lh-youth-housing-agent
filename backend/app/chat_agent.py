@@ -51,10 +51,11 @@ from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.types import Command
 from langsmith import traceable
 
-from . import cautions, kakao, nearby
+from . import cautions, happy_rent, kakao, nearby
 from .agents.subagents import text_of
 from .contracts import UserProfile
 from .llm import get_llm
+from .named_notice import named_event
 from .numcheck import unknown_numbers
 from .open_notices import (
     KST,
@@ -64,7 +65,11 @@ from .open_notices import (
     why_not,
 )
 from .places import SIDO_OF, find_places
+from .rent_answer import ASK as RENT_ASK
+from .rent_answer import DATE as DAY_WORDS
+from .rent_answer import RENT as RENT_WORDS
 from .rent_answer import answer as table_rent
+from .rent_answer import rent_of
 from .retrieval import NOTICE_TERMS
 
 log = logging.getLogger(__name__)
@@ -758,7 +763,7 @@ class Turn:
                 "all_conditions": list(self.conv.said.values()),
                 "note": "가정 질문이라 조건에 넣지 않았어요. what_if 결과로 답하세요.",
             }
-        if asks_rule(self.raw):
+        if asks_contents(self.raw):
             if self.conv.results:
                 return {
                     "added": [],
@@ -968,10 +973,19 @@ class Turn:
         if len(self.searched) >= MAX_SEARCHES:
             # 12/21 실측: 서브에이전트가 한 번에 6~8번 검색해 26초가 걸렸다 (#150 B7)
             return "검색은 두 번까지예요. 이미 찾은 글로 답하세요."
-        known = {e.pan_id for e in latest_events()}
+        known = {e.pan_id: e for e in latest_events()}
         if pan_id not in known:
             return f"없는 공고 번호예요. 이 중에서 고르세요: {', '.join(sorted(known))}"
         text = ""
+        named = named_event(self.raw)
+        if named is not None and named.pan_id != pan_id:
+            # 모델이 고른 번호가 사용자가 부른 공고와 다르면 부른 공고를 읽는다 (#216)
+            pan_id = named.pan_id
+            text = f"[사용자가 말한 공고 '{short_title(named.title)}'({pan_id})에서 찾음]\n\n"
+        if RENT_WORDS.search(f"{self.raw} {question} {words}"):
+            # 표를 글로 읽으면 천원 단위와 전환 금액을 헷갈린다. 코드로 읽은 값을 먼저 준다 (#216)
+            table = happy_rent.passage(known[pan_id])
+            text += f"{table}\n\n" if table else ""
         for c in find_passages(pan_id, question[:200], words=(words or "")[:120]):
             part = f"[{c.chunk_id}, {c.page}쪽]\n{c.text}\n\n"
             if text and len(text) + len(part) > MAX_PASSAGE_CHARS:
@@ -1235,6 +1249,44 @@ def asks_rule(text: str) -> bool:
     )
 
 
+def asks_notice(text: str) -> bool:
+    """이름을 부른 공고의 내용을 묻는 말인가 (#216). '부천 행복주택은 월세가 어느 정도 해?'의 부천은 희망 지역이 아니다."""
+    if not (NOTICE_Q.search(text) or (RENT_WORDS.search(text) and RENT_ASK.search(text))):
+        return False
+    if LISTING.search(text) or APPLIED_SAID.search(text) or HYPO.search(text):
+        return False
+    if named_event(text) is None:
+        return False
+    # 내 조건도 함께 말했으면 조건을 읽어야 한다
+    mine = kakao.parse(text, today_kst()).profile
+    return not any(k in mine for k in MY_FIELDS)
+
+
+MY_FIELDS = (
+    "birth_date",
+    "monthly_income",
+    "total_assets",
+    "car_value",
+    "is_married",
+    "is_homeless",
+    "student_status",
+    "current_region",
+)
+
+
+def asks_contents(text: str) -> bool:
+    """공고문의 규칙이나 내용을 묻는 말. 조건으로 읽지 않고 공고문에서 찾는다."""
+    return asks_rule(text) or asks_notice(text)
+
+
+def rent_of_named(text: str, profile: dict) -> str | None:
+    """이름을 부른 공고의 임대료를 물었으면 표에서 읽은 임대조건."""
+    if not (RENT_WORDS.search(text) or "얼마" in text):
+        return None
+    event = named_event(text)
+    return rent_of(event, profile, text) if event else None
+
+
 def reader_allowed(turn: Turn | None) -> bool:
     """공고문 읽기 담당(task)을 보일지. 공고 내용을 물었을 때만 (#150 B7).
 
@@ -1245,7 +1297,7 @@ def reader_allowed(turn: Turn | None) -> bool:
         return True
     if asks_rule(turn.raw):
         return True
-    if not NOTICE_Q.search(turn.raw):
+    if not (NOTICE_Q.search(turn.raw) or asks_notice(turn.raw)):
         return False
     res = turn.conv.results
     return not res or not turn.added or any(it["action"] != "SILENT" for it in res)
@@ -1283,7 +1335,7 @@ def allowed_tools(messages: list, turn: Turn | None = None) -> set[str]:
     if turn is not None and HYPO.search(turn.raw) and turn.conv.results:
         # 12/21 공개 E2E P3: 가정 질문에 판정·준비까지 해서 거절한 공고 대신 다른 공고의 승인을 새로 물었다
         names -= {"understand_conditions", "find_and_judge_notices", "prepare_application"}
-    elif turn is not None and asks_rule(turn.raw) and turn.conv.results:
+    elif turn is not None and asks_contents(turn.raw) and turn.conv.results:
         # 규칙을 물은 말은 조건이 아니다. 공고문 읽기 담당만 부른다 (#180)
         names -= {
             "understand_conditions",
@@ -1418,11 +1470,25 @@ def notice_list(conv: Conversation) -> str:
     return "\n\n[지금 화면의 공고 목록, 순서대로]\n" + "\n".join(lines)
 
 
+def open_list(message: str) -> str:
+    """첫 메시지부터 공고 내용을 물으면 모델이 공고 번호를 짐작하지 않게 목록을 준다 (#216)."""
+    if not (NOTICE_Q.search(message) or RENT_WORDS.search(message) or asks_rule(message)):
+        return ""
+    lines = [f"{e.pan_id} {short_title(e.title)} ({e.region})" for e in latest_events()]
+    return (
+        "\n\n[공고 번호 목록. 아직 자격을 판정하지 않았다. 사용자가 이름을 말한 공고만 여기서 찾고, "
+        "맞는 공고가 없으면 없다고 말한다]\n" + "\n".join(lines)
+    )
+
+
 def _agent_messages(conv: Conversation, message: str) -> list:
     msgs = []
     for user, bot in conv.history[-MAX_TURNS_KEPT:]:
         msgs += [HumanMessage(user), AIMessage(bot)]
-    return msgs + [HumanMessage(message + notice_list(conv))]
+    text = message + (notice_list(conv) or open_list(message))
+    if day := DAY_WORDS.search(message):
+        text += f"\n\n[기준 날짜: {day[0].strip()}. 이 날을 오늘로 본다]"
+    return msgs + [HumanMessage(text)]
 
 
 def ask_event(conv: Conversation, fields: list[str], q: str | None = None) -> dict:
@@ -1569,7 +1635,7 @@ def run_turn(
     if mail_talk is not None:
         yield from mail_talk
         return
-    rent = table_rent(conv.results, conv.profile, message.strip())
+    rent = table_rent(conv.results, conv.profile, message.strip(), conv.today)
     if rent is not None:
         yield from rent_reply(conv, message.strip(), rent)
         return
@@ -1645,7 +1711,7 @@ def run_turn(
             server_whatif = True
         elif not APPLIED_SAID.search(turn.raw) and not (
             turn.searched
-            or (conv.results and (NOTICE_Q.search(turn.raw) or asks_rule(turn.raw)))
+            or (conv.results and (NOTICE_Q.search(turn.raw) or asks_contents(turn.raw)))
         ):
             # 12/21 E2E E2: '부천 행복주택 임대료는 얼마야?'의 부천을 희망 지역으로 넣고 답을 덮었다
             # 12/21 E2E B5: '부천 행복주택은 이미 신청했어'의 '부천'을 희망 지역으로 넣었다
@@ -1692,6 +1758,9 @@ def run_turn(
             final = "위의 가정 결과를 확인해 보세요. 지금 조건의 판정은 그대로예요."
         elif conv.results and (turn.judged or not turn.searched):
             final = nearby_summary(conv) or summary_text(conv.results, conv.profile)
+        elif turn.searched and (table := rent_of_named(turn.raw, conv.profile)):
+            # 모델이 '약 2,700만 원'처럼 어림해 막혔으면 표의 금액을 그대로 보여 준다 (#216)
+            final = table
         elif turn.searched:
             pages = sorted(set(re.findall(r", (\d+)쪽\]", "\n".join(turn.searched))))
             final = "공고문에서 찾은 부분을 확인해 보세요" + (

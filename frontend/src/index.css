@@ -1982,11 +1982,31 @@ button.secondary {
   }
 }
 @media (max-width: 860px) {
+  .shell,
+  .shell.open {
+    /* 메뉴 글자가 화면보다 길어도 페이지 전체를 넓히지 않는다 (#216) */
+    grid-template-columns: minmax(0, 1fr);
+  }
   .side .logo {
     display: none;
   }
   .side-nav {
+    flex: 1 1 0;
+    min-width: 0;
     overflow-x: auto;
+  }
+}
+@media (max-width: 480px) {
+  /* 메뉴 셋과 로그인이 한 줄에 다 보이게 그림은 빼고 글자만 */
+  .side-nav .icon {
+    display: none;
+  }
+  .shell:not(.open) .side-nav button,
+  .side-nav button {
+    padding: 8px;
+  }
+  .shell.open .login {
+    flex-basis: 100%;
   }
 }
 
