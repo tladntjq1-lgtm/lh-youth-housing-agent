@@ -20,8 +20,9 @@ from .contracts import (
     UserProfile,
 )
 from .notices import find_quote, load_notice
+from .places import NATIONWIDE
 
-RANK = {1: "1순위", 2: "2순위", 3: "3순위"}
+RANK = {n: f"{n}순위" for n in range(1, 6)}
 ORDER = {"pass": 0, "unknown": 1, "fail": 2}
 
 
@@ -50,7 +51,10 @@ def _cmp(value: int | None, limit: int | None) -> str:
 def precheck(event: NoticeEvent, profile: UserProfile) -> list[Criterion]:
     """공고 규칙 없이 알 수 있는 미해당 (희망 지역 밖, 이미 신청함). 공고 조사 전이어도 쓴다 (#19)."""
     out = []
-    if profile.wanted_regions and event.region not in profile.wanted_regions:
+    if profile.wanted_regions and event.region not in (
+        *profile.wanted_regions,
+        NATIONWIDE,
+    ):
         out.append(
             Criterion(
                 criterion="지역",
@@ -72,7 +76,10 @@ def precheck(event: NoticeEvent, profile: UserProfile) -> list[Criterion]:
 
 
 # 규칙 종류별 판정 모듈. LH 판정 코드로 안 되는 공고만 따로 둔다.
-KIND_JUDGES = {"happy_housing": ("judge_happy", "judge_happy")}
+KIND_JUDGES = {
+    "happy_housing": ("judge_happy", "judge_happy"),
+    "newlywed": ("judge_newlywed", "judge_newlywed"),
+}
 
 
 def judge_for(event: NoticeEvent, rules: dict):

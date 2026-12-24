@@ -1,6 +1,6 @@
 """판정하지 않는 공고와 '공고문 어디를 확인하라' 안내 (#19).
 
-판정 규칙을 정리한 공고(청년 매입임대, 기숙사형, 부천 행복주택)가 아닌 서울·경기 공고를 목록에 보여 준다.
+판정 규칙을 정리한 공고(청년 매입임대, 기숙사형, 부천 행복주택)가 아닌 전국 공고를 목록에 보여 준다.
 자격은 유형마다 틀이 달라 판정하지 않고, 유형별로 누가 대상인지와 공고문에서 확인할 곳을 알려 준다.
 
 - 목록은 매일 수집(collect.py, #164)이 DB에 두고 서버가 var로 내려받는다 (published.py).
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import published
 from .config import MANUAL_DIR
-from .places import find_places
+from .places import NATIONWIDE, SIDO_OF, find_places
 
 SNAPSHOT = MANUAL_DIR / "other_notices.json"
 AGENCY_SNAPSHOTS = {
@@ -35,6 +35,8 @@ class Guide(BaseModel):
     who: str = Field(description="대체로 누가 신청할 수 있나")
     youth: str = Field(description="미혼 청년 1인: 가능 / 확인 / 어려움")
     student: str = Field(description="대학생: 가능 / 확인 / 어려움")
+    couple: str = Field(description="신혼부부·한부모: 가능 / 확인 / 어려움")
+    senior: str = Field(description="고령자(65세 이상): 가능 / 확인 / 어려움")
     check: list[str] = Field(description="공고문에서 확인할 곳")
 
 
@@ -43,6 +45,8 @@ GUIDES: dict[str, Guide] = {
         who="대학생·청년·신혼부부·고령자·주거급여수급자 계층별로 뽑아요",
         youth="가능",
         student="가능",
+        couple="가능",
+        senior="가능",
         check=[
             "'신청자격 및 입주자 선정방법' 장에서 내 계층(대학생/청년)의 소득·자산 표",
             "계층별 '순위': 사는 곳(해당 시·연접지역이면 1순위)",
@@ -53,6 +57,8 @@ GUIDES: dict[str, Guide] = {
         who="무주택세대구성원. 전용면적별로 소득·자산 기준이 달라요",
         youth="확인",
         student="어려움",
+        couple="가능",
+        senior="확인",
         check=[
             "'신청자격' 장: 무주택세대구성원 요건과 거주지 요건",
             "'소득 및 자산 기준' 표: 내 가구원 수 칸의 월평균소득 상한",
@@ -63,6 +69,8 @@ GUIDES: dict[str, Guide] = {
         who="무주택세대구성원. 월평균소득 70% 이하(1·2인 가구는 가산)",
         youth="확인",
         student="어려움",
+        couple="가능",
+        senior="가능",
         check=[
             "'신청자격' 장의 소득 기준 표에서 1인 가구 금액",
             "총자산·자동차 기준",
@@ -73,6 +81,8 @@ GUIDES: dict[str, Guide] = {
         who="수급자·차상위·국가유공자·한부모 등 우선 대상",
         youth="어려움",
         student="어려움",
+        couple="확인",
+        senior="확인",
         check=[
             "'신청자격' 장에서 내가 해당하는 대상(수급자 등) 항목",
             "소득·자산 기준",
@@ -82,6 +92,8 @@ GUIDES: dict[str, Guide] = {
         who="무주택세대구성원. 청약통장이 필요하고 일정 기간 뒤 분양전환되는 주택이 많아요",
         youth="확인",
         student="어려움",
+        couple="가능",
+        senior="확인",
         check=[
             "'신청자격'과 청약통장 순위 기준",
             "소득·자산 기준(특별공급·일반공급이 달라요)",
@@ -91,6 +103,8 @@ GUIDES: dict[str, Guide] = {
         who="청년·신혼부부·고령자 등 공급유형별 자격",
         youth="확인",
         student="확인",
+        couple="확인",
+        senior="확인",
         check=[
             "'공급대상 및 신청자격' 장에서 청년형 요건",
             "소득·자산 기준과 임대조건 표",
@@ -100,6 +114,8 @@ GUIDES: dict[str, Guide] = {
         who="서울에 사는 무주택세대구성원. 공급유형별 자격과 소득·자산 기준이 있어요 (SH)",
         youth="확인",
         student="확인",
+        couple="확인",
+        senior="확인",
         check=[
             "'신청자격' 장에서 내 공급유형(청년·신혼부부 등)의 요건",
             "소득·자산 기준 표",
@@ -110,18 +126,24 @@ GUIDES: dict[str, Guide] = {
         who="의료 욕구 판정 대상자나 만 50~64세 1~2인 무주택 가구 (SH)",
         youth="어려움",
         student="어려움",
+        couple="어려움",
+        senior="확인",
         check=["'신청자격' 장의 순위와 거주지 요건", "소득·자산 기준 표"],
     ),
     "수요자맞춤형": Guide(
         who="공고 이름에 대상이 있어요(신혼부부·한부모 등) (SH)",
         youth="어려움",
         student="어려움",
+        couple="확인",
+        senior="어려움",
         check=["'신청자격' 장의 대상 요건", "소득·자산 기준 표", "접수 방법(우편 등)"],
     ),
     "특화형 매입임대": Guide(
         who="운영기관이 따로 뽑고 계약해요. 청년형은 운영기관이 정한 청년 요건이 있어요 (SH)",
         youth="확인",
         student="확인",
+        couple="어려움",
+        senior="어려움",
         check=[
             "공고문의 운영기관 자격요건과 선정기준",
             "신청 방법(운영기관에 직접 지원)과 서류",
@@ -132,6 +154,8 @@ GUIDES: dict[str, Guide] = {
         who="공고 이름에 대상이 있어요(청년·신혼·신생아·일반 등)",
         youth="확인",
         student="확인",
+        couple="확인",
+        senior="확인",
         check=[
             "'입주자격' 장의 대상(청년/신혼부부 등)과 순위",
             "소득·자산 기준 표",
@@ -143,6 +167,8 @@ DEFAULT = Guide(
     who="공고마다 달라요",
     youth="확인",
     student="확인",
+    couple="확인",
+    senior="확인",
     check=["'신청자격' 장", "소득·자산 기준 표"],
 )
 
@@ -154,6 +180,8 @@ def guide_for(supply_type: str, title: str) -> Guide:
             who="혼인 7년 이내·예비신혼부부·신생아 가구",
             youth="어려움",
             student="어려움",
+            couple="가능",
+            senior="어려움",
             check=["'입주자격' 장의 혼인·출산 요건", "소득·자산 기준 표"],
         )
     if supply_type == "매입임대" and "든든전세" in title:
@@ -161,9 +189,25 @@ def guide_for(supply_type: str, title: str) -> Guide:
             who="무주택세대구성원(소득 제한 없이 전세형으로 공급하는 경우가 많아요)",
             youth="확인",
             student="어려움",
+            couple="가능",
+            senior="확인",
             check=["'신청자격' 장", "전세보증금과 계약 조건"],
         )
     return g
+
+
+def fit_of(profile, guide: Guide, today: dt.date) -> str:
+    """이 사람에게 맞는 대상의 안내. 여러 대상이면 가장 좋은 것."""
+    fits = []
+    if profile.is_married or profile.marriage_planned or profile.children_count or profile.welfare_status == "single_parent":
+        fits.append(guide.couple)
+    if profile.birth_date and int(profile.birth_date[:4]) <= today.year - 65:
+        fits.append(guide.senior)
+    if profile.student_status != "none":
+        fits.append(guide.student)
+    if not fits:
+        fits.append(guide.youth)
+    return min(fits, key=("가능", "확인", "어려움").index)
 
 
 class OtherNotice(BaseModel):
@@ -212,9 +256,13 @@ def load_other_notices(
             continue
         if r["apply_end"] and r["apply_end"] < today.isoformat():
             continue
-        if regions and r["region"] not in regions:
+        found = r.pop("places", None) or find_places(r["title"])
+        # LH가 지역을 '전국'으로 적었어도 공고 이름에 구·시가 있으면 그 시·도 공고다 (#166)
+        sidos = {SIDO_OF[p] for p in found if p in SIDO_OF}
+        if r["region"] == NATIONWIDE and len(sidos) == 1:
+            r["region"] = sidos.pop()
+        if regions and r["region"] not in (*regions, NATIONWIDE):
             continue
-        found = find_places(r["title"])
         if places and found and not set(found) & set(places):
             continue
         out.append(
@@ -233,7 +281,11 @@ def _rows() -> list[dict]:
         if not path.exists():
             continue
         for r in json.loads(path.read_text(encoding="utf-8"))["notices"]:
-            rows.setdefault(r["pan_id"], {**r, "agency": r.get("agency") or agency})
+            seen = rows.setdefault(
+                r["pan_id"], {**r, "agency": r.get("agency") or agency}
+            )
+            # 자동 수집이 마감일을 못 읽었으면 사람이 옮겨 적은 날을 쓴다
+            seen["apply_end"] = seen["apply_end"] or r["apply_end"]
     return list(rows.values())
 
 

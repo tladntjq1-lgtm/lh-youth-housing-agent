@@ -1,8 +1,9 @@
 """새 공고 자동 수집 (#164). GitHub Actions가 매일 한 번 돌린다 (.github/workflows/collect.yml).
 
-1. LH 공고 목록에서 서울·경기 열린 공고를 찾아 '직접 확인' 목록을 새로 만든다.
-2. 청년 매입임대와 행복주택의 새 공고·정정 공고를 DB에 적재한다.
-3. 공고 조사 에이전트가 판정 규칙 초안을 만든다. 인용문과 숫자는 코드가 원문과 대조한다.
+1. LH 공고 목록에서 전국의 열린 공고를 찾아 '직접 확인' 목록을 새로 만든다.
+2. 청년 매입임대, 신혼·신생아 매입임대, 행복주택의 새 공고·정정 공고를 DB에 적재한다.
+3. 판정 규칙 초안을 만든다. 청년·행복주택은 공고 조사 에이전트가 뽑고 코드가 원문과 대조한다.
+   신혼·신생아는 전국이 같은 표준 양식이라 코드가 바로 읽는다 (rules_newlywed.py).
 4. 초안마다 확인표(md)를 쓴다. 워크플로가 이것으로 이슈를 연다.
 5. 사람이 이슈에 '공고 승인' 라벨을 붙이면 approve가 돈다. 그때부터 서버가 판정에 쓴다 (published.py).
 
@@ -25,24 +26,27 @@ from pathlib import Path
 from .agents import tools as agent_tools
 from .agents.rules import missing_rules
 from .config import MANUAL_DIR
-from .ingest import lh, store
+from .ingest import lh, myhome, sh, store
 from .ingest.pipeline import EVENTS_DIR, ingest_row, order_rows, write_event
 from .other_notices import listing_from_rows
 
 KST = dt.timezone(dt.timedelta(hours=9))
-# 한 번에 만드는 초안 수. 공고가 한꺼번에 몰려도 모델 비용이 튀지 않게 막는다. 나머지는 다음 날 만든다.
-MAX_DRAFTS = int(os.getenv("COLLECT_MAX_DRAFTS", "5"))
+# 한 번에 에이전트로 만드는 초안 수. 공고가 한꺼번에 몰려도 모델 비용이 튀지 않게 막는다. 나머지는 다음 날 만든다.
+MAX_DRAFTS = int(os.getenv("COLLECT_MAX_DRAFTS", "10"))
 
 # 자격 틀이 달라 초안을 만들지 않는 공고. '직접 확인' 목록에만 보여 준다.
-OTHER_FRAME = ("기숙사형", "기관공급", "완화", "신혼", "신생아", "동호지정")
+OTHER_FRAME = ("기숙사형", "기관공급", "완화", "동호지정")
 
 
 def kind_of(title: str, supply_type: str) -> str | None:
-    """초안을 만들 수 있는 유형: youth(청년 매입임대), happy(행복주택). 아니면 None."""
+    """초안을 만들 수 있는 유형: youth(청년 매입임대), newlywed(신혼·신생아 매입임대),
+    happy(행복주택). 아니면 None."""
     if any(w in title for w in OTHER_FRAME):
         return None
     if supply_type == "행복주택":
         return "happy"
+    if supply_type == "매입임대" and ("신혼" in title or "신생아" in title):
+        return "newlywed"
     if supply_type == "매입임대" and "청년" in title:
         return "youth"
     return None
@@ -57,6 +61,18 @@ def has_manual_rules(pan_id: str, version: int) -> bool:
     if not path.exists():
         return False
     return json.loads(path.read_text(encoding="utf-8")).get("version", 1) == version
+
+
+def make_newlywed_draft(conn, event: dict) -> dict:
+    """표준 양식이라 모델 없이 적재한 청크에서 바로 읽는다."""
+    from .rules_newlywed import extract
+
+    pan_id, version = event["pan_id"], event["version"]
+    rules, dropped = extract(
+        pan_id, version, store.all_chunks(conn, pan_id, version), event["published_at"]
+    )
+    store.save_draft(conn, pan_id, version, rules, dropped)
+    return rules
 
 
 def make_draft(conn, event: dict, research=None) -> dict:
@@ -88,11 +104,46 @@ def make_draft(conn, event: dict, research=None) -> dict:
     return rules
 
 
+def other_agencies(
+    key: str, today: dt.date, before: list[dict], sources=None
+) -> list[dict]:
+    """SH와 지방공사(GH 등) 목록 (#166). 한 곳을 못 받으면 그곳은 어제 목록(before)을 쓴다."""
+    sources = sources or (
+        ("SH", lambda: sh.list_notices(today)),
+        ("지방공사", lambda: myhome.list_notices(key, today)),
+    )
+    out = []
+    for name, fetch in sources:
+        prefix = "SH-" if name == "SH" else "MH-"
+        old = [n for n in before if n["pan_id"].startswith(prefix)]
+        try:
+            got = fetch()
+            if not got and name == "SH":  # 화면 모양이 바뀌면 빈 목록이 나온다
+                raise RuntimeError
+            print(f"{name} 목록 {len(got)}건")
+        except myhome.NotRegistered:
+            print(
+                "::warning::마이홈 API 활용신청이 필요해 지방공사 공고를 건너뜁니다. docs/collect.md를 보세요."
+            )
+            got = old
+        except Exception as exc:  # noqa: BLE001  예외 글에 서비스 키가 든 주소가 있다
+            print(f"::warning::{name} 목록을 받지 못했어요: {type(exc).__name__}")
+            got = old
+        out += got
+    return out
+
+
 def run(
-    conn, rows: list[dict], embedder, today: dt.date, research=None, ingest=ingest_row
+    conn,
+    rows: list[dict],
+    embedder,
+    today: dt.date,
+    research=None,
+    ingest=ingest_row,
+    others: list[dict] = (),
 ) -> int:
     """수집 한 번. 돌려주는 값은 실패한 공고 수."""
-    store.save_listing(conn, today, listing_from_rows(rows))
+    store.save_listing(conn, today, [*listing_from_rows(rows), *others])
     failed = made = 0
     for row in order_rows(rows):
         f = lh.row_fields(row)
@@ -111,13 +162,15 @@ def run(
                 conn, r.pan_id, r.version
             ):
                 continue
-            if made >= MAX_DRAFTS:
+            event = store.load_event(conn, r.pan_id, r.version)
+            if kind_of(event["title"], event["supply_type"]) == "newlywed":
+                rules = make_newlywed_draft(conn, event)
+            elif made >= MAX_DRAFTS:
                 print("  초안은 다음에 만듦 (하루 상한)")
                 continue
-            made += 1
-            rules = make_draft(
-                conn, store.load_event(conn, r.pan_id, r.version), research
-            )
+            else:
+                made += 1
+                rules = make_draft(conn, event, research)
             print(f"  규칙 초안 저장, 못 뽑은 항목: {missing_rules(rules) or '없음'}")
         except Exception as exc:  # noqa: BLE001  한 건이 실패해도 나머지는 계속
             failed += 1
@@ -139,6 +192,11 @@ WHO = {
     "has_subscription": "청약통장 가입자",
     "rank1": "1순위",
     "rank2": "2순위",
+    "married": "부부 (1순위 제외)",
+    "assets_checked": "수급자·한부모·차상위가 아니면",
+    "exempt": "수급자·한부모·차상위",
+    "planned": "예비신혼부부",
+    "pregnant": "임신 중",
 }
 
 
@@ -149,7 +207,45 @@ def _won(n) -> str:
 def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
     """(항목, 뽑은 값, 쪽이 든 dict, 인용문)"""
     out = []
-    if rules.get("kind") == "happy_housing":
+    if rules.get("kind") == "newlywed":
+        if m := rules.get("marriage"):
+            out.append(
+                ("신혼부부 혼인신고일", f"{m['from']} ~ {m['to']}", m, m["quote"])
+            )
+        for key, label in (
+            ("child_from", "6세 이하 자녀 출생일"),
+            ("newborn_from", "신생아 가구 출생일"),
+        ):
+            if x := rules.get(key):
+                out.append((label, f"{x['date']} 이후", x, x["quote"]))
+        for n, r in rules.get("ranks", {}).items():
+            out.append((f"{n}순위", "표준 양식과 같음", r, r["quote"]))
+        if i := rules.get("income"):
+            for key, label in (("single", "소득"), ("dual", "소득 (맞벌이)")):
+                t = i[key]
+                table = ", ".join(
+                    f"{k}인 {_won(v)}" for k, v in t["by_household"].items()
+                )
+                out.append((f"{label} {t['percent']}%", table, i, t["quote"]))
+        if a := rules.get("assets"):
+            names = ("출산 없음", "1명", "2명 이상")
+            for key, label, quote in (
+                ("total_by_births", "총자산", "quote"),
+                ("car_by_births", "자동차", "car_quote"),
+            ):
+                if a[key]:
+                    table = ", ".join(
+                        f"{n} {_won(v)}" for n, v in zip(names, a[key], strict=True)
+                    )
+                    out.append((label, table, a, a[quote]))
+                else:
+                    out.append((label, "따로 없음", a, ""))
+            out.append(("자산 완화 기준일", f"{a['births_from']} 이후 출산", a, ""))
+        if x := rules.get("exempt"):
+            out.append(
+                ("소득·자산을 안 보는 대상", "수급자·지원대상 한부모·차상위", x, x["quote"])
+            )
+    elif rules.get("kind") == "happy_housing":
         g = rules.get("groups", {})
         if u := g.get("university"):
             table = ", ".join(
@@ -169,7 +265,7 @@ def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
                 (
                     "청년 나이",
                     f"{y['birth_from']} ~ {y['birth_to']} 출생",
-                    {"page": y["age_page"]},
+                    {"page": y.get("age_page", "")},
                     y["quotes"]["나이"],
                 )
             )
@@ -359,7 +455,9 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print("LH 공고 목록이 비어 있어요. 목록을 바꾸지 않아요.")
         return 1
-    failed = run(conn, rows, OpenAIEmbedder(), today)
+    before = (store.load_listing(conn) or {"notices": []})["notices"]
+    others = other_agencies(key, today, before)
+    failed = run(conn, rows, OpenAIEmbedder(), today, others=others)
     if args.out:
         print(f"확인을 기다리는 초안 {write_reviews(conn, args.out, today)}건")
     return 1 if failed else 0

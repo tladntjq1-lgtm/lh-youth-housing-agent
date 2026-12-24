@@ -45,7 +45,7 @@
 | `pan_id` | 공고 번호. LH가 아닌 공고는 `SH-…`, `GH-…`로 시작한다 (#113) | `PAN_ID` |
 | `agency` | `LH` / `SH` / `GH`. 없으면 공고 번호 앞머리로 정하고, 그것도 없으면 `LH` (#113) | 우리가 매김 |
 | `title` | 공고명 | `PAN_NM` |
-| `region_code`, `region` | 서울 `11`, 경기 `41` | `CNP_CD`(요청값), `CNP_CD_NM` |
+| `region_code`, `region` | 전국 시·도 이름. 여러 시·도 공고는 `전국`. 코드는 서울 `11`, 경기 `41`만 매긴다 (#166) | `CNP_CD_NM` |
 | `upp_type_code` | 임대주택 `06`, 주거복지 `13`(매입임대) | `UPP_AIS_TP_CD` |
 | `type_code`, `supply_type` | `26` 매입임대, 행복주택 등 | `AIS_TP_CD`, `AIS_TP_CD_NM` |
 | `target_group` | `청년` / `대학생` / `신혼부부` / `기타` | 공고명에서 추출 |
@@ -123,6 +123,10 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 | `is_homeless` | 무주택자 (p3) |
 | `household_size`, `monthly_income` | 소득 기준. 소득분위가 아니라 **월소득과 가구원 수**로 받는다 (p3) |
 | `total_assets`, `car_value` | 자산 기준. 자동차는 따로도 충족해야 한다 (p3~4) |
+| `marriage_date`(`_until`), `marriage_planned` | 혼인신고일, 예비신혼부부. 신혼·신생아 매입임대의 대상과 순위 (#166). 정확히 모르면 가장 이른 날과 `_until`에 가장 늦은 날 |
+| `children_count`, `youngest_child_birth`(`_until`), `pregnant` | 미성년 자녀 수, 막내 출생일, 임신. 순위와 자산 완화 기준 (#166) |
+| `is_dual_income` | 맞벌이. 부부 모두 소득이 있으면 소득 기준이 올라간다. 이때 `monthly_income`, `total_assets`는 부부 합산 (#166) |
+| `housing_benefit` | 주거급여 수급. 행복주택 주거급여수급자 계층 안내 (#166) |
 | `welfare_status` | `none` / `basic_livelihood`(수급자) / `near_poverty`(차상위) / `single_parent`(한부모). 1순위 (p3) |
 | `student_status` | `none` / `university`(재학·입학·복학 예정) / `job_seeker`(졸업·중퇴 2년 이내 미취업). 19~39세가 아닐 때만 쓴다 (p3) |
 | `parents` | 2순위는 본인과 부모 소득·자산을 합산한다. `included: false`면 2순위 판정은 `unknown` (p3) |
@@ -177,8 +181,8 @@ pgvector에 저장하는 청크마다 아래 메타데이터를 붙인다. 메�
 - `model`, `trace_id`는 실험 비교(#36)와 LangSmith 추적에 쓴다.
 - `rank_checks`의 `group`: 행복주택은 순위 대신 계층(대학생 계층·청년 계층)별로 결과를 남기고, `rank`는 사는 곳 순위(1~3, 모르면 0)다.
 - `UserProfile.birth_until`: 생일을 다 모를 때('00년생', '99년 3월생', '만 27세') 가능한 가장 늦은 출생일이고, 이때 `birth_date`는 가장 이른 출생일이다. 공고 나이 기준이 이 범위 가운데를 지나면 나이는 `unknown`(생일을 물음).
-- `UserProfile.current_place`, `wanted_places`: 사는 구·시와 희망 구·시 (서울 25개 구, 경기 31개 시·군). 희망 구·시를 고른 시·도는 그 구·시의 집만 센다.
-- `rank_checks`: 1·2·3순위마다 `{rank, result, title, page, criteria, note}` (#19). 고른 순위와 상관없이 셋 다 남겨 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다. 2순위 제목에 본인+부모 합산 가구원 수가 들어간다.
+- `UserProfile.current_place`, `wanted_places`: 사는 구·시와 희망 구·시·군 (전국, `places.py`). 광주광역시와 전라남도는 `전남광주통합특별시`로 읽는다 (#166). 희망 구·시를 고른 시·도는 그 구·시의 집만 센다.
+- `rank_checks`: 1·2·3순위마다(신혼·신생아 매입임대는 1~4 또는 1~5순위, #166) `{rank, result, title, page, criteria, note}` (#19). 고른 순위와 상관없이 셋 다 남겨 화면이 '왜 이 순위인지, 다른 순위는 왜 안 되는지'를 보여 준다. 2순위 제목에 본인+부모 합산 가구원 수가 들어간다.
 - `changed_pages`: 정정으로 글이 바뀐 공고문 쪽(공백 무시 비교, #17). 새 공고나 비교할 본문이 없으면 `[]`. 화면은 이 쪽을 근거로 한 항목에 '정정' 표시를 한다.
 - `explanation_check`: 설명 검증 기록 `{proposal, final, overrides, model}` (#91). 판정은 코드가 정하고 모델은 설명 문장(`reason`)만 제안한다. 서버가 그 문장을 검사해 다음 중 처음 걸리는 하나로 버리고 코드 문장을 쓴다: `NO_MODEL`(모델 안 부름), `MODEL_ERROR`, `EMPTY_PROPOSAL`, `WRONG_ACTION:<행동>`(판정과 다른 결과를 말함), `UNKNOWN_NUMBERS:<숫자>`(판정에 없는 금액·쪽수·나이). `overrides`가 비면 모델 문장을 그대로 쓴 것이다. Deep Agent 실행 결과의 `summary_check`도 같은 형식이다.
 - 판정 보고서: `GET /api/threads/{thread_id}/report`가 Markdown을 내려준다 (#91). 서버 코드가 이 판정 결과로 쓰고, 본문의 `[n]`이 맨 아래 '출처' 절(공고문 쪽, 원문 문장)을 가리킨다. 손님 헤더(`X-Guest-Id`)가 스레드 주인과 같아야 한다.

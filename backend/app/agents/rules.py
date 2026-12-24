@@ -19,6 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from ..notices import find_quote
+from ..rules_newlywed import NEWLYWED_RULES
 
 DocWhen = Literal[
     "always",
@@ -362,7 +363,11 @@ SH_SCHOLAR_RULES = (
     "car",
 )
 
-KIND_RULES = {"happy_housing": HAPPY_RULES, "sh_scholar": SH_SCHOLAR_RULES}
+KIND_RULES = {
+    "happy_housing": HAPPY_RULES,
+    "sh_scholar": SH_SCHOLAR_RULES,
+    "newlywed": NEWLYWED_RULES,
+}
 
 
 def missing_rules(notice: dict) -> list[str]:

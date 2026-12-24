@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from ..contracts import Attachment
+from ..places import canon_sido
 
 LIST_URL = "https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1"
 FILE_URL = "https://apply.lh.or.kr/lhapply/lhFile.do?fileid="
@@ -22,31 +23,33 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0",
     "Referer": "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do",
 }
-REGIONS = {"11": "서울특별시", "41": "경기도"}
+SIDO_CODE = {"서울특별시": "11", "경기도": "41"}  # 다른 시·도는 이름만 쓴다
 UPP_TYPES = ("06", "13")
+PAGE_SIZE = 100
+MAX_PAGES = 20
 CORRECTION_MARK = "[정정공고]"
 
 
 def list_notices(
     service_key: str,
-    regions: tuple[str, ...] = tuple(REGIONS),
+    regions: tuple[str, ...] = (),
     upp_types: tuple[str, ...] = UPP_TYPES,
-    days_back: int = 40,
-    days_ahead: int = 60,
+    days_back: int = 60,
+    days_ahead: int = 90,
     today: dt.date | None = None,
 ) -> list[dict]:
-    """공고일이 days_back일 안이고 마감이 days_ahead일 안인 공고 행을 모두 돌려준다."""
+    """공고일이 days_back일 안이고 마감이 days_ahead일 안인 전국 공고 (#166).
+    regions(시·도 이름)를 주면 그 지역만 남긴다."""
     today = today or dt.date.today()
-    rows: list[dict] = []
+    rows: dict[str, dict] = {}
     with httpx.Client(timeout=30) as client:
-        for region in regions:
-            for tp in upp_types:
+        for tp in upp_types:
+            for page in range(1, MAX_PAGES + 1):
                 params = {
                     "serviceKey": service_key,
-                    "PG_SZ": "100",
-                    "PAGE": "1",
+                    "PG_SZ": str(PAGE_SIZE),
+                    "PAGE": str(page),
                     "UPP_AIS_TP_CD": tp,
-                    "CNP_CD": region,
                     "PAN_NT_ST_DT": (today - dt.timedelta(days=days_back)).strftime(
                         "%Y.%m.%d"
                     ),
@@ -56,10 +59,14 @@ def list_notices(
                 }
                 resp = client.get(LIST_URL, params=params)
                 resp.raise_for_status()
-                for row in _rows(resp.json()):
-                    row["_CNP_CD"] = region
-                    rows.append(row)
-    return rows
+                got = _rows(resp.json())
+                for row in got:
+                    rows.setdefault(row["PAN_ID"], row)
+                if len(got) < PAGE_SIZE:
+                    break
+    return [
+        r for r in rows.values() if not regions or row_fields(r)["region"] in regions
+    ]
 
 
 def _rows(data) -> list[dict]:
@@ -98,11 +105,11 @@ def _date(value: str | None) -> str | None:
 
 def row_fields(row: dict) -> dict:
     """목록 행을 NoticeEvent 필드로 옮긴다 (contracts.md 1절 표)."""
-    region_code = row.get("_CNP_CD") or row.get("CNP_CD")
+    region = canon_sido(row.get("CNP_CD_NM", ""))
     return {
         "title": row["PAN_NM"],
-        "region_code": region_code,
-        "region": REGIONS.get(region_code, row.get("CNP_CD_NM", "")),
+        "region_code": SIDO_CODE.get(region),
+        "region": region,
         "upp_type_code": row.get("UPP_AIS_TP_CD"),
         "type_code": row.get("AIS_TP_CD"),
         "supply_type": row.get("AIS_TP_CD_NM", ""),

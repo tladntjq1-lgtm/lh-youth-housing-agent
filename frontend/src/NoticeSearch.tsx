@@ -6,7 +6,7 @@ import { getConfig, mailSearch, parseConditions, searchNotices } from './api'
 import MailBox from './MailBox'
 import Chat from './Chat'
 import { dday, seoulToday } from './format'
-import { PLACES, sidoOf } from './places'
+import { PLACES, REGIONS, SHORT, sidoOf } from './places'
 import type {
   Criterion,
   Example,
@@ -20,29 +20,6 @@ import type {
   UserProfile,
   WelfareStatus,
 } from './types'
-
-const REGIONS = [
-  '서울특별시',
-  '경기도',
-  '인천광역시',
-  '부산광역시',
-  '대구광역시',
-  '광주광역시',
-  '대전광역시',
-  '울산광역시',
-  '세종특별자치시',
-  '강원특별자치도',
-  '충청북도',
-  '충청남도',
-  '전북특별자치도',
-  '전라남도',
-  '경상북도',
-  '경상남도',
-  '제주특별자치도',
-]
-// 공고문을 확인해 판정·안내하는 시·도. 다른 시·도는 공고를 넣기 전까지 고르게 하지 않는다
-const COVERED = ['서울특별시', '경기도']
-const SHORT = (r: string) => r.replace(/특별자치도|특별자치시|특별시|광역시|도$/, '')
 
 const WELFARE: Record<WelfareStatus, string> = {
   none: '해당 없음',
@@ -62,6 +39,12 @@ const GENDER: Record<'' | Gender, string> = {
   female: '여성',
 }
 
+// 날짜를 정확히 모를 때 가능한 첫날과 마지막 날
+interface Span {
+  from: string
+  until: string
+}
+
 // 금액은 만원 단위로 입력받는다 (520 → 5,200,000원)
 interface Form {
   // 생일(정확) 또는 태어난 해. 둘 다 모르면 한 줄 입력에서 받은 출생일 범위(span)
@@ -72,6 +55,14 @@ interface Form {
   birth_day: string
   birth_span: { from: string; until: string } | null
   is_married: boolean
+  // 가족 조건 (#166)
+  planned: boolean
+  wed: Span | null
+  kids: string
+  kid: Span | null
+  pregnant: boolean
+  dual: '' | 'yes' | 'no'
+  housing_benefit: boolean
   is_homeless: boolean
   household_size: string
   income: string
@@ -101,6 +92,13 @@ const EMPTY: Form = {
   birth_day: '',
   birth_span: null,
   is_married: false,
+  planned: false,
+  wed: null,
+  kids: '',
+  kid: null,
+  pregnant: false,
+  dual: '',
+  housing_benefit: false,
   is_homeless: true,
   household_size: '1',
   income: '',
@@ -186,10 +184,33 @@ function birthOf(f: Form): Pick<UserProfile, 'birth_date' | 'birth_until'> {
   return { birth_date: null, birth_until: null }
 }
 
+function spanOf(from?: string | null, until?: string | null): Span | null {
+  return from ? { from, until: until ?? from } : null
+}
+
+// 한 달 안이면 월 입력칸에 보여 준다 ('결혼 3년차'처럼 해가 걸치면 빈칸 + 아래 글)
+function monthOf(s: Span | null): string {
+  return s && s.from.slice(0, 7) === s.until.slice(0, 7) ? s.from.slice(0, 7) : ''
+}
+
+function monthSpan(v: string): Span | null {
+  if (!/^\d{4}-\d{2}$/.test(v)) return null
+  const [y, m] = v.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return { from: `${v}-01`, until: `${v}-${last}` }
+}
+
 function fromProfile(p: UserProfile): Form {
   return {
     ...birthFields(p),
     is_married: !!p.is_married,
+    planned: !!p.marriage_planned,
+    wed: spanOf(p.marriage_date, p.marriage_date_until),
+    kids: p.children_count == null ? '' : String(p.children_count),
+    kid: spanOf(p.youngest_child_birth, p.youngest_child_birth_until),
+    pregnant: !!p.pregnant,
+    dual: p.is_dual_income == null ? '' : p.is_dual_income ? 'yes' : 'no',
+    housing_benefit: !!p.housing_benefit,
     is_homeless: p.is_homeless !== false,
     household_size: String(p.household_size),
     income: man(p.monthly_income),
@@ -217,6 +238,15 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
   return {
     ...birthOf(f),
     is_married: f.is_married,
+    marriage_planned: !f.is_married && f.planned,
+    marriage_date: f.is_married ? (f.wed?.from ?? null) : null,
+    marriage_date_until: f.is_married ? (f.wed?.until ?? null) : null,
+    is_dual_income: f.dual === '' ? null : f.dual === 'yes',
+    children_count: count(f.kids),
+    youngest_child_birth: Number(f.kids) > 0 ? (f.kid?.from ?? null) : null,
+    youngest_child_birth_until: Number(f.kids) > 0 ? (f.kid?.until ?? null) : null,
+    pregnant: f.pregnant,
+    housing_benefit: f.housing_benefit || null,
     is_homeless: f.is_homeless,
     household_size: count(f.household_size) ?? 1,
     monthly_income: won(f.income),
@@ -244,6 +274,12 @@ function toProfile(f: Form): Omit<UserProfile, 'user_id'> {
   }
 }
 
+// '2023년 5월'. 해가 걸치면 첫 해만 쓴다
+function spanText(s: Span): string {
+  const [y, m] = s.from.split('-')
+  return monthOf(s) ? `${y}년 ${Number(m)}월` : `${y}년`
+}
+
 // 카카오톡 챗봇이 읽는 한 줄 (#48). 서버의 한 줄 읽기(kakao.parse)와 같은 낱말을 쓴다.
 // 금액은 만 원 단위. 기준일이 오늘이 아니면 '기준 M/D'를 붙인다.
 function kakaoLine(f: Form, day: string, today: string): string {
@@ -253,7 +289,14 @@ function kakaoLine(f: Form, day: string, today: string): string {
   if (f.student_status === 'university') out.push('대학생')
   if (f.student_status === 'job_seeker') out.push('취준생')
   if (f.gender) out.push(f.gender === 'male' ? '남성' : '여성')
-  out.push(f.is_married ? '기혼' : '미혼', f.is_homeless ? '무주택' : '유주택')
+  out.push(f.is_married ? '기혼' : f.planned ? '예비신혼부부' : '미혼')
+  if (f.is_married && f.wed) out.push(`${spanText(f.wed)} 혼인신고`)
+  if (f.kids.trim()) out.push(Number(f.kids) > 0 ? `자녀 ${f.kids.trim()}명` : '자녀 없음')
+  if (Number(f.kids) > 0 && f.kid) out.push(`막내 ${spanText(f.kid)}생`)
+  if (f.pregnant) out.push('임신 중')
+  if (f.dual) out.push(f.dual === 'yes' ? '맞벌이' : '외벌이')
+  if (f.housing_benefit) out.push('주거급여')
+  out.push(f.is_homeless ? '무주택' : '유주택')
   if (Number(f.household_size) > 1) out.push(`${f.household_size}인 가구`)
   if (f.income.trim()) out.push(`월소득 ${f.income.trim()}`)
   if (f.assets.trim()) out.push(`자산 ${f.assets.trim()}`)
@@ -332,12 +375,15 @@ function CriterionRow({ c }: { c: Criterion }) {
 // 순위(또는 행복주택 계층)마다 결과와 이유. 고른 것을 표시하고, 다른 것은 왜 안 되는지 보여 준다.
 function RankChecks({ checks, chosen }: { checks: RankCheck[]; chosen?: number | null }) {
   const happy = checks.some((c) => c.group)
+  const family = checks.some((c) => c.title.includes('신생아'))
   const picked = (c: RankCheck) =>
     happy ? c.result === 'pass' && checks.find((x) => x.result === 'pass') === c : c.rank === chosen
   return (
     <>
       <p className="muted small">
-        {happy
+        {family
+          ? '신혼·신생아 매입임대는 가족 상황으로 순위를 정해요. 소득·자산 기준은 모든 순위가 같아요.'
+          : happy
           ? '행복주택은 계층(대학생·청년)별로 소득·자산 기준이 달라요. 순위는 사는 곳으로 정해요.'
           : '2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.'}
       </p>
@@ -426,7 +472,7 @@ function NoticeCard({
       <div className="folds">
         {(d.rank_checks?.length ?? 0) > 0 && (
           <Fold
-            title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인 (1·2·3순위)'}
+            title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인'}
           >
             <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
           </Fold>
@@ -509,7 +555,35 @@ function NoticeCard({
   )
 }
 
-function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
+// 이 사람에게 맞는 대상만 보여 준다 (#166)
+function fits(o: OtherNotice, p: Omit<UserProfile, 'user_id'> | null): [string, Fit][] {
+  const out: [string, Fit][] = []
+  if (
+    p?.is_married ||
+    p?.marriage_planned ||
+    p?.children_count ||
+    p?.welfare_status === 'single_parent'
+  )
+    out.push(['신혼부부·한부모', o.guide.couple])
+  if (p?.birth_date && Number(p.birth_date.slice(0, 4)) <= new Date().getFullYear() - 65)
+    out.push(['고령자', o.guide.senior])
+  return out.length > 0
+    ? out
+    : [
+        ['미혼 청년', o.guide.youth],
+        ['대학생', o.guide.student],
+      ]
+}
+
+function OtherCard({
+  o,
+  today,
+  profile,
+}: {
+  o: OtherNotice
+  today: string
+  profile: Omit<UserProfile, 'user_id'> | null
+}) {
   const agency = o.agency ?? 'LH'
   return (
     <li className="ncard other">
@@ -526,8 +600,11 @@ function OtherCard({ o, today }: { o: OtherNotice; today: string }) {
         </div>
       </div>
       <div className="fit">
-        <span className={`chip ${FIT_TONE[o.guide.youth]}`}>미혼 청년 {o.guide.youth}</span>
-        <span className={`chip ${FIT_TONE[o.guide.student]}`}>대학생 {o.guide.student}</span>
+        {fits(o, profile).map(([who, fit]) => (
+          <span key={who} className={`chip ${FIT_TONE[fit]}`}>
+            {who} {fit}
+          </span>
+        ))}
         <span className="muted small">{o.guide.who}</span>
       </div>
       <Fold title="공고문에서 확인할 곳">
@@ -584,6 +661,7 @@ const ONE_LINE_EXAMPLES: [string, string][] = [
     '05년생 대학생 미혼 무주택 소득 0 자산 300 차 0 부모 2인 부모 소득 300 부모 자산 5000 부모 차 0 서울 거주 서울 경기',
   ],
   ['종로구만', '99년생 미혼 무주택 월소득 250 자산 3000 차 0 종로구 월세 60'],
+  ['신혼부부', '2024년 5월 혼인신고 자녀 없음 맞벌이 무주택 월소득 400 자산 10000 차 0 충북'],
 ]
 
 // ---------- 화면 ----------
@@ -598,6 +676,7 @@ export default function NoticeSearch({
   const [form, setForm] = useState<Form>(EMPTY)
   // 결과를 낸 조건 (메일로 받을 때 서버가 같은 조건으로 다시 판정한다)
   const searched = useRef<ReturnType<typeof toProfile> | null>(null)
+  const [asked, setAsked] = useState<Omit<UserProfile, 'user_id'> | null>(null)
   const [line, setLine] = useState('')
   const [heard, setHeard] = useState<{ said: string[]; missing: string[] } | null>(null)
   const [today, setToday] = useState(seoulToday())
@@ -652,6 +731,7 @@ export default function NoticeSearch({
     setError(null)
     try {
       searched.current = toProfile(f)
+      setAsked(searched.current)
       setResult(await searchNotices(searched.current, day))
       // 넓은 입력 화면에서 처음 찾으면 아래쪽에 있을 수 있어 결과 위로 올린다
       if (!result) window.scrollTo({ top: 0 })
@@ -715,7 +795,9 @@ export default function NoticeSearch({
     </label>
   )
 
-  const placeSido = form.wanted.filter((r) => PLACES[r])
+  const placeSido = form.wanted.filter((r) => PLACES[r]?.length)
+  const couple = form.is_married || form.planned
+  const family = couple || Number(form.kids) > 0 || form.pregnant || form.housing_benefit
 
   const formClass = result || error ? 'search' : 'search before'
 
@@ -927,10 +1009,85 @@ export default function NoticeSearch({
               </div>
             </Fold>
 
+            <Fold
+              title="가족 (신혼부부·예비부부·한부모)"
+              badge={family ? '넣음' : '해당하면 펼치기'}
+              open={family}
+            >
+              <div className="fgrid">
+                {form.is_married ? (
+                  <>
+                    <label className="field">
+                      <span>혼인신고한 달</span>
+                      <input
+                        type="month"
+                        value={monthOf(form.wed)}
+                        onChange={(e) => set('wed', monthSpan(e.target.value))}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>맞벌이</span>
+                      <select
+                        value={form.dual}
+                        onChange={(e) => set('dual', e.target.value as Form['dual'])}
+                      >
+                        <option value="">모름</option>
+                        <option value="yes">부부 모두 소득 있음</option>
+                        <option value="no">한 사람만 소득 있음</option>
+                      </select>
+                    </label>
+                  </>
+                ) : (
+                  <label className="check wide">
+                    <input
+                      type="checkbox"
+                      checked={form.planned}
+                      onChange={(e) => set('planned', e.target.checked)}
+                    />
+                    예비신혼부부 (입주 전까지 혼인신고 예정)
+                  </label>
+                )}
+                {num('kids', '미성년 자녀', '명', '없으면 0')}
+                {Number(form.kids) > 0 && (
+                  <label className="field">
+                    <span>막내가 태어난 달</span>
+                    <input
+                      type="month"
+                      value={monthOf(form.kid)}
+                      onChange={(e) => set('kid', monthSpan(e.target.value))}
+                    />
+                  </label>
+                )}
+                {[form.wed, form.kid].some((s) => s && !monthOf(s)) && (
+                  <p className="muted small wide">
+                    {form.wed && !monthOf(form.wed) && `혼인신고 ${form.wed.from} ~ ${form.wed.until}. `}
+                    {form.kid && !monthOf(form.kid) && `막내 ${form.kid.from} ~ ${form.kid.until} 출생. `}
+                    기준 경계에 걸리면 달을 넣어 주세요.
+                  </p>
+                )}
+                <label className="check wide">
+                  <input
+                    type="checkbox"
+                    checked={form.pregnant}
+                    onChange={(e) => set('pregnant', e.target.checked)}
+                  />
+                  임신 중 (태아도 자녀로 봐요)
+                </label>
+                <label className="check wide">
+                  <input
+                    type="checkbox"
+                    checked={form.housing_benefit}
+                    onChange={(e) => set('housing_benefit', e.target.checked)}
+                  />
+                  주거급여를 받아요
+                </label>
+              </div>
+            </Fold>
+
             <Fold title="소득·자산" open>
               <div className="fgrid">
-                {num('income', '본인 월소득', '만원', '예: 250')}
-                {num('assets', '총자산', '만원', '예: 3000')}
+                {num('income', couple ? '부부 합산 월소득' : '본인 월소득', '만원', '예: 250')}
+                {num('assets', couple ? '부부 합산 총자산' : '총자산', '만원', '예: 3000')}
                 {num('car', '자동차', '만원', '없으면 0')}
                 <label className="field">
                   <span>수급·차상위</span>
@@ -1002,7 +1159,7 @@ export default function NoticeSearch({
                   <span>사는 구·시</span>
                   <select
                     value={form.current_place}
-                    disabled={!PLACES[form.current_region]}
+                    disabled={!PLACES[form.current_region]?.length}
                     onChange={(e) => set('current_place', e.target.value)}
                   >
                     <option value="">모름</option>
@@ -1013,10 +1170,10 @@ export default function NoticeSearch({
                 </label>
               </div>
               <p className="label">
-                희망 시·도 <span className="muted">(지금은 서울·경기 공고만 다뤄요)</span>
+                희망 시·도 <span className="muted">(안 고르면 전국)</span>
               </p>
               <div className="chips">
-                {COVERED.map((r) => (
+                {REGIONS.map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -1027,15 +1184,6 @@ export default function NoticeSearch({
                   </button>
                 ))}
               </div>
-              {form.wanted.some((r) => !COVERED.includes(r)) && (
-                <p className="muted small">
-                  {form.wanted
-                    .filter((r) => !COVERED.includes(r))
-                    .map(SHORT)
-                    .join('·')}{' '}
-                  공고는 아직 다루지 않아 결과에 나오지 않아요.
-                </p>
-              )}
               {placeSido.map((sido) => (
                 <div key={sido}>
                   <p className="label">
@@ -1160,7 +1308,7 @@ export default function NoticeSearch({
             >
               <ul className="ncards">
                 {others.map((o) => (
-                  <OtherCard key={o.pan_id} o={o} today={day} />
+                  <OtherCard key={o.pan_id} o={o} today={day} profile={asked} />
                 ))}
               </ul>
             </Section>

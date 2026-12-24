@@ -1,7 +1,7 @@
 """적재 실행.
 
 cd backend
-..\\.venv\\Scripts\\python -m app.ingest                         # 서울·경기 열린 공고 전체
+..\\.venv\\Scripts\\python -m app.ingest                         # 전국 열린 공고 전체
 ..\\.venv\\Scripts\\python -m app.ingest --pan-id 2015122300021160  # 공고 번호로 골라서
 ..\\.venv\\Scripts\\python -m app.ingest --fake-embed               # 모델 호출 없이 (개발용)
 ..\\.venv\\Scripts\\python -m app.ingest --search "소득 기준" --pan-id 2015122300021160

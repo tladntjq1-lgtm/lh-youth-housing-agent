@@ -128,6 +128,16 @@ export interface UserProfile {
   // 생일을 정확히 모를 때 가장 늦은 출생일 (birth_date는 가장 이른 출생일)
   birth_until?: string | null
   is_married?: boolean | null
+  // 가족 조건 (#166). 날짜를 정확히 모르면 가장 이른 날과 가장 늦은 날(_until)
+  marriage_date?: string | null
+  marriage_date_until?: string | null
+  marriage_planned?: boolean
+  is_dual_income?: boolean | null
+  children_count?: number | null
+  youngest_child_birth?: string | null
+  youngest_child_birth_until?: string | null
+  pregnant?: boolean
+  housing_benefit?: boolean | null
   is_homeless?: boolean | null
   household_size: number
   monthly_income?: number | null
@@ -195,7 +205,7 @@ export interface OtherNotice {
   apply_end?: string | null
   detail_url?: string | null
   places: string[]
-  guide: { who: string; youth: Fit; student: Fit; check: string[] }
+  guide: { who: string; youth: Fit; student: Fit; couple: Fit; senior: Fit; check: string[] }
 }
 
 export interface SearchResult {

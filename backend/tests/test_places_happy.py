@@ -56,7 +56,7 @@ def test_find_places(text, want):
 def test_place_of_address():
     assert place_of("서울특별시 강남구 논현로64길 30") == "강남구"
     assert place_of("경기도 고양시 덕양구 어딘가") == "고양시"
-    assert place_of("인천광역시 부평구") is None
+    assert place_of("인천광역시 부평구") == "부평구"
 
 
 def test_parse_home_and_wanted_places():
