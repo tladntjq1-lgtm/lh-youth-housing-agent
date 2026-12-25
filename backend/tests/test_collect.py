@@ -636,3 +636,52 @@ def test_list_is_retried_but_not_forever(monkeypatch, capsys):
     with pytest.raises(TimeoutError):
         collect.fetch_list("k", TODAY, waits=(0,))
     assert len(tries) == 2
+
+
+@pytest.mark.parametrize("end,changed", [("2027.01.06", True), ("2027.01.08", False)])
+def test_correction_of_attachments_only(monkeypatch, end, changed):
+    """12/25 경남 신혼Ⅰ: 주택 목록만 바뀐 정정공고. 새 첨부를 쓰고, 정정 때문에 보류하지 않는다 (#236)."""
+    from app import other_notices
+    from app.contracts import Attachment
+
+    url = os.getenv("DATABASE_URL")
+    try:
+        conn = store.connect(url) if url else None
+    except Exception:  # noqa: BLE001
+        conn = None
+    if conn is None:
+        pytest.skip("DB에 연결할 수 없음")
+    store.init_schema(conn)
+    old, new = "2099000000000001", "2099000000000002"
+    title = "가상 지역 신혼·신생아 매입임대Ⅰ 모집공고"
+
+    def files(html):
+        return [
+            Attachment(file_id=html + "1", name="공고문.pdf", kind="notice_pdf", url="https://example.com"),
+            Attachment(file_id=html + "2", name="주택목록.xlsx", kind="house_list", url="https://example.com"),
+        ]
+
+    monkeypatch.setattr(pipeline.lh, "fetch_detail", lambda link: link[-1])
+    monkeypatch.setattr(pipeline.lh, "parse_attachments", files)
+    monkeypatch.setattr(pipeline.lh, "download", lambda a, cache: a.name.encode())
+    first = {**row(old, title), "DTL_URL": f"https://example.com?panId={old}"}
+    fixed = {**row(new, "[정정공고]" + title, end), "DTL_URL": f"https://example.com?panId={new}"}
+    with conn.transaction(force_rollback=True):
+        base = {"target_group": None, "status": None, **EVENT, "pan_id": old, "event_id": f"evt-{old}-v1", "title": title}
+        digest = pipeline.content_hash({"1": "공고문.pdf".encode()})
+        store.save(
+            conn,
+            {**base, "content_hash": digest, "apply_end": "2027-01-06", "detail_url": first["DTL_URL"], "attachments": []},
+            {"source_pan_id": old, "base_title": pipeline.lh.base_title(title)},
+            [],
+            [],
+        )
+        for x in (first, fixed, first, fixed):
+            r = pipeline.ingest_row(conn, x, None)
+            assert (r.pan_id, r.event_type, r.version) == (old, "duplicate", 1)
+        event = NoticeEvent(**store.load_event(conn, old, 1))
+        assert [a.file_id for a in event.attachments] == ([f"{new[-1]}1", f"{new[-1]}2"] if changed else [])
+        found = {other_notices._base(title): {"pan_id": new}}
+        assert (other_notices.newer_correction(event, found) is None) == changed
+        assert store.find_by_title(conn, pipeline.lh.base_title(title)) == old
+    conn.close()

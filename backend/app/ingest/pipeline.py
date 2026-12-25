@@ -94,6 +94,13 @@ def ingest_row(conn, row: dict, embedder, now: dt.datetime | None = None) -> Res
 
     seen = store.version_with_hash(conn, pan_id, digest)
     if seen is not None:
+        if pan_id != source_pan_id and (store.latest_version(conn, pan_id) or (0,))[0] == seen:
+            # 공고문이 같은 정정공고. 마감일까지 같을 때만 새 첨부를 쓴다. 다르면 사람이 볼 때까지 보류된다 (#236)
+            old = store.load_event(conn, pan_id, seen) or {}
+            if old.get("apply_end") == fields["apply_end"] and store.relink(
+                conn, pan_id, seen, source_pan_id, fields["detail_url"], [a.model_dump() for a in attachments]
+            ):
+                return Result(source_pan_id, pan_id, "duplicate", seen, note="공고문은 같고 첨부만 바꿈")
         return Result(
             source_pan_id, pan_id, "duplicate", seen, note="내용 같음, 저장 안 함"
         )

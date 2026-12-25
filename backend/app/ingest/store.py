@@ -273,6 +273,18 @@ def load_event(conn, pan_id: str, version: int) -> dict | None:
     return {k: v for k, v in row[0].items() if k != "base_title"}
 
 
+def relink(conn, pan_id: str, version: int, source_pan_id: str, url: str, attachments: list[dict]) -> bool:
+    """공고문은 그대로이고 주택 목록 같은 첨부만 바뀐 정정공고 (#236). 버전과 규칙은 두고 첨부와 원문 주소만 바꾼다.
+    공고 번호는 나중 것이 커서, 더 새 정정공고일 때만 바꾼다. 돌려주는 값은 바뀌었는지."""
+    change = json.dumps({"detail_url": url, "attachments": attachments}, ensure_ascii=False)
+    done = conn.execute(
+        "UPDATE notices SET source_pan_id = %s, event = event || %s::jsonb "
+        "WHERE pan_id = %s AND version = %s AND source_pan_id < %s",
+        (source_pan_id, change, pan_id, version, source_pan_id),
+    )
+    return done.rowcount > 0
+
+
 def read_before(conn, pan_id: str, version: int) -> dict | None:
     """옛 방법으로 읽은 공고면 다시 저장할 때 쓸 meta, 아니면 None (#205)."""
     row = conn.execute(
