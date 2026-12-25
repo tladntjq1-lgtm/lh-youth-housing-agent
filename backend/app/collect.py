@@ -181,7 +181,7 @@ def run(
         name = f"{row['PAN_ID']} {f['title'][:45]}"
         try:
             r = ingest(conn, row, embedder)
-            print(f"{r.event_type:10} v{r.version} {name}")
+            print(f"{r.event_type:10} v{r.version} {name}" + (f" ({r.note})" if "첨부만" in r.note else ""))
             latest = store.latest_version(conn, r.pan_id)
             if r.event_type == "skipped" or not latest or latest[0] != r.version:
                 continue  # 공고문 PDF가 없거나, 정정으로 바뀐 옛 공고
