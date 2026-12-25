@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import uuid
 from collections.abc import Iterator
 from typing import Literal
 
@@ -23,7 +24,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from . import published
+from . import privacy, published
 from .config import FRONTEND_DIST, MANUAL_DIR, OUTBOX_DIR
 from .contracts import ParentsInfo, UserProfile
 from .graph import build_graph, config_for, default_checkpointer, resume, start
@@ -43,6 +44,7 @@ STEP_MESSAGES = {
     "record": "판정 기록을 남기는 중",
 }
 
+privacy.guard_traces()  # 추적 기록에 연락처와 생일이 남지 않게 한다 (#232)
 app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
@@ -151,9 +153,9 @@ def _events(stream, thread_id: str) -> Iterator[str]:
                     "outbox": v.get("outbox", []),
                 }
             )
-    except Exception as exc:
+    except Exception:
         log.exception("그래프 실행 실패")
-        yield _sse({"type": "error", "message": str(exc)})
+        yield _sse({"type": "error", "message": "판정하지 못했어요. 잠시 뒤 다시 해 주세요."})
 
 
 def _stream_response(gen: Iterator[str]) -> StreamingResponse:
@@ -372,6 +374,9 @@ def run(
     _count(request, guest)
     if guest:
         profile["user_id"] = f"{guest}{GUEST_SEP}{profile['user_id']}"
+    elif req.profile is not None:
+        # 게스트 ID 없이 직접 넣은 조건은 남이 알 수 없는 번호로 따로 둔다 (#232)
+        profile["user_id"] = f"me-{uuid.uuid4().hex}"
     thread_id = f"{profile['user_id']}:{event['pan_id']}"
     return _stream_response(_events(start(graph, event, profile), thread_id))
 
@@ -389,7 +394,7 @@ def ask_question(
     if not req.question.strip():
         raise HTTPException(422, "질문을 적어 주세요")
     _count(request, guest)
-    return ask(event, profile, req.question).model_dump()
+    return ask(event, profile, privacy.mask(req.question)).model_dump()
 
 
 @app.post("/api/threads/{thread_id}/approval")

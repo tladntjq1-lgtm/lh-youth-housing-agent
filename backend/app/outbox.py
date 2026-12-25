@@ -48,7 +48,8 @@ def send_to_outbox(
 ) -> OutboxItem:
     folder = outbox_dir or OUTBOX_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    out_id = f"out-{uuid.uuid4().hex[:8]}"
+    # 주소만 알면 받을 수 있는 파일이라 짐작할 수 없게 길게 둔다 (#232)
+    out_id = f"out-{uuid.uuid4().hex}"
     path = folder / f"{out_id}.ics"
     # .ics는 줄바꿈이 CRLF여야 한다. write_text는 윈도에서 \r\r\n으로 바꾸므로 바이트로 쓴다.
     path.write_bytes(make_ics(decision, title).encode("utf-8"))

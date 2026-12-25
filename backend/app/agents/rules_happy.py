@@ -25,6 +25,7 @@ from .rules import (
     number_in,
     reference_date_ok,
     slot_ok,
+    when_ok,
 )
 
 HappyDocWhen = Literal["always", "student", "job_seeker", "no_subscription"]
@@ -149,12 +150,6 @@ def regions_in(quote: str) -> set[str]:
     for inside in re.findall(r"\(([^()]*)\)", _sq(quote)):
         names |= set(REGION_NAME.findall(inside))
     return names
-
-
-def times_in(iso: str, text: str) -> bool:
-    """2027-01-04T10:00:00 → '10:00'이 text에 있나. 0시(시각 모름)는 넘어간다."""
-    hhmm = iso[11:16]
-    return not hhmm or hhmm == "00:00" or hhmm in _sq(text)
 
 
 class HappyChecked(Checked):
@@ -345,10 +340,8 @@ def check_happy_rules(
 
     schedule = []
     for s in rules.schedule:
-        ok = [date_in(s.start, s.quote), times_in(s.start, s.quote)]
-        if s.end:
-            ok += [date_in(s.end, s.quote), times_in(s.end, s.quote)]
-        if p := ck.page(f"schedule.{s.name}", s.quote, *ok):
+        ok, _ = when_ok(s.start, s.end, s.quote, published_at)
+        if p := ck.page(f"schedule.{s.name}", s.quote, ok):
             schedule.append({**s.model_dump(), "page": p})
     documents = []
     for d in rules.documents:

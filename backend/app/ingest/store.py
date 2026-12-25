@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+from contextlib import contextmanager
 
 import psycopg
 from pgvector.psycopg import register_vector
@@ -56,6 +58,18 @@ CREATE TABLE IF NOT EXISTS notice_rules (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     reviewed_at TIMESTAMPTZ,
     PRIMARY KEY (pan_id, version)
+);
+-- 승인·반려 기록 (#232). 고치거나 지우지 않고 쌓기만 한다. 누가, 언제, 어떤 규칙과 공고문을 보고 정했나.
+CREATE TABLE IF NOT EXISTS notice_reviews (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    pan_id TEXT NOT NULL,
+    version INT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('approved', 'rejected')),
+    reviewer TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    rules_hash TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 -- 공급주택목록 엑셀 (임대조건). 서버에는 적재 파일이 없어서 DB에 둔다.
 CREATE TABLE IF NOT EXISTS notice_files (
@@ -119,7 +133,7 @@ def find_by_title(conn, base_title: str) -> str | None:
 
 def save(conn, event: dict, meta: dict, chunks: list[Chunk], vectors: list) -> None:
     """공고 한 버전과 그 청크를 한 번에 저장한다. 같은 버전을 다시 넣으면 덮어쓴다."""
-    with conn.transaction():
+    with locked(conn, event["pan_id"]):
         conn.execute(
             "DELETE FROM notice_chunks WHERE pan_id = %s AND version = %s",
             (event["pan_id"], event["version"]),
@@ -298,12 +312,48 @@ def get_rules(conn, pan_id: str, version: int) -> dict | None:
     return dict(zip(("status", "rules", "dropped"), row, strict=True)) if row else None
 
 
-def review(conn, pan_id: str, version: int, status: str) -> None:
-    conn.execute(
-        "UPDATE notice_rules SET status = %s, reviewed_at = now() "
-        "WHERE pan_id = %s AND version = %s",
-        (status, pan_id, version),
-    )
+def rules_hash(rules: dict, content_hash: str) -> str:
+    """규칙과 공고문 묶음을 함께 가리키는 짧은 번호. 검토표의 번호와 같아야 승인한다 (#232)."""
+    text = json.dumps(rules, ensure_ascii=False, sort_keys=True) + content_hash
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+@contextmanager
+def locked(conn, pan_id: str):
+    """한 공고의 적재와 승인이 겹치지 않게 한 줄로 세운다. 안에서 한 일은 모두 되거나 모두 안 된다."""
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (pan_id,))
+        yield
+
+
+def review(
+    conn, pan_id: str, version: int, status: str, reviewer: str = "", reason: str = ""
+) -> None:
+    """승인·반려하고 기록을 남긴다. 규칙 번호와 공고문 해시는 그때 DB에 있던 것이다."""
+    with conn.transaction():
+        row = conn.execute(
+            "UPDATE notice_rules r SET status = %s, reviewed_at = now() FROM notices n "
+            "WHERE r.pan_id = %s AND r.version = %s AND n.pan_id = r.pan_id AND n.version = r.version "
+            "RETURNING r.rules, n.content_hash",
+            (status, pan_id, version),
+        ).fetchone()
+        if row is None:
+            return
+        conn.execute(
+            "INSERT INTO notice_reviews "
+            "(pan_id, version, status, reviewer, reason, rules_hash, content_hash) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (pan_id, version, status, reviewer or "unknown", reason, rules_hash(*row), row[1]),
+        )
+
+
+def reviews(conn, pan_id: str) -> list[dict]:
+    """한 공고의 승인·반려 기록, 오래된 것부터."""
+    names = ("version", "status", "reviewer", "reason", "rules_hash", "content_hash", "reviewed_at")
+    rows = conn.execute(
+        f"SELECT {', '.join(names)} FROM notice_reviews WHERE pan_id = %s ORDER BY id", (pan_id,)
+    ).fetchall()
+    return [dict(zip(names, r, strict=True)) for r in rows]
 
 
 def drafts(conn, today) -> list[tuple[str, int]]:

@@ -75,6 +75,21 @@ def precheck(event: NoticeEvent, profile: UserProfile) -> list[Criterion]:
     return out
 
 
+UNSUPPORTED = "이 유형은 아직 판정 기준이 없어요. 공고문을 직접 확인해 주세요."
+
+
+def judge_unsupported(event: NoticeEvent, profile: UserProfile, *_) -> Judgement:
+    """등록되지 않은 유형·기관 (#232). 다른 유형의 기준으로 판정하지 않고 직접 확인으로 보류한다."""
+    failed = precheck(event, profile)  # 희망 지역 밖이거나 이미 신청했으면 미해당
+    return Judgement(
+        criteria=failed,
+        eligible_rank=None,
+        missing_info=[] if failed else ["공고문 직접 확인"],
+        action="SILENT" if failed else "HOLD",
+        reason=template_reason("SILENT", failed, None) if failed else UNSUPPORTED,
+    )
+
+
 # 규칙 종류별 판정 모듈. LH 판정 코드로 안 되는 공고만 따로 둔다.
 KIND_JUDGES = {
     "happy_housing": ("judge_happy", "judge_happy"),
@@ -88,7 +103,8 @@ def judge_for(event: NoticeEvent, rules: dict):
     1) 규칙 종류(rules.kind)에 등록된 모듈 (행복주택 등)
     2) LH가 아닌 기관은 app/judge_<기관>.py가 있으면 그 안의 judge_<기관>
        (judge_sh.py의 judge_sh, judge_gh.py의 judge_gh). 파일만 추가하면 쓰인다.
-    둘 다 없으면 LH 기본 판정을 쓴다. 판정 함수는 judge_happy와 같은 인자를 받는다:
+    규칙 종류가 없는 LH 공고(청년 매입임대)만 기본 판정을 쓴다. 등록되지 않은 종류나 기관은 judge_unsupported (#232).
+    판정 함수는 judge_happy와 같은 인자를 받는다:
     (event, profile, retrieved, notice, precheck) -> Judgement
     """
     import importlib
@@ -101,7 +117,8 @@ def judge_for(event: NoticeEvent, rules: dict):
         if importlib.util.find_spec(f"{__package__}.{name}") is not None:
             target = (name, name)
     if target is None:
-        return None
+        known = agency == "lh" and not rules.get("kind")
+        return None if known else judge_unsupported
     module = importlib.import_module(f"{__package__}.{target[0]}")
     return getattr(module, target[1])
 

@@ -63,11 +63,9 @@ class Family:
 
     def __init__(self, p: UserProfile, rules: dict):
         self.p = p
-        # 미혼이고 결혼 계획도 자녀 이야기도 없으면 자녀가 없는 것으로 본다. 청년 대부분에게 되묻지 않으려고.
+        # 자녀 수를 말하지 않았으면 미혼이어도 0명으로 보지 않는다. 한부모일 수 있다 (#232)
         kids = p.children_count
-        if kids is None and p.is_married is False and p.youngest_child_birth is None:
-            kids = 0
-        elif kids is None and p.youngest_child_birth:
+        if kids is None and p.youngest_child_birth:
             kids = 1
         self.kids = kids
         self.planned = p.marriage_planned and not p.is_married
@@ -121,7 +119,7 @@ class Family:
         out = []
         if self.p.is_married is None:
             out.append(ASK_MARRIED)
-        if self.p.is_married and self.kids is None:
+        if self.kids is None:
             out.append("자녀 수")
         if self.kids and self.p.youngest_child_birth is None:
             out.append(ASK_CHILD)

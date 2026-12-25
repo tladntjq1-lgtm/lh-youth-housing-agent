@@ -1,5 +1,6 @@
 """새 공고 자동 수집, 행복주택 규칙 검사, 승인된 공고 내려받기 (#164). 키와 DB 없이 돈다."""
 
+import contextlib
 import copy
 import datetime as dt
 import json
@@ -306,7 +307,10 @@ class FakeStore:
     def save_draft(self, conn, pan, version, r, dropped):
         self.rules[(pan, version)] = {"status": "draft", "rules": r, "dropped": dropped}
 
-    def review(self, conn, pan, version, status):
+    def locked(self, conn, pan):
+        return contextlib.nullcontext()
+
+    def review(self, conn, pan, version, status, reviewer="", reason=""):
         self.rules[(pan, version)]["status"] = status
 
     def save_listing(self, conn, made_at, notices):
@@ -374,6 +378,11 @@ def collect_once(fake, rows, r=None, calls=None):
     )
 
 
+def approve(fake, version=1):
+    code = collect.review_code(fake.events[(PAN, version)], fake.rules[(PAN, version)]["rules"])
+    return collect.decide(None, PAN, version, "approved", code)
+
+
 def shown() -> dict:
     p = {
         "user_id": "t",
@@ -404,7 +413,7 @@ def test_new_notice_is_judged_only_after_approval(fake):
     others = [o.pan_id for o in other_notices.load_other_notices(TODAY)]
     assert {p for p in others if p.isdigit()} == {PAN, "2099000000000002"}
 
-    ok, _ = collect.decide(None, PAN, 1, "approved")
+    ok, _ = approve(fake)
     assert ok
     published.sync(None)
     assert shown()[PAN] == "ACTION"
@@ -414,13 +423,13 @@ def test_new_notice_is_judged_only_after_approval(fake):
     published.sync(None)
     assert PAN not in shown()
     assert all(e.pan_id != PAN for e in latest_events())
-    assert not collect.decide(None, PAN, 1, "approved")[0]
+    assert not approve(fake)[0]
 
 
 def test_draft_with_missing_rules_cannot_be_approved(fake, monkeypatch):
     monkeypatch.setattr(collect.happy_read, "read_residence", lambda chunks: None)
     collect_once(fake, [row()], rules(residence__rank1_only_quote=None))
-    ok, text = collect.decide(None, PAN, 1, "approved")
+    ok, text = approve(fake)
     assert not ok and "residence_rank" in text
     assert fake.rules[(PAN, 1)]["status"] == "draft"
 
@@ -494,7 +503,7 @@ def test_sync_keeps_files_it_did_not_write(fake):
     other.write_text("x", encoding="utf-8")
     fake.files.append(("77", PAN, ".xlsx", b"PK"))
     collect_once(fake, [row()])
-    collect.decide(None, PAN, 1, "approved")
+    approve(fake)
     published.sync(None)
     house = published.VAR_DIR / "files" / PAN / "77.xlsx"
     assert house.read_bytes() == b"PK"

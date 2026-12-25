@@ -14,7 +14,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import chat_agent
+from . import chat_agent, privacy
 from .limits import RateLimiter, client_ip
 
 router = APIRouter()
@@ -68,12 +68,12 @@ def chat(
         try:
             about = (req.about.pan_id, req.about.topic) if req.about else None
             for ev in chat_agent.run_turn(
-                conv, req.message, model, base_url, form=req.form, about=about
+                conv, privacy.mask(req.message), model, base_url, form=req.form, about=about
             ):
                 yield _sse(ev)
-        except Exception as exc:  # noqa: BLE001  화면에 알리고 끝낸다
+        except Exception:  # noqa: BLE001  화면에는 내부 글을 보이지 않는다
             chat_agent.log.exception("대화 처리 실패")
-            yield _sse({"type": "error", "message": f"처리하지 못했어요: {exc}"})
+            yield _sse({"type": "error", "message": "처리하지 못했어요. 잠시 뒤 다시 물어봐 주세요."})
         yield _sse({"type": "memory", "data": chat_agent.snapshot(conv)})
         yield _sse({"type": "done"})
 

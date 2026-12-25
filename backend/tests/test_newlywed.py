@@ -100,7 +100,9 @@ def names(pan, **profile):
 
 
 def test_documents_only_some_people_submit():
-    planned = names(ONE, is_married=False, marriage_planned=True, is_dual_income=False)
+    planned = names(
+        ONE, is_married=False, marriage_planned=True, children_count=0, is_dual_income=False
+    )
     assert "예비 배우자의 주민등록표등본" in planned
     assert "세대가 나뉘어" not in planned and "입양" not in planned
     couple = names(ONE, **NEWLY, children_count=0)
@@ -152,7 +154,7 @@ def test_changed_form_cannot_be_approved():
         ({**OLD, "children_count": 1, "youngest_child_birth": "2021-06-01"}, 4, 4),
         ({**OLD, "children_count": 0}, None, 5),
         ({"is_married": False, "marriage_planned": True, "children_count": 0}, 3, 3),
-        ({"is_married": False}, None, None),
+        ({"is_married": False, "children_count": 0}, None, None),
         (
             {
                 "is_married": False,
@@ -193,7 +195,7 @@ def test_unknown_family_is_held_and_asked():
     assert d.action == "HOLD"
     fields = [chat_agent.field_of(m) for m in d.missing_info]
     assert set(fields) == {"children", "wedding"}
-    assert judge(ONE, monthly_income=4_000_000).missing_info == ["혼인 여부"]
+    assert judge(ONE, monthly_income=4_000_000).missing_info == ["혼인 여부", "자녀 수"]
 
 
 def test_asset_limit_rises_with_recent_births():

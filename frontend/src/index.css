@@ -1597,19 +1597,6 @@ aside[hidden],
   margin: 0 0 8px;
 }
 
-/* 흘려받는 중인 답 (#146): 글 끝에 깜빡이는 커서 */
-.bubble.typing::after {
-  content: '▍';
-  margin-left: 2px;
-  color: var(--muted);
-  animation: typing-blink 1s steps(1) infinite;
-}
-@keyframes typing-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
 /* ===== 연두 테마 + 왼쪽 메뉴 (#148). 위의 규칙을 덮어쓴다 ===== */
 :root {
   --bg: #f6f9f1;

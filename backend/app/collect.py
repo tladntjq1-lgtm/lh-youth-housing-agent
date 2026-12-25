@@ -25,12 +25,14 @@ from pathlib import Path
 
 from . import cautions, happy_read
 from .agents import tools as agent_tools
-from .agents.rules import missing_rules
+from .agents.rules import missing_rules, when_ok
 from .config import MANUAL_DIR
+from .contracts import NoticeEvent
 from .ingest import lh, myhome, sh, store
 from .ingest.pipeline import (
     EVENTS_DIR,
     ingest_row,
+    main_pdf,
     order_rows,
     reread,
     write_event,
@@ -198,7 +200,9 @@ def run(
                 if not happy_read.has_groups(store.all_chunks(conn, r.pan_id, r.version)):
                     print("  대학생·청년 계층이 없는 공고라 '직접 확인'에만 둠")
                     if old:
-                        store.review(conn, r.pan_id, r.version, "rejected")
+                        store.review(
+                            conn, r.pan_id, r.version, "rejected", "collect", "대학생·청년 계층이 없음"
+                        )
                     continue
                 if old and missing_rules(old["rules"]):
                     old = refill(conn, event, old)
@@ -410,6 +414,14 @@ def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
             f"> 못 뽑은 항목이 있어 승인할 수 없어요: {', '.join(lacking)}",
             "",
         ]
+    wrong, unsure = check_schedule(rules, event.get("published_at"))
+    if wrong:
+        lines += [f"> 원문과 날짜·시각이 달라 승인할 수 없어요: {', '.join(wrong)}", ""]
+    if unread := unread_files(event):
+        lines += [
+            f"> 코드가 읽지 않은 첨부가 있어요. 자격이나 일정이 더 있는지 봐 주세요: {', '.join(unread)}",
+            "",
+        ]
     lines += ["| 항목 | 뽑은 값 | 쪽 | 공고문 원문 |", "|---|---|---|---|"]
     for name, value, where, quote in _rows_of(rules["rules"]):
         lines.append(
@@ -431,6 +443,11 @@ def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
         when = s["start"][:16].replace("T", " ")
         if s.get("end"):
             when += " ~ " + s["end"][:16].replace("T", " ")
+        if s["name"] in wrong:
+            when += " ❌ 원문과 다름"
+        elif s["name"] in unsure:
+            josa = "이" if unsure[s["name"]].endswith("시각") else "가"
+            when += f" ⚠️ 원문에 {unsure[s['name']]}{josa} 없음. 확인 필요"
         lines.append(f"| {_cell(s['name'])} | {when} | {s['page']} |")
     lines += ["", "| 서류 | 누가 | 쪽 |", "|---|---|---|"]
     for d in rules["documents"]:
@@ -440,7 +457,38 @@ def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
         lines += [
             f"- {x['field']}: {x['reason']} · {_cell(x['quote'], 80)}" for x in dropped
         ]
+    lines += ["", f"검토 번호: `{review_code(event, rules)}` (승인할 때 이 번호가 같아야 해요)"]
     return "\n".join(lines) + "\n"
+
+
+def unread_files(event: dict) -> list[str]:
+    """공고문 말고 함께 올라온 PDF. 청크로 만들지 않아 판정과 답에 쓰이지 않는다."""
+    pdfs = [a for a in NoticeEvent(**event).attachments if a.kind in ("notice_pdf", "correction_pdf")]
+    main = main_pdf(pdfs) if pdfs else None
+    return [a.name for a in pdfs if a is not main]
+
+
+def check_schedule(rules: dict, published_at: str | None) -> tuple[list[str], dict[str, str]]:
+    """일정을 원문과 다시 대조한다 (#232). (맞지 않는 일정 이름, {일정 이름: 원문에 없는 것})"""
+    wrong, unsure = [], {}
+    for s in rules["schedule"]:
+        if not s.get("quote"):
+            continue
+        ok, lacks = when_ok(s["start"], s.get("end"), s["quote"], published_at)
+        if not ok:
+            wrong.append(s["name"])
+        elif lacks:
+            unsure[s["name"]] = "·".join(lacks)
+    return wrong, unsure
+
+
+def review_code(event: dict, rules: dict) -> str:
+    return store.rules_hash(rules, event.get("content_hash") or "")
+
+
+def parse_code(body: str | None) -> str | None:
+    m = re.search(r"검토 번호: `([0-9a-f]{16})`", body or "")
+    return m[1] if m else None
 
 
 def write_reviews(conn, out: Path, today: dt.date) -> int:
@@ -461,8 +509,22 @@ def write_reviews(conn, out: Path, today: dt.date) -> int:
 # ---------- 승인·반려 ----------
 
 
-def decide(conn, pan_id: str, version: int, status: str) -> tuple[bool, str]:
-    """(됐나, 알림 글). 못 뽑은 항목이 있거나 더 새 버전이 있으면 승인하지 않는다."""
+def decide(
+    conn,
+    pan_id: str,
+    version: int,
+    status: str,
+    code: str | None = None,
+    reviewer: str = "",
+    reason: str = "",
+) -> tuple[bool, str]:
+    """(됐나, 알림 글). 확인과 저장을 한 번에 해서 그 사이에 규칙이나 공고문이 바뀌지 않게 한다 (#232)."""
+    with store.locked(conn, pan_id):
+        return _decide(conn, pan_id, version, status, code, reviewer, reason)
+
+
+def _decide(conn, pan_id, version, status, code, reviewer, reason) -> tuple[bool, str]:
+    """못 뽑은 항목이 있거나, 더 새 버전이 있거나, 사람이 본 검토표와 규칙이 다르면 승인하지 않는다."""
     r = store.get_rules(conn, pan_id, version)
     if r is None:
         return False, f"초안이 없어요: {pan_id} v{version}"
@@ -475,7 +537,15 @@ def decide(conn, pan_id: str, version: int, status: str) -> tuple[bool, str]:
                 False,
                 f"정정공고 v{latest[0]}이 나왔어요. 새 초안을 확인해 주세요.",
             )
-    store.review(conn, pan_id, version, status)
+        event = store.load_event(conn, pan_id, version)
+        if wrong := check_schedule(r["rules"], event.get("published_at"))[0]:
+            return False, f"원문과 날짜·시각이 달라 승인할 수 없어요: {', '.join(wrong)}"
+        if code != review_code(event, r["rules"]):
+            return (
+                False,
+                "이 검토표를 만든 뒤 규칙이 바뀌었거나 검토 번호가 없어요. 새 검토표를 확인해 주세요.",
+            )
+    store.review(conn, pan_id, version, status, reviewer, reason)
     if status == "approved":
         return True, "승인했어요. 사이트에는 10분쯤 뒤부터 판정 결과가 보여요."
     return True, "반려했어요. '직접 확인' 목록에만 보여요."
@@ -491,6 +561,9 @@ def main(argv: list[str] | None = None) -> int:
         a.add_argument("pan_id", nargs="?")
         a.add_argument("version", nargs="?", type=int)
         a.add_argument("--title", help="이슈 제목에서 공고 번호와 버전을 읽는다")
+        a.add_argument("--code", help="검토표의 검토 번호. 없으면 환경 변수 BODY(이슈 글)에서 읽는다")
+        a.add_argument("--reviewer", default="", help="승인·반려한 사람의 GitHub 이름")
+        a.add_argument("--reason", default="", help="근거 (이슈 번호 등)")
     args = p.parse_args(argv)
 
     conn = store.connect()
@@ -503,7 +576,12 @@ def main(argv: list[str] | None = None) -> int:
             print("공고 번호를 읽지 못했어요.")
             return 1
         ok, text = decide(
-            conn, *target, "approved" if args.cmd == "approve" else "rejected"
+            conn,
+            *target,
+            "approved" if args.cmd == "approve" else "rejected",
+            code=args.code or parse_code(os.getenv("BODY")),
+            reviewer=args.reviewer,
+            reason=args.reason,
         )
         print(text)
         return 0 if ok else 1

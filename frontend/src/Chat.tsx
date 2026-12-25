@@ -12,7 +12,6 @@ import type { ChatEvent, ChatExtra, ChatOther, ChatResult, ChatTopic } from './t
 type Item =
   | { kind: 'user' | 'agent'; text: string }
   // 흘려받는 중인 답. 다른 이벤트가 오면 지우고, 최종 답(message)으로 바꿔 끼운다
-  | { kind: 'typing'; text: string }
   | { kind: 'steps'; steps: string[] }
   | { kind: 'ask'; question: string; fields: string[]; examples: string[]; more: string[] }
   | { kind: 'results'; items: ChatResult[]; others: ChatOther[]; total: number; today: string }
@@ -90,19 +89,6 @@ export default function Chat({
   }, [items])
 
   function apply(e: ChatEvent) {
-    if (e.type === 'delta') {
-      setItems((list) => {
-        const last = list[list.length - 1]
-        return last?.kind === 'typing'
-          ? [...list.slice(0, -1), { kind: 'typing', text: last.text + e.text }]
-          : [...list, { kind: 'typing', text: e.text }]
-      })
-      return
-    }
-    // 흘려받던 답은 임시다. 검사 뒤의 최종 답이 message로 오므로 여기서 지운다
-    setItems((list) =>
-      list.some((x) => x.kind === 'typing') ? list.filter((x) => x.kind !== 'typing') : list,
-    )
     if (e.type === 'start') {
       conversation.current = e.conversation_id
       setCid(e.conversation_id)
@@ -279,12 +265,6 @@ export default function Chat({
                 </div>
               )
             }
-            if (it.kind === 'typing')
-              return (
-                <div key={i} className="bubble agent typing">
-                  {it.text.replace(/\*\*/g, '')}
-                </div>
-              )
             if (it.kind === 'steps')
               return (
                 <ul key={i} className="chat-steps">
@@ -334,7 +314,7 @@ export default function Chat({
               </div>
             )
           })}
-          {busy && items[items.length - 1]?.kind !== 'typing' && (
+          {busy && (
             <div className="chat-wait muted small">
               비서가 답을 준비하고 있어요
               <span className="dots" aria-hidden="true">
@@ -368,7 +348,8 @@ export default function Chat({
           </button>
         </form>
         <p className="muted small chat-foot">
-          대화는 저장하지 않아요. 새로고침하면 사라져요.
+          조건은 저장하지 않지만, 답을 만들고 오류를 찾기 위해 대화 글이 OpenAI와 LangSmith로
+          전달돼요. 이름·연락처는 적지 마세요.
           {kakaoUrl && (
             <a href={kakaoUrl} target="_blank" rel="noopener">
               카카오톡 채널에서 물어보기 ↗

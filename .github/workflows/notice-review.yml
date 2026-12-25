@@ -30,6 +30,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TITLE: ${{ github.event.issue.title }}
       NUMBER: ${{ github.event.issue.number }}
+      BODY: ${{ github.event.issue.body }}
+      REVIEWER: ${{ github.event.sender.login }}
       CMD: ${{ github.event.label.name == '공고 승인' && 'approve' || 'reject' }}
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +44,7 @@ jobs:
         working-directory: backend
         run: |
           set +e
-          python -m app.collect "$CMD" --title "$TITLE" > ../result.txt
+          python -m app.collect "$CMD" --title "$TITLE" --reviewer "$REVIEWER" --reason "이슈 $NUMBER" > ../result.txt
           code=$?
           cd ..
           cat result.txt
