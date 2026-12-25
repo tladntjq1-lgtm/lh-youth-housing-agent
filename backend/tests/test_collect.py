@@ -618,3 +618,21 @@ def test_happy_notice_without_our_groups_gets_no_draft(fake, monkeypatch):
     collect_once(fake, [row(), row("2099000000000004", "창업지원 행복주택")])
     assert fake.rules[(PAN, 1)]["status"] == "rejected"
     assert ("2099000000000004", 1) not in fake.rules
+
+
+def test_list_is_retried_but_not_forever(monkeypatch, capsys):
+    tries = []
+
+    def flaky(key, today):
+        tries.append(1)
+        if len(tries) < 3:
+            raise TimeoutError("https://example.com?serviceKey=secret")
+        return [row()]
+
+    monkeypatch.setattr(collect.lh, "list_notices", flaky)
+    assert collect.fetch_list("k", TODAY, waits=(0, 0)) == [row()] and len(tries) == 3
+    assert "secret" not in capsys.readouterr().out
+    tries.clear()
+    with pytest.raises(TimeoutError):
+        collect.fetch_list("k", TODAY, waits=(0,))
+    assert len(tries) == 2

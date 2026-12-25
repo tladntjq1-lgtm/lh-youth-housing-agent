@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from . import cautions, happy_read
@@ -551,6 +552,17 @@ def _decide(conn, pan_id, version, status, code, reviewer, reason) -> tuple[bool
     return True, "반려했어요. '직접 확인' 목록에만 보여요."
 
 
+def fetch_list(key: str, today: dt.date, waits: tuple = (30, 90)) -> list[dict]:
+    """공고 목록을 받는다. 공공데이터 서버가 잠깐 안 되면 기다렸다 다시 시도한다 (#234)."""
+    for wait in waits:
+        try:
+            return lh.list_notices(key, today=today)
+        except Exception as exc:  # noqa: BLE001
+            print(f"LH 공고 목록 연결 실패({type(exc).__name__}). {wait}초 뒤 다시 시도해요.", flush=True)
+            time.sleep(wait)
+    return lh.list_notices(key, today=today)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.collect")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -591,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     today = dt.datetime.now(KST).date()
     key = os.environ["DATA_GO_KR_SERVICE_KEY"].strip()
     try:
-        rows = lh.list_notices(key, today=today)
+        rows = fetch_list(key, today)
     except Exception as exc:  # noqa: BLE001  예외 글에 서비스 키가 든 주소가 있다
         print(f"LH 공고 목록을 받지 못했어요: {type(exc).__name__}")
         return 1
