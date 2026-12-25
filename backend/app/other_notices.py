@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 
 from pydantic import BaseModel, Field
 
@@ -297,6 +298,27 @@ def _rows() -> list[dict]:
             # 자동 수집이 마감일을 못 읽었으면 사람이 옮겨 적은 날을 쓴다
             seen["apply_end"] = seen["apply_end"] or r["apply_end"]
     return list(rows.values())
+
+
+def corrections() -> dict[str, dict]:
+    """공고명(정정 표시를 뺀 것) → 목록에 있는 가장 새 정정공고 (#232)."""
+    out: dict[str, dict] = {}
+    for r in _rows():
+        if "[정정공고]" in r["title"] and r["pan_id"].isdigit():
+            key = _base(r["title"])
+            if key not in out or int(r["pan_id"]) > int(out[key]["pan_id"]):
+                out[key] = r
+    return out
+
+
+def newer_correction(event, found: dict[str, dict]) -> dict | None:
+    """이 공고(버전)보다 나중에 나온 정정공고. 정정공고는 공고 번호가 새로 붙어 주소의 번호로 비교한다."""
+    row = found.get(_base(event.title))
+    if row is None:
+        return None
+    m = re.search(r"panId=(\d+)", event.detail_url or "")
+    source = m[1] if m else event.pan_id
+    return row if source.isdigit() and int(row["pan_id"]) > int(source) else None
 
 
 def _base(title: str) -> str:

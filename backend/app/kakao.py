@@ -358,9 +358,18 @@ PARENTS_HOME = re.compile(
 )
 
 
+# '신혼 공고는 왜 확인 필요야?'의 신혼, 대학생은 공고의 종류이지 말한 사람의 조건이 아니다 (#232)
+KIND_TALK = re.compile(
+    r"(?:예비\s*)?(?:신혼\s*부부|신혼|한부모(?:\s*가족)?|대학생|수급자|차상위(?:\s*계층)?)"
+    r"(?:\s*[·,]?\s*신생아)?\s*(?:용|전용|대상)?\s*"
+    r"(?:(?:매입\s*임대|전세\s*임대|임대|행복\s*주택|공고|유형|계층|전형)\s*)+"
+    r"(?:들)?(?:은|는|도|이(?=\s)|가|의|왜)(?![가-힣]*\s*(?:보여|찾아|추천))"
+)
+
+
 def parse(text: str, today: dt.date) -> Parsed:
     # '99년생 말고 98년생', '서울 말고 경기'는 앞의 말을 뺀다 (#180)
-    t = town_to_place(re.sub(r"\S+\s*말고(?=\s)", " ", text.strip()))
+    t = town_to_place(re.sub(r"\S+\s*말고(?=\s)", " ", KIND_TALK.sub(" ", text.strip())))
     prof: dict = {"user_id": "kakao", "parents": {}}
     said: list[str] = []
 

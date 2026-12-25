@@ -146,7 +146,7 @@ export interface UserProfile {
   total_assets?: number | null
   car_value?: number | null
   welfare_status?: WelfareStatus
-  student_status?: StudentStatus
+  student_status?: StudentStatus | null
   // 남성전용·여성전용 집을 가른다. 모르면 null
   gender?: Gender | null
   // 청약통장 납입 횟수. 없으면 0, 있으면 1 이상, 모르면 null (#174)
@@ -307,7 +307,6 @@ export type ChatEvent =
   | { type: 'step'; text: string }
   | { type: 'message'; text: string }
   // 마지막 답의 글 조각 (#146). 검사를 거친 최종 답은 뒤따르는 message로 온다
-  | { type: 'delta'; text: string }
   // more: 승인을 물으면서 함께 받을 조건 (#226)
   | { type: 'ask'; question: string; fields?: string[]; examples?: string[]; more?: string[] }
   | {

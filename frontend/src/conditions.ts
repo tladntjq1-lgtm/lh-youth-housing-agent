@@ -19,11 +19,12 @@ const KNOWN = new Set([...BASE_FIELDS, ...MARRIED_FIELDS, 'parents'])
 /** 칸으로 받을 수 있는 항목인가 */
 export const canShow = (fields: string[]) => fields.length > 1 && fields.every((f) => KNOWN.has(f))
 
-/** 기혼을 고르면 혼인신고·자녀·맞벌이 칸도 보인다 */
+/** 결혼을 고르면 자녀 칸이, 기혼이면 혼인신고·맞벌이 칸도 보인다. 자녀를 안 고르면 없다고 보내지 않는다 (#232) */
 export function shown(fields: string[], v: Values): string[] {
   const out = [...fields]
   if (fields.includes('married') && v.married === '기혼')
     for (const f of MARRIED_FIELDS) if (!out.includes(f)) out.push(f)
+  if (fields.includes('married') && v.married && !out.includes('children')) out.push('children')
   return out
 }
 

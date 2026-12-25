@@ -712,30 +712,6 @@ def test_prepare_leaves_agent_files(client, monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []  # 작업 파일은 발송함에 쓰지 않는다
 
 
-def test_final_answer_streams_in_pieces(client):
-    """마지막 답은 글 조각(delta)으로 먼저 오고, 검사를 거친 같은 답이 message로 온다 (#146)."""
-    ev = say(
-        client,
-        "99년생 미혼 무주택 월소득 250 자산 3000 차 없음 서울 거주",
-        script=[
-            calls(
-                (
-                    "write_todos",
-                    {"todos": [{"content": "조건 해석", "status": "in_progress"}]},
-                ),
-                ("understand_conditions", {}),
-            ),
-            call("find_and_judge_notices"),
-            AIMessage(content="신청할 수 있는 공고를 찾았어요."),
-        ],
-    )
-    deltas = [e["text"] for e in of(ev, "delta")]
-    assert len(deltas) == 2  # 도구 호출 조각은 보내지 않는다
-    final = of(ev, "message")[-1]
-    assert "".join(deltas) == "신청할 수 있는 공고를 찾았어요."
-    assert ev.index(final) > max(i for i, e in enumerate(ev) if e["type"] == "delta")
-
-
 def test_write_todos_only_once_per_message():
     """할 일을 한 번 적은 뒤에는 write_todos를 모델에서 뺀다 (답 직전 다시 고치느라 2초 걸리던 것)."""
     from langchain_core.messages import HumanMessage, ToolMessage

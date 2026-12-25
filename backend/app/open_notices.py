@@ -201,6 +201,18 @@ def no_house_text(rent: RentSummary) -> str:
     )
 
 
+CORRECTED = "정정공고가 나와서 바뀐 내용을 확인하고 있어요. 공고문을 직접 확인해 주세요."
+FAILED = "이 공고는 판정하지 못했어요. 공고문을 직접 확인해 주세요."
+
+
+def hold_direct(event: NoticeEvent, p: UserProfile, why: str) -> Decision:
+    """판정하지 않고 직접 확인으로 보류한다. 희망 지역 밖이거나 이미 신청했으면 미해당이다."""
+    d = agent_tools.decide(event, p, None)
+    if d.action == "HOLD":
+        d.reason, d.missing_info = why, ["공고문 직접 확인"]
+    return d
+
+
 def judge_open_notices(
     profile: dict | UserProfile,
     today: dt.date | None = None,
@@ -221,23 +233,37 @@ def judge_open_notices(
     rent_cap = max_monthly_rent if max_monthly_rent is not None else p.max_monthly_rent
     deposit_cap = max_deposit if max_deposit is not None else p.max_deposit
 
+    from .other_notices import corrections, newer_correction
+
     results = []
+    corrected = corrections()
     for event in latest_events():
         closed = not is_open(event, today)
         if closed and not include_hidden:
             continue
         try:
-            notice, source = rules_for(event, prepare=prepare)
-            decision = agent_tools.decide(event, p, notice)
+            if fixed := newer_correction(event, corrected):
+                # 정정된 내용은 아직 확인하지 않았다. 옛 규칙으로 판정하지 않는다 (#232)
+                event = event.model_copy(
+                    update={k: fixed[k] or getattr(event, k) for k in ("detail_url", "apply_end")}
+                )
+                closed = not is_open(event, today)
+                if closed and not include_hidden:
+                    continue
+                decision, source = hold_direct(event, p, CORRECTED), "none"
+            else:
+                notice, source = rules_for(event, prepare=prepare)
+                decision = agent_tools.decide(event, p, notice)
         except Exception:
-            # 공고 하나가 잘못돼도 나머지는 찾는다. 뺀 공고는 '직접 확인' 목록에 남는다.
-            log.exception("판정하지 못해 뺀 공고: %s v%s", event.pan_id, event.version)
-            continue
-        if source == "none":
+            # 공고 하나가 잘못돼도 나머지는 찾는다. 그 공고는 빼지 않고 직접 확인하라고 알린다 (#232)
+            log.exception("판정하지 못한 공고: %s v%s", event.pan_id, event.version)
+            fixed, source = True, "none"
+            decision = hold_direct(event, p, FAILED)
+        if source == "none" and not fixed:
             decision.reason = "아직 공고 조사(판정 기준 정리)를 하지 않은 공고예요."
 
         rent = RentSummary(known=False)
-        house_list = hs.houses_for(event)
+        house_list = None if fixed else hs.houses_for(event)
         # 이 공고의 시·도 안에서 고른 구·시. 없으면 시·도 전체를 본다.
         places = [x for x in p.wanted_places if SIDO_OF.get(x) == event.region]
         if house_list and p.welfare_status != "none":

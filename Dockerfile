@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
 # root가 아닌 사용자(uid 1000)로 실행한다. 쓰기 폴더(var)를 그 사용자에게 준다.
 RUN useradd -m -u 1000 user
 WORKDIR /app
-COPY backend/requirements.txt backend/requirements.txt
+COPY backend/requirements.txt backend/constraints.txt backend/
 RUN pip install -r backend/requirements.txt
 COPY --chown=user backend/app backend/app
 COPY --chown=user data/manual data/manual

@@ -282,7 +282,6 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 ```json
 {"type": "start", "conversation_id": "c-..."}
 {"type": "step", "text": "조건을 알아들었어요"}
-{"type": "delta", "text": "신청할 수 있는"}
 {"type": "message", "text": "..."}
 {"type": "ask", "question": "총자산이 얼마인가요?", "fields": ["assets"], "examples": ["자산 3000"]}
 {"type": "results", "items": [{"pan_id": "...", "title": "...", "agency": "LH", "action": "ACTION", "rank": 3, "pages": [3, 6], "apply_end": "2026-12-16", "missing_info": ["총자산"], "reason": "한두 문장", "url": "https://...", "region": "서울", "can_answer": true}],
@@ -293,8 +292,7 @@ FastAPI가 그래프 실행 중에 보내는 이벤트다. 화면은 이것만 �
 
 - `start`: 매 메시지의 첫 이벤트. 첫 메시지에서 새 id를 만든다.
 - `step`: 진행 상황. 여러 번 올 수 있다. 첫 `step`은 모델을 부르기 전에 바로 보낸다.
-- `delta`: 마지막 답의 글 조각 (#146). 모델이 쓰는 대로 먼저 보낸다. 화면은 이어 붙여 임시로 보여 주다가 다음 이벤트가 오면 지운다.
-  검사를 거친 최종 답은 뒤따르는 `message`로 다시 온다 (검사에 걸리면 글이 바뀔 수 있다). 모르는 화면은 무시해도 된다.
+- 모델이 쓰는 중인 글은 보내지 않는다. 검사(`guard_reply`)를 거친 답만 `message`로 보낸다 (#232).
 - `message`: 비서의 말. 여러 번 올 수 있다 (알아들은 조건 → 판정 설명).
 - `ask`: 판정에 빠진 정보를 되묻는다. `fields`는 `birth`, `student`, `homeless`, `married`, `income`, `assets`, `car`, `parents`, `gender`, `home`, `region` 중에서 고른다.
   무엇을 물을지는 코드가 정한다. 처음에 모르는 것을 한 번에 모아 묻고, 한 번 물은 항목은 다시 묻지 않는다 (#226).

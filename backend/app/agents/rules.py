@@ -104,17 +104,17 @@ def _forms(n: int) -> set[str]:
 
 
 def number_in(n: int, text: str) -> bool:
-    t = _sq(text)
-    return any(f in t for f in _forms(n))
+    return bool(_positions(n, _sq(text)))
 
 
 def _positions(n: int, t: str) -> list[int]:
-    """공백을 뺀 t에서 숫자 n이 시작하는 자리. 더 긴 숫자의 일부(14,576,036의 4,576,036)는 뺀다."""
+    """공백을 뺀 t에서 숫자 n이 시작하는 자리. 더 긴 숫자의 일부(14,576,036의 4,576,036, 12의 1)는 뺀다."""
     out = []
     for f in _forms(n):
         for m in re.finditer(re.escape(f), t):
             before = t[m.start() - 1] if m.start() else ""
-            if not (before.isdigit() or before == ","):
+            after = t[m.end() : m.end() + 1]
+            if not (before.isdigit() or before == "," or after.isdigit()):
                 out.append(m.start())
     return sorted(out)
 
@@ -168,11 +168,101 @@ def rank_ok(rank: int, text: str) -> bool:
     return not found or found[0] == str(rank)
 
 
+_WEEKDAYS = "월화수목금토일"
+_YEAR_BEFORE = re.compile(r"(?<!\d)(\d{4}|\d{2})[.년/-]$")
+_FULL_DATE = re.compile(r"(?<!\d)((?:19|20)\d{2})[.년/-](\d{1,2})[.월/-]")
+
+
+def _sq_dates(text: str) -> str:
+    """공백을 빼되 숫자 사이의 공백은 '|'로 남긴다. '12.14 10:00'이 '12.1410:00'으로 붙지 않게."""
+    return _sq(re.sub(r"(?<=\d)\s+(?=\d)", "|", text))
+
+
+def date_state(iso: str, text: str) -> str:
+    """날짜 iso가 원문 text에 있나 (#232).
+
+    ok: 연도까지 맞음 / unsure: 월·일은 맞지만 원문에 연도가 없음 / wrong: 다른 연도이거나 그 날짜가 없음
+    연도가 없으면 앞에 나온 연도('2026.12.28 ~ 01.06'은 이듬해)와 요일로 확인한다.
+    """
+    try:
+        day = dt.date.fromisoformat(iso[:10])
+    except ValueError:
+        return "wrong"
+    t = _sq_dates(text)
+    found = "wrong"
+    pattern = rf"(?<!\d)0?{day.month}[.월/-]0?{day.day}(?!\d)(?:[.일]*\(([{_WEEKDAYS}])\))?"
+    for m in re.finditer(pattern, t):
+        if own := _YEAR_BEFORE.search(t[: m.start()]):
+            if int(own[1]) in (day.year, day.year % 100):
+                return "ok"
+            continue
+        earlier = list(_FULL_DATE.finditer(t[: m.start()]))
+        if earlier:
+            year, month = int(earlier[-1][1]), int(earlier[-1][2])
+            if year + (day.month < month) == day.year:
+                return "ok"
+            continue
+        if m[1]:  # 연도는 없어도 요일이 맞으면 그 해다
+            if m[1] == _WEEKDAYS[day.weekday()]:
+                return "ok"
+            continue
+        found = "unsure"
+    return found
+
+
 def date_in(iso: str, text: str) -> bool:
-    """2026-12-14(T…) → "12.14" 또는 "2026.12.14" 형태가 text에 있나."""
-    y, m, d = iso[:10].split("-")
-    t = _sq(text)
-    return f"{int(m)}.{d}" in t or f"{int(m)}.{int(d)}" in t or f"{y}.{m}.{d}" in t
+    """2026-12-14(T…) → "12.14" 또는 "2026.12.14" 형태가 text에 있나. 원문의 연도가 다르면 아니다."""
+    return date_state(iso, text) != "wrong"
+
+
+_CLOCK = re.compile(r"(오전|오후)?(?<!\d)(\d{1,2})(?::(\d{2})|시(?:(\d{1,2})분)?)")
+
+
+def time_state(iso: str, text: str) -> str:
+    """시각이 원문에 있나. ok / unsure(원문에 시각이 없음) / wrong. 0시는 '시각 모름'이라 넘어간다."""
+    hhmm = iso[11:16]
+    if not hhmm or hhmm == "00:00":
+        return "ok"
+    said = set()
+    for half, h, m1, m2 in _CLOCK.findall(_sq_dates(text)):
+        hour = int(h) + (12 if half == "오후" and int(h) < 12 else 0)
+        said.add(f"{hour:02d}:{int(m1 or m2 or 0):02d}")
+    if not said:
+        return "unsure"
+    return "ok" if hhmm in said or (hhmm == "23:59" and "24:00" in said) else "wrong"
+
+
+def times_in(iso: str, text: str) -> bool:
+    """2027-01-04T10:00:00 → '10:00'이나 '10시'가 text에 있나."""
+    return time_state(iso, text) == "ok"
+
+
+def in_order(start: str, end: str | None) -> bool:
+    """끝이 시작보다 앞서지 않나."""
+    return end is None or start[:10] <= end[:10]
+
+
+def after_notice(iso: str, published_at: str | None) -> bool:
+    """원문에 연도가 없을 때: 공고일부터 1년 안의 날짜인가."""
+    if not published_at:
+        return True
+    day, first = dt.date.fromisoformat(iso[:10]), dt.date.fromisoformat(published_at[:10])
+    return dt.timedelta(0) <= day - first <= dt.timedelta(days=366)
+
+
+def when_ok(
+    start: str, end: str | None, quote: str, published_at: str | None
+) -> tuple[bool, list[str]]:
+    """(일정이 원문과 맞나, 원문에 없어 사람이 볼 것: 연도·시각)."""
+    ends = [x for x in (start, end) if x]
+    days = [date_state(x, quote) for x in ends]
+    times = [time_state(x, quote) for x in ends]
+    ok = "wrong" not in days + times and in_order(start, end)
+    ok = ok and all(
+        after_notice(x, published_at) for x, d in zip(ends, days, strict=True) if d == "unsure"
+    )
+    unsure = (["연도"] if "unsure" in days else []) + (["시각"] if "unsure" in times else [])
+    return ok, unsure
 
 
 def reference_date_ok(
@@ -323,8 +413,8 @@ def check_rules(
 
     schedule = []
     for s in rules.schedule:
-        ok = [date_in(s.start, s.quote)] + ([date_in(s.end, s.quote)] if s.end else [])
-        if p := ck.page(f"schedule.{s.name}", s.quote, *ok):
+        ok, _ = when_ok(s.start, s.end, s.quote, published_at)
+        if p := ck.page(f"schedule.{s.name}", s.quote, ok):
             schedule.append({**s.model_dump(), "page": p})
     documents = []
     for d in rules.documents:

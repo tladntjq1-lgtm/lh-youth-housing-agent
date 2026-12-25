@@ -46,7 +46,8 @@ def test_one_broken_notice_does_not_stop_the_search(public, monkeypatch):
     monkeypatch.setattr(open_notices, "rules_for", rules_for)
     profile = UserProfile(user_id="t")
     found = open_notices.judge_open_notices(profile, today=DAY, include_hidden=True)
-    ids = {n.pan_id for n in found}
-    assert ids and SH not in ids
-    # 판정에서 빠진 공고는 '직접 확인'에 남는다
-    assert SH in {o.pan_id for o in others_for(profile, found, DAY)}
+    assert len(found) > 1
+    # 판정하지 못한 공고도 빼지 않고 직접 확인하라고 알린다. '직접 확인' 목록에 또 나오지는 않는다 (#232)
+    failed = next(n for n in found if n.pan_id == SH)
+    assert failed.action == "HOLD" and failed.decision.missing_info == ["공고문 직접 확인"]
+    assert SH not in {o.pan_id for o in others_for(profile, found, DAY)}

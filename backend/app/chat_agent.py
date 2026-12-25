@@ -398,6 +398,8 @@ def to_ask(conv: Conversation) -> list[str]:
         need = [f for f in FIELD_ORDER if f in need or f in more]
         if conv.said and set(need) <= {"region", "gender", "student"} - set(askable(conv.results)):
             need = []  # 나머지를 다 알면 추천이 달라지지 않는다. 이것만 따로 묻지 않는다
+    if need == ["children"] and not conv.profile.get("is_married"):
+        need = []  # 미혼에게 자녀만 따로 묻지 않는다. 모르면 신혼 공고는 '확인 필요'로 둔다 (#232)
     return [f for f in need if f not in conv.asked]
 
 
@@ -2201,7 +2203,7 @@ def run_turn(
         turn.judge()
         overrides.append("WIDE_CODE_TEXT" if find_again else "CONDITIONS_CODE_TEXT")
     try:
-        for chunk in () if by_code else build_agent(model, turn).stream(
+        for data in () if by_code else build_agent(model, turn).stream(
             {"messages": _agent_messages(conv, turn.message)},
             {
                 # 도구를 하나씩 부르면 한 번에 4단계쯤 든다. 7번이면 30을 넘는다 (12/21 실측). 시간은 DEADLINE_SEC가 막는다
@@ -2210,23 +2212,9 @@ def run_turn(
                 "run_name": "chat_agent",
                 "metadata": {"conversation_id": conv.id},
             },
-            stream_mode=["updates", "messages"],
+            # 모델의 글은 검사(guard_reply)를 거친 뒤 message로만 보낸다. 쓰는 중의 초안은 내보내지 않는다 (#232)
+            stream_mode="updates",
         ):
-            mode, data = chunk
-            if mode == "messages":
-                # 조정자의 마지막 답을 글자 조각으로 먼저 보낸다 (#146). 서브에이전트 조각과
-                # 도구 호출 조각은 보내지 않는다. 검사 뒤의 최종 답은 아래 message가 다시 보낸다.
-                piece, meta = data
-                if (
-                    meta.get("lc_agent_name") == AGENT_NAME
-                    and meta.get("langgraph_node") == "model"
-                    and not getattr(piece, "tool_call_chunks", None)
-                    and not getattr(piece, "tool_calls", None)
-                ):
-                    text = text_of(piece.content)
-                    if text:
-                        yield {"type": "delta", "text": text}
-                continue
             for upd in data.values() if isinstance(data, dict) else []:
                 if not isinstance(upd, dict):
                     continue
