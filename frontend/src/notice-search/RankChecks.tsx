@@ -11,17 +11,21 @@ export default function RankChecks({
   chosen?: number | null
 }) {
   const happy = checks.some((c) => c.group)
+  // SH 특화형은 순위도 계층도 없이 조건을 모두 본다 (#239)
+  const flat = checks.some((c) => c.title.startsWith('자격요건'))
   const family = checks.some((c) => c.title.includes('신생아'))
   const picked = (c: RankCheck) =>
     happy ? c.result === 'pass' && checks.find((x) => x.result === 'pass') === c : c.rank === chosen
   return (
     <>
       <p className="muted small">
-        {family
-          ? '신혼·신생아 매입임대는 가족 상황으로 순위를 정해요. 소득·자산 기준은 모든 순위가 같아요.'
-          : happy
-            ? '행복주택은 계층(대학생·청년)별로 소득·자산 기준이 달라요. 순위는 사는 곳으로 정해요.'
-            : '2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.'}
+        {flat
+          ? '순위 없이 아래 조건을 모두 봐요. 소득·자산·자동차는 세대 전체 기준이에요.'
+          : family
+            ? '신혼·신생아 매입임대는 가족 상황으로 순위를 정해요. 소득·자산 기준은 모든 순위가 같아요.'
+            : happy
+              ? '행복주택은 계층(대학생·청년)별로 소득·자산 기준이 달라요. 순위는 사는 곳으로 정해요.'
+              : '2순위는 본인과 부모 가구원 수를 합친 가구 기준, 3순위는 본인 소득·자산만 봐요.'}
       </p>
       <ul className="rank-list">
         {checks.map((c) => (
