@@ -17,7 +17,11 @@ log = logging.getLogger("app.chat")
 
 
 class ConversationStore:
-    """대화 id → 상태. 서버 1대라 메모리에 둔다. 마지막 사용 뒤 30분이 지나면 지운다."""
+    """대화 id → 상태. 소득과 자산이 들어 있어 DB에 두지 않고 메모리에만 둔다. 마지막 사용 뒤 30분이 지나면 지운다.
+
+    서버가 여러 대여도 옛 조건으로 판정하지 않는다: 모르는 id를 받은 서버는 새 id를 만들고 화면이 들고 있던
+    조건으로 잇는다. 화면은 그 뒤로 새 id만 쓰므로, 앞 서버에 남은 옛 대화는 다시 불리지 않는다 (#240).
+    """
 
     def __init__(self, ttl_sec: int = TTL_SEC, clock=time.time):
         self.ttl = ttl_sec
@@ -43,6 +47,10 @@ class ConversationStore:
                 self._items[conv.id] = conv
             conv.touched = now
             return conv, created
+
+    def peek(self, cid: str) -> Conversation | None:
+        with self._lock:
+            return self._items.get(cid)
 
     def __len__(self) -> int:
         return len(self._items)
@@ -107,7 +115,9 @@ def restore(conv: Conversation, data: dict | None) -> bool:
             conv.pending = [f for f in conv.pending if f != "approve"]
     except Exception:  # noqa: BLE001  손상된 값이면 잊었다고 말한다
         log.warning("돌려받은 대화 조건을 쓰지 않음")
-        fresh = Conversation(id=conv.id, guest=conv.guest, touched=conv.touched)
+        fresh = Conversation(
+            id=conv.id, guest=conv.guest, touched=conv.touched, lock=conv.lock
+        )
         conv.__dict__.update(fresh.__dict__)
         return False
     return True

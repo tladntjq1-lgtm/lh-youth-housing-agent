@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import threading
 from dataclasses import dataclass, field
 
 TTL_SEC = 30 * 60
@@ -45,4 +46,5 @@ class Conversation:
     listed_same: bool = False  # 추천이 앞의 답과 같은가
     lows: dict = field(default_factory=dict)  # 공고마다 월세가 가장 낮은 집 (#227)
     told: str = ""  # 마지막에 말한 '무엇을 알려 주면 더 판정해요'
+    lock: threading.Lock = field(default_factory=threading.Lock)  # 한 번에 한 메시지 (#240)
     only_one: str = ""  # '한 곳만 골라 신청하세요' 안내 (#205). 같은 글을 되풀이하지 않게 둔다

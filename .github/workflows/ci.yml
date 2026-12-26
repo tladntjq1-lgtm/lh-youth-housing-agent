@@ -30,6 +30,14 @@ jobs:
   backend:
     name: 백엔드 (lint, test)
     runs-on: ubuntu-latest
+    services:
+      # 여러 서버가 함께 세는 횟수와 로그인 시험용 (#240)
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -58,6 +66,7 @@ jobs:
         if: steps.detect.outputs.exists == 'true'
         env:
           LANGSMITH_TRACING: "false"
+          SHARED_TEST_DB: postgresql://postgres@localhost:5432/postgres
         run: |
           set +e
           pytest -q

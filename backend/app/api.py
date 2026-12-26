@@ -49,13 +49,14 @@ app = FastAPI(title="LH 청년 임대 공고 알림 비서")
 _saver = default_checkpointer()
 graph = build_graph(checkpointer=_saver)
 published.refresh_later()  # 서버가 뜨면 승인된 새 공고부터 받는다 (#164)
-limiter = RateLimiter()
+limiter = RateLimiter(name="runs")
 # 메일 보내기(#112)는 따로, 더 좁게 센다. 공개 서버에서 남에게 메일을 퍼붓는 데 쓰이지 않게 막는다.
 mail_limiter = RateLimiter(
     per_guest=int(os.getenv("MAIL_LIMIT_PER_GUEST", "3")),
     per_ip=int(os.getenv("MAIL_LIMIT_PER_IP", "5")),
     window_sec=600,
     daily=int(os.getenv("MAIL_LIMIT_DAILY", "30")),
+    name="mail",
 )
 
 

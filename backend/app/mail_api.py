@@ -50,7 +50,7 @@ def chat_mail(
     from .api import _guest
 
     guest = _guest(x_guest_id)
-    conv = chat_agent.store._items.get(conversation_id)
+    conv = chat_agent.store.peek(conversation_id)
     if conv is None:
         raise HTTPException(404, "대화를 찾을 수 없어요 (30분이 지나면 지워져요)")
     if conv.guest != guest:
