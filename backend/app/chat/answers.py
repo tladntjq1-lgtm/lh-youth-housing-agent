@@ -286,6 +286,55 @@ def how_to_apply(conv: Conversation, raw: str) -> str | None:
     return "\n".join(lines)
 
 
+WHEN_CLOSE = re.compile(
+    r"(?:그럼|그러면|혹시)?\s*(?:(?:접수|신청|청약|모집)\S*\s*)?(?:"
+    r"(?:마감|기간|기한)\S*\s*(?:언제|며칠|몇\s*일|날짜)?\S*|(?:언제|며칠)\s*까지\S*)\s*[?.!~]*"
+)
+
+
+def when_close(conv: Conversation, raw: str) -> str | None:
+    """'접수 마감이 며칠이야?' (#246). 앞에서 종류를 말했으면('신혼 매입임대 …') 그 종류만 말한다."""
+    if not WHEN_CLOSE.fullmatch(raw) or not _asks_found(conv, raw):
+        return None
+    before = conv.history[-1][0] if conv.history else ""
+    kind = next((k for k in KINDS if k in before), None)
+    word = re.compile(KINDS[kind]) if kind else None
+
+    def pick(rows):
+        return [r for r in rows if r["apply_end"] and (word is None or word.search(r["title"]))]
+
+    ok = pick([it for it in conv.results if it["action"] == "ACTION"])
+    more = pick(conv.listed)
+    if not ok and not more:
+        return None
+    ok.sort(key=lambda it: it["apply_end"])
+    lines = [f"{f'{kind} 공고의 ' if kind else ''}접수 마감일이에요."]
+    lines += [_line(o) for o in (ok + more)[:4]]
+    if len(ok) + len(more) > 4:
+        lines.append(f"그 밖에 {len(ok) + len(more) - 4}건은 공고 카드에 있어요.")
+    if more[: max(0, 4 - len(ok))]:
+        lines.append("마감 시각은 공고문에서 확인해 주세요.")
+    return "\n".join(lines)
+
+
+def foreigner_answer(conv: Conversation, raw: str) -> str | None:
+    """'외국인 친구도 신청할 수 있어?' (#246). 공고문에 적힌 것만 말한다."""
+    if not re.search(r"외국인|외국\s*국적|영주권", raw) or re.search(r"배우자|남편|아내|부부|결혼", raw):
+        return None
+    found = []
+    for it in conv.results:
+        decision = conv.decisions.get(it["pan_id"], (None,))[0]
+        for c in getattr(decision, "cautions", None) or []:
+            if c.name == "외국인 신청 불가":
+                found.append(f"· {short_title(it['title'])}" + (f" (공고문 {c.citation.page}쪽)" if c.citation else ""))
+    if not found:
+        return None
+    lines = ["외국인은 신청할 수 없어요. 이 공고문들에 적혀 있어요.", *found[:5]]
+    if len(found) < len(conv.results) or conv.listed:
+        lines.append("다른 공고는 공고문의 신청 자격에서 확인해 주세요.")
+    return "\n".join(lines)
+
+
 def other_notice_answer(raw: str, today: dt.date) -> str | None:
     """'직접 확인' 공고의 내용을 물었을 때의 답 (#218). 공고문을 읽어 두지 않아 원문 주소를 준다."""
     if not only_contents(raw):

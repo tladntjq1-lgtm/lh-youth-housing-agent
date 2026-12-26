@@ -514,7 +514,7 @@ def _decide(conn, pan_id, version, status, code, reviewer, reason) -> tuple[bool
             )
     store.review(conn, pan_id, version, status, reviewer, reason)
     if status == "approved":
-        return True, "승인했어요. 사이트에는 10분쯤 뒤부터 판정 결과가 보여요."
+        return True, "승인했어요. 사이트에는 1시간 안에 판정 결과가 보여요."
     return True, "반려했어요. '직접 확인' 목록에만 보여요."
 
 

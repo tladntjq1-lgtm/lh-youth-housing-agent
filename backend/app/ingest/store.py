@@ -396,6 +396,21 @@ def approved(conn) -> list[tuple[dict, dict]]:
     ]
 
 
+def published_mark(conn) -> str:
+    """서버가 내려받는 것(승인한 규칙, 정정 버전, 목록)이 바뀌었는지 견주는 표시."""
+    return conn.execute(
+        """
+        SELECT md5(concat(
+            (SELECT string_agg(concat(pan_id, version, status, md5(rules::text)), ',' ORDER BY pan_id, version)
+             FROM notice_rules WHERE status = 'approved'),
+            (SELECT string_agg(concat(pan_id, ':', v), ',' ORDER BY pan_id)
+             FROM (SELECT pan_id, max(version) v FROM notices GROUP BY pan_id) n),
+            (SELECT count(*) FROM notice_files),
+            (SELECT concat(made_at, md5(notices::text)) FROM notice_listing)))
+        """
+    ).fetchone()[0]
+
+
 def save_file(conn, file_id: str, pan_id: str, suffix: str, data: bytes) -> None:
     conn.execute(
         "INSERT INTO notice_files (file_id, pan_id, suffix, data) VALUES (%s, %s, %s, %s) "
