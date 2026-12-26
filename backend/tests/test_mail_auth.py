@@ -163,7 +163,7 @@ def test_login_with_code_then_mail_without_address(client):
 
 def test_code_expires_and_limits_tries():
     now = [1000.0]
-    st = auth.AuthStore(clock=lambda: now[0])
+    st = auth.AuthStore(clock=lambda: now[0], db=False)
     code = st.new_code(ME)
     for _ in range(auth.CODE_TRIES):
         assert st.verify(ME, "x") is None

@@ -18,7 +18,9 @@ from . import chat_agent, privacy
 from .limits import RateLimiter, client_ip
 
 router = APIRouter()
-chat_limiter = RateLimiter()
+LOCK_WAIT_SEC = 30
+BUSY = "앞 질문에 아직 답하고 있어요. 답이 끝나면 다시 보내 주세요."
+chat_limiter = RateLimiter(name="chat")
 
 
 class About(BaseModel):
@@ -63,6 +65,18 @@ def chat(
     def events() -> Iterator[str]:
         yield _sse({"type": "start", "conversation_id": conv.id})
         yield _sse({"type": "step", "text": "메시지를 읽고 할 일을 정하는 중이에요"})
+        # 같은 대화의 요청이 겹치면 앞의 답이 끝난 뒤에 한다. 두 답이 조건을 서로 덮어쓰지 않게 한다 (#240)
+        if not conv.lock.acquire(timeout=LOCK_WAIT_SEC):
+            yield _sse({"type": "error", "message": BUSY})
+            yield _sse({"type": "done"})
+            return
+        try:
+            yield from answer()
+        finally:
+            conv.lock.release()
+        yield _sse({"type": "done"})
+
+    def answer() -> Iterator[str]:
         if created and req.conversation_id and not chat_agent.restore(conv, req.memory):
             yield _sse({"type": "message", "text": chat_agent.FORGOT})
         try:
@@ -75,7 +89,6 @@ def chat(
             chat_agent.log.exception("대화 처리 실패")
             yield _sse({"type": "error", "message": "처리하지 못했어요. 잠시 뒤 다시 물어봐 주세요."})
         yield _sse({"type": "memory", "data": chat_agent.snapshot(conv)})
-        yield _sse({"type": "done"})
 
     return StreamingResponse(
         events(),

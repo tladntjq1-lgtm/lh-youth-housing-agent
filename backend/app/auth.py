@@ -1,17 +1,17 @@
 """로그인 (#150): 이메일 인증번호. 카카오 로그인은 나중에 같은 세션 틀에 붙인다 (providers).
 
 - 인증번호(6자리)를 메일로 보내고, 맞게 넣으면 세션 쿠키(lh_session, HttpOnly)를 준다.
-- 서버 1대라 인증번호와 세션은 메모리에만 둔다. 서버가 다시 뜨면 다시 로그인한다.
-- 메일 주소는 세션 안에만 있고 DB·로그·LangSmith에 남기지 않는다. 조건도 저장하지 않는다.
+- 인증번호와 세션은 해시만 DB에 둔다. 다시 배포하거나 서버가 여러 대여도 로그인이 이어진다 (#240).
+- 메일 주소는 사용자의 쿠키 안에만 있다. DB·로그·LangSmith에 남기지 않는다. 조건도 저장하지 않는다.
+  DB에는 '이 쿠키를 우리가 줬다'는 해시만 있어, 쿠키의 주소를 바꾸면 로그인이 풀린다.
 - 로그인하면 '메일로 받기'에 주소를 다시 넣지 않아도 내 메일로 보낸다.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
-import hmac
 import secrets
-import threading
 import time
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -20,7 +20,7 @@ from email.utils import formataddr
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import mailer
+from . import mailer, shared
 
 router = APIRouter()
 
@@ -34,7 +34,7 @@ SESSION_TTL = 14 * 24 * 3600
 class Session:
     email: str
     provider: str
-    expires: float
+    token: str
 
     @property
     def user_id(self) -> str:
@@ -50,69 +50,50 @@ class Session:
 
 
 class AuthStore:
-    def __init__(self, clock=time.time):
+    def __init__(self, clock=time.time, db: bool = True):
         self.clock = clock
-        self.codes: dict[
-            str, tuple[str, float, int]
-        ] = {}  # 주소 해시 → (코드, 만료, 남은 횟수)
-        self.sessions: dict[str, Session] = {}
-        self.lock = threading.Lock()
+        self.state = shared.LoginState(clock=clock, db=db)
 
     @staticmethod
     def key(email: str) -> str:
-        return hashlib.sha256(email.strip().lower().encode()).hexdigest()
+        return shared.digest("mail:" + email.strip().lower())
+
+    @staticmethod
+    def _code(email: str, code: str) -> str:
+        return shared.digest(f"code:{email.strip().lower()}:{code.strip()}")
 
     def new_code(self, email: str) -> str:
         code = f"{secrets.randbelow(1_000_000):06d}"
-        with self.lock:
-            self.codes[self.key(email)] = (code, self.clock() + CODE_TTL, CODE_TRIES)
+        self.state.put("code", self.key(email), self._code(email, code), CODE_TTL, CODE_TRIES)
         return code
 
     def verify(self, email: str, code: str) -> Session | None:
-        k = self.key(email)
-        with self.lock:
-            got = self.codes.get(k)
-            if not got:
-                return None
-            real, expires, left = got
-            if self.clock() > expires or left <= 0:
-                self.codes.pop(k, None)
-                return None
-            if not hmac.compare_digest(real, (code or "").strip()):
-                self.codes[k] = (real, expires, left - 1)
-                return None
-            self.codes.pop(k, None)
+        if not self.state.take("code", self.key(email), self._code(email, code or "")):
+            return None
         return self.start(email.strip(), "email")
 
     def start(self, email: str, provider: str) -> Session:
-        s = Session(email, provider, self.clock() + SESSION_TTL)
-        token = secrets.token_urlsafe(32)
-        with self.lock:
-            now = self.clock()
-            for t in [t for t, x in self.sessions.items() if x.expires < now]:
-                del self.sessions[t]
-            self.sessions[token] = s
-        s.token = token  # type: ignore[attr-defined]
-        return s
+        """쿠키 값 = 무작위 값.방식.주소. DB에는 이 값 전체의 해시만 둔다."""
+        packed = base64.urlsafe_b64encode(email.encode()).decode().rstrip("=")
+        token = f"{secrets.token_urlsafe(32)}.{provider}.{packed}"
+        self.state.put("session", shared.digest(token), "1", SESSION_TTL)
+        return Session(email, provider, token)
 
     def get(self, token: str | None) -> Session | None:
-        if not token:
+        parts = (token or "").split(".")
+        if len(parts) != 3 or len(token or "") > 600:
             return None
-        with self.lock:
-            s = self.sessions.get(token)
-            if s and s.expires < self.clock():
-                del self.sessions[token]
-                return None
-            return s
+        if self.state.get("session", shared.digest(token)) is None:
+            return None
+        packed = parts[2] + "=" * (-len(parts[2]) % 4)
+        return Session(base64.urlsafe_b64decode(packed).decode(), parts[1], token)
 
     def end(self, token: str | None) -> None:
-        with self.lock:
-            self.sessions.pop(token or "", None)
+        if token:
+            self.state.drop("session", shared.digest(token))
 
     def clear(self) -> None:
-        with self.lock:
-            self.codes.clear()
-            self.sessions.clear()
+        self.state.clear()
 
 
 store = AuthStore()
@@ -142,7 +123,7 @@ def code_message(cfg: mailer.MailConfig, to: str, code: str) -> EmailMessage:
                 f"로그인 인증번호: {code}",
                 "",
                 "10분 안에 화면에 넣어 주세요. 직접 요청하지 않았다면 이 메일은 무시하세요.",
-                "이 메일 주소는 로그인과 메일 보내기에만 쓰고 저장하지 않아요.",
+                "이 메일 주소는 로그인과 메일 보내기에만 쓰고 서버에 저장하지 않아요.",
             ]
         )
     )
@@ -177,7 +158,7 @@ def email_verify(req: VerifyRequest, request: Request, response: Response) -> di
     https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     response.set_cookie(
         COOKIE,
-        s.token,  # type: ignore[attr-defined]
+        s.token,
         max_age=SESSION_TTL,
         httponly=True,
         samesite="lax",
