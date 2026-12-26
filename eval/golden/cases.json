@@ -1,0 +1,395 @@
+[
+ {
+  "id": "GT16-01",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-02",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 4600000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-03",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 4570000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-04",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "basic_livelihood",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구"
+  }
+ },
+ {
+  "id": "GT16-05",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1986-12-03",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-06",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "university",
+   "car_value": 0,
+   "total_assets": 1000000,
+   "monthly_income": 0,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "2008-03-10",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-07",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": true,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-08",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": false,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-09",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 260000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구",
+   "parents": {
+    "monthly_income": 9000000
+   }
+  }
+ },
+ {
+  "id": "GT16-10",
+  "test": "GT16",
+  "pan_id": "2015122300021160",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": null,
+   "total_assets": null,
+   "monthly_income": null,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "서울특별시",
+   "current_place": "구로구"
+  }
+ },
+ {
+  "id": "GT17-01",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-02",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "경기도",
+   "current_place": "수원시"
+  }
+ },
+ {
+  "id": "GT17-03",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "부산광역시",
+   "current_place": "해운대구"
+  }
+ },
+ {
+  "id": "GT17-04",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 4600000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-05",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1986-12-08",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-06",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1986-12-07",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-07",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 46000000,
+   "total_assets": 30000000,
+   "monthly_income": 2500000,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-08",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "judge",
+  "profile": {
+   "is_married": false,
+   "is_homeless": true,
+   "student_status": "none",
+   "car_value": 0,
+   "total_assets": 30000000,
+   "monthly_income": null,
+   "household_size": 1,
+   "welfare_status": "none",
+   "birth_date": "1999-05-01",
+   "current_region": "경기도",
+   "current_place": "부천시"
+  }
+ },
+ {
+  "id": "GT17-09",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "value",
+  "path": "schedule:청약 신청:start"
+ },
+ {
+  "id": "GT17-10",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "value",
+  "path": "schedule:청약 신청:end"
+ },
+ {
+  "id": "GT17-11",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "value",
+  "path": "schedule:서류제출 대상자 발표:start"
+ },
+ {
+  "id": "GT17-12",
+  "test": "GT17",
+  "pan_id": "2015122300021172",
+  "kind": "note"
+ }
+]

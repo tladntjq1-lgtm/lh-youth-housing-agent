@@ -1,7 +1,7 @@
 """외부 기술 검토의 Golden Test (#232). GT01~GT15 중 서버에서 볼 수 있는 것.
 
 모두 가상 사례로 약속을 확인한다. 화면 쪽 GT01~GT03은 frontend/src/profileMapper.test.ts에 있다.
-실제 공고문의 독립 정답(GT16, GT17)은 사람이 공고문을 보고 따로 정해야 해서 여기에 없다.
+실제 공고문의 독립 정답(GT16, GT17)은 사람이 정한다. test_real_answers.py와 eval/golden을 본다.
 """
 
 import datetime as dt
