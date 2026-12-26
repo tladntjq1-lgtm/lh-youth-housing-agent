@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .. import cautions, happy_rent, kakao, nearby
+from .. import cautions, evidence, happy_rent, kakao, nearby
 from ..contracts import UserProfile
 from ..named_notice import named_event
 from ..open_notices import judge_open_notices, latest_events
@@ -148,12 +148,16 @@ class Turn(TurnConditions):
             # 표를 글로 읽으면 천원 단위와 전환 금액을 헷갈린다. 코드로 읽은 값을 먼저 준다 (#216)
             table = happy_rent.passage(known[pan_id])
             text += f"{table}\n\n" if table else ""
+        found = ""
         for c in find_passages(pan_id, question[:200], words=(words or "")[:120]):
             part = f"[{c.chunk_id}, {c.page}쪽]\n{c.text}\n\n"
-            if text and len(text) + len(part) > MAX_PASSAGE_CHARS:
+            if text + found and len(text) + len(found) + len(part) > MAX_PASSAGE_CHARS:
                 break
-            text += part
-        text = text.strip()[:MAX_PASSAGE_CHARS] or "찾은 청크 없음"
+            found += part
+        # 판정에 쓴 근거가 검색에서 빠졌거나 글자 수에 밀려 잘렸으면 앞에 더한다 (#239)
+        rule = evidence.passage(pan_id, f"{self.raw} {question} {words}", text + found)
+        text = "\n\n".join(x.strip() for x in (text, rule, found) if x.strip())
+        text = text[:MAX_PASSAGE_CHARS] or "찾은 청크 없음"
         self.searched.append(text)
         self.step("공고문에서 근거를 찾았어요")
         return text

@@ -33,17 +33,31 @@ RULES = (
         r"여러 개의 모집단위가 있는 경우 그중 한 개의 모집단위를 선택하여 신청합니다",
         "지역(모집단위)이 여러 곳이면 한 곳만 골라 신청해요.",
     ),
+    # 묻지 않는 조건이라 판정에는 쓰지 않는다. '신청 가능'인 사람에게도 알려야 한다 (#239)
+    (
+        "외국인 신청 불가",
+        r"외국인은 신청(?:이)? 불가(?:합|하)",
+        "외국인은 신청할 수 없어요.",
+    ),
+    (
+        "이미 계약한 사람",
+        r"매입임대주택[ⅠⅡ]? ?(?:\(전세형\))? ?기계약자(?:\(배우자 포함\))?(?:의|는) 동일(?:한)? 지자체\(시·군·구\)(?: 모집에 중복)? ?신청(?:은)? 불가",
+        "같은 매입임대를 이미 계약했으면 같은 시·군·구에는 신청할 수 없어요.",
+    ),
 )
+ANY_PAGE = {"외국인 신청 불가"}  # 첫머리가 아니라 자격 설명에 적혀 있다
 AREAS = r"시·군·구 내 주택군\(([^()]{2,120})\)을 모집단위로"
 HOUSES = r"공급대상 주택 ?: ?총 ?([\d,]+) ?호"
 FIRST_PAGES = 3
 
 
-def _find(chunks: list[dict], pattern: str) -> tuple[re.Match, dict] | None:
+def _find(
+    chunks: list[dict], pattern: str, pages: int = FIRST_PAGES
+) -> tuple[re.Match, dict] | None:
     # PDF의 줄은 '모집단/위가'처럼 낱말 가운데에서도 끊긴다. 공백을 모두 빼고 찾는다
     p = re.compile(pattern.replace(" ?", "").replace(" ", ""))
     for c in chunks:
-        if c["page"] <= FIRST_PAGES and (m := p.search(re.sub(r"\s", "", c["text"]))):
+        if c["page"] <= pages and (m := p.search(re.sub(r"\s", "", c["text"]))):
             return m, c
     return None
 
@@ -73,7 +87,7 @@ def read(chunks: list[dict]) -> dict:
     """{'cautions': [...], 'areas': {...}, 'houses': {...}}. 못 읽은 것은 넣지 않는다."""
     facts: dict = {"cautions": []}
     for name, pattern, text in RULES:
-        if hit := _find(chunks, pattern):
+        if hit := _find(chunks, pattern, 99 if name in ANY_PAGE else FIRST_PAGES):
             facts["cautions"].append({"name": name, "text": text, **_where(*hit)})
     if hit := _find(chunks, AREAS):
         facts["areas"] = {"names": _area_names(hit[0][1]), **_where(*hit)}

@@ -13,6 +13,7 @@ import re
 from langsmith import traceable
 from pydantic import BaseModel, Field
 
+from . import evidence
 from .contracts import Citation, RetrievedChunk
 from .llm import get_llm, resolve
 from .numcheck import unknown_numbers
@@ -68,6 +69,7 @@ def answer_question(
     chunks = find_passages(
         pan_id, question, section=section, k=k, words=notice_words(question)
     )
+    chunks = evidence.add_chunks(pan_id, question, chunks)
     retrieved = [c.chunk_id for c in chunks]
     if not chunks:
         return Answer(
