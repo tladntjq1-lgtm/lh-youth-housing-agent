@@ -75,7 +75,7 @@ def call(name, **args):
 def client(monkeypatch):
     chat_agent.store.clear()
     chat_api.chat_limiter.reset()
-    monkeypatch.setattr(chat_agent, "today_kst", lambda: TODAY)
+    monkeypatch.setattr("app.chat.clock.today_kst", lambda: TODAY)
     # 시험의 메모리 검색은 첫 판정에 공고문을 처음부터 쪼개 느리다. 시간 제한은 따로 본다.
     monkeypatch.setattr(chat_agent, "DEADLINE_SEC", 10_000)
     c = TestClient(api.app)

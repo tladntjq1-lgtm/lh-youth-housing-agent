@@ -22,7 +22,7 @@ def client(monkeypatch, tmp_path):
     api.mail_limiter.reset()
     auth.store.clear()
     monkeypatch.setenv("MAIL_MODE", "mock")
-    monkeypatch.setattr(chat_agent, "today_kst", lambda: TODAY)
+    monkeypatch.setattr("app.chat.clock.today_kst", lambda: TODAY)
     monkeypatch.setattr(chat_agent, "DEADLINE_SEC", 10_000)
     monkeypatch.setattr(outbox, "OUTBOX_DIR", tmp_path)
     c = TestClient(api.app)
