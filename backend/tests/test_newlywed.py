@@ -84,7 +84,8 @@ def test_six_person_income_and_first_page_facts():
     assert two["facts"]["areas"]["names"] == "청주시 서원구·흥덕구"
     assert (one["facts"]["houses"]["count"], two["facts"]["houses"]["count"]) == (85, 7)
     for n in (one, two):
-        assert len(n["facts"]["cautions"]) == 4
+        names = [c["name"] for c in n["facts"]["cautions"]]
+        assert len(names) == 5 and "이미 계약한 사람" in names
         assert all(c["page"] == 1 for c in n["facts"]["cautions"])
 
 

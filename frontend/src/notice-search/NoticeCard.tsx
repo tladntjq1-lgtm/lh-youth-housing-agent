@@ -3,7 +3,7 @@ import type { mailSearch } from '../api'
 import { dday } from '../format'
 import MailBox from '../MailBox'
 import { SHORT } from '../places'
-import type { OpenNotice } from '../types'
+import type { OpenNotice, RankCheck } from '../types'
 import CriterionRow from './CriterionRow'
 import Fold from './Fold'
 import { BADGE } from './labels'
@@ -11,6 +11,11 @@ import RankChecks from './RankChecks'
 
 function wonText(n: number) {
   return `${n.toLocaleString('ko-KR')}원`
+}
+
+function checksTitle(checks: RankCheck[]) {
+  if (checks.some((c) => c.title.startsWith('자격요건'))) return '자격 확인'
+  return checks.some((c) => c.group) ? '계층별 확인' : '순위별 확인'
 }
 
 function rankLabel(n: OpenNotice): string | null {
@@ -78,7 +83,7 @@ export default function NoticeCard({
 
       <div className="folds">
         {(d.rank_checks?.length ?? 0) > 0 && (
-          <Fold title={d.rank_checks?.some((c) => c.group) ? '계층별 확인' : '순위별 확인'}>
+          <Fold title={checksTitle(d.rank_checks ?? [])}>
             <RankChecks checks={d.rank_checks ?? []} chosen={d.eligible_rank} />
           </Fold>
         )}

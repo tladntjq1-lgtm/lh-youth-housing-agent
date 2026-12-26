@@ -24,7 +24,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import cautions, happy_read
+from . import cautions, happy_read, omissions
 from .agents import tools as agent_tools
 from .agents.rules import missing_rules, when_ok
 from .config import MANUAL_DIR
@@ -39,6 +39,7 @@ from .ingest.pipeline import (
     write_event,
 )
 from .other_notices import listing_from_rows
+from .rule_rows import changes, rows_of
 
 KST = dt.timezone(dt.timedelta(hours=9))
 # 한 번에 에이전트로 만드는 초안 수. 공고가 한꺼번에 몰려도 모델 비용이 튀지 않게 막는다. 나머지는 다음 날 만든다.
@@ -208,6 +209,13 @@ def run(
                 if old and missing_rules(old["rules"]):
                     old = refill(conn, event, old)
             if old and not again:
+                # 유의 사항을 읽는 방법이 늘면 승인 전 초안에도 더한다 (#239)
+                facts = cautions.read(store.all_chunks(conn, r.pan_id, r.version))
+                if "facts" in old["rules"] and facts != old["rules"]["facts"]:
+                    store.save_draft(
+                        conn, r.pan_id, r.version, {**old["rules"], "facts": facts}, old["dropped"]
+                    )
+                    print("  유의 사항을 새로 읽음")
                 continue
             if kind == "newlywed":
                 rules = make_newlywed_draft(conn, event)
@@ -257,132 +265,6 @@ WHO = {
 }
 
 
-def _won(n) -> str:
-    return "제한 없음" if n is None else f"{n:,}원"
-
-
-def _rows_of(rules: dict) -> list[tuple[str, str, dict, str]]:
-    """(항목, 뽑은 값, 쪽이 든 dict, 인용문)"""
-    out = []
-    if rules.get("kind") == "newlywed":
-        if m := rules.get("marriage"):
-            out.append(
-                ("신혼부부 혼인신고일", f"{m['from']} ~ {m['to']}", m, m["quote"])
-            )
-        for key, label in (
-            ("child_from", "6세 이하 자녀 출생일"),
-            ("newborn_from", "신생아 가구 출생일"),
-        ):
-            if x := rules.get(key):
-                out.append((label, f"{x['date']} 이후", x, x["quote"]))
-        for n, r in rules.get("ranks", {}).items():
-            out.append((f"{n}순위", "표준 양식과 같음", r, r["quote"]))
-        if i := rules.get("income"):
-            for key, label in (("single", "소득"), ("dual", "소득 (맞벌이)")):
-                t = i[key]
-                table = ", ".join(
-                    f"{k}인 {_won(v)}" for k, v in t["by_household"].items()
-                )
-                out.append((f"{label} {t['percent']}%", table, i, t["quote"]))
-        if a := rules.get("assets"):
-            names = ("출산 없음", "1명", "2명 이상")
-            for key, label, quote in (
-                ("total_by_births", "총자산", "quote"),
-                ("car_by_births", "자동차", "car_quote"),
-            ):
-                if a[key]:
-                    table = ", ".join(
-                        f"{n} {_won(v)}" for n, v in zip(names, a[key], strict=True)
-                    )
-                    out.append((label, table, a, a[quote]))
-                else:
-                    out.append((label, "따로 없음", a, ""))
-            out.append(("자산 완화 기준일", f"{a['births_from']} 이후 출산", a, ""))
-        if x := rules.get("exempt"):
-            out.append(
-                ("소득·자산을 안 보는 대상", "수급자·지원대상 한부모·차상위", x, x["quote"])
-            )
-    elif rules.get("kind") == "happy_housing":
-        g = rules.get("groups", {})
-        if u := g.get("university"):
-            table = ", ".join(
-                f"{k}인 {_won(v)}" for k, v in u["income_by_household"].items()
-            )
-            out.append(("대학생 소득 (부모 합산)", table, u, u["quotes"]["소득"]))
-            out.append(
-                (
-                    "대학생 자산",
-                    f"{_won(u['total_assets_max'])}, 자동차 없음",
-                    u,
-                    u["quotes"]["자산"],
-                )
-            )
-        if y := g.get("youth"):
-            out.append(
-                (
-                    "청년 나이",
-                    f"{y['birth_from']} ~ {y['birth_to']} 출생",
-                    {"page": y.get("age_page", "")},
-                    y["quotes"]["나이"],
-                )
-            )
-            out.append(
-                ("청년 소득 (본인)", _won(y["income_max"]), y, y["quotes"]["소득"])
-            )
-            out.append(
-                (
-                    "청년 자산",
-                    f"총자산 {_won(y['total_assets_max'])}, 자동차 {_won(y['car_value_max'])}",
-                    y,
-                    y["quotes"]["자산"],
-                )
-            )
-        if r := rules.get("residence_rank"):
-            for a in r.get("complexes") or [{**r, "name": ""}]:
-                home = "·".join((*a["rank1_sidos"], *a["rank1_places"]))
-                out.append((f"1순위 지역 {a['name']}".strip(), home, a, a["quote"]))
-            if only := r.get("rank1_only"):
-                out.append(
-                    ("모집하는 순위", "**1순위만 모집**", only, only["quote"])
-                )
-            else:
-                out.append(("2순위 지역", r["labels"]["2"], {}, ""))
-    else:
-        if a := rules.get("birth_date_range"):
-            out.append(("나이", f"{a['from']} ~ {a['to']} 출생", a, a["quote"]))
-        if r := rules.get("rank1"):
-            out.append(("1순위", "수급자·차상위·한부모", r, r["quote"]))
-        if r := rules.get("rank2"):
-            table = ", ".join(
-                f"{k}인 {_won(v)}" for k, v in r["income_by_household"].items()
-            )
-            out.append(("2순위 소득 (부모 합산)", table, r, r["income_quote"]))
-            out.append(
-                (
-                    "2순위 자산",
-                    f"총자산 {_won(r['total_assets_max'])}, 자동차 {_won(r['car_value_max'])}",
-                    r,
-                    r["asset_quote"],
-                )
-            )
-        if r := rules.get("rank3"):
-            out.append(
-                ("3순위 소득 (본인)", _won(r["income_max"]), r, r["income_quote"])
-            )
-            out.append(
-                (
-                    "3순위 자산",
-                    f"총자산 {_won(r['total_assets_max'])}, 자동차 {_won(r['car_value_max'])}",
-                    r,
-                    r["asset_quote"],
-                )
-            )
-    for key, label in (("unmarried", "혼인"), ("homeless", "무주택")):
-        if x := rules.get(key):
-            out.append((label, x.get("rule", "필요"), x, x["quote"]))
-    return out
-
-
 def _cell(text: str, limit: int = 160) -> str:
     text = " ".join(str(text).replace("|", " ").split())
     return text if len(text) <= limit else text[:limit] + "…"
@@ -397,7 +279,58 @@ def parse_title(title: str) -> tuple[str, int] | None:
     return (m[1], int(m[2])) if m else None
 
 
-def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
+SHOW_CONDITIONS = 15
+
+
+def conditions_text(chunks: list[dict], rules: dict, known: set[str]) -> list[str]:
+    """규칙에 없는 자격 조건·예외와 금액 (#239). 승인한 같은 종류 공고에 있던 문장은 수만 적는다."""
+    found = omissions.find(chunks, rules)
+    new = [x for x in found if x["key"] not in known]
+    old = len(found) - len(new)
+    money = omissions.amounts(chunks, rules)
+    if not found and not money:
+        return []
+    lines = ["", "### 규칙에 없는 조건 (직접 봐 주세요)", ""]
+    lines.append(
+        "공고문에 있지만 코드가 판정에 쓰지 않는 문장이에요. 신청 자격을 바꾸는 말이면 반려하고 알려 주세요. "
+        "여기 없는 조건이 더 있을 수 있어요."
+    )
+    lines.append("")
+    lines += [f"- {x['page']}쪽: {_cell(x['text'], 220)}" for x in new[:SHOW_CONDITIONS]]
+    if len(new) > SHOW_CONDITIONS:
+        lines.append(f"- 그 밖에 {len(new) - SHOW_CONDITIONS}개")
+    if old:
+        lines.append(f"- 전에 승인한 같은 종류 공고에도 있던 문장 {old}개는 뺐어요")
+    if money:
+        pages = sorted({x["page"] for x in money})
+        lines.append(
+            f"- 규칙에 없는 기준 금액: {', '.join(map(str, pages))}쪽 (예: {_cell(money[0]['text'], 120)})"
+        )
+    return lines
+
+
+def changes_text(before: dict | None, rules: dict) -> list[str]:
+    """정정공고: 이전 버전의 규칙과 달라진 값. '없어짐'은 삭제됐거나 못 뽑은 것이다."""
+    if not before:
+        return []
+    diff = changes(before["rules"], rules["rules"])
+    if not diff:
+        return ["", "이전 버전의 규칙과 값이 모두 같아요."]
+    lines = ["", "| 이전 버전과 다른 항목 | 이전 값 | 새 값 | |", "|---|---|---|---|"]
+    lines += [f"| {k} | {_cell(a, 200)} | {_cell(b, 200)} | {how} |" for k, a, b, how in diff]
+    if any(how == "없어짐" for *_, how in diff):
+        lines += ["", "> '없어짐'은 공고문에서 지워졌거나 코드가 못 뽑은 거예요. 원문을 봐 주세요."]
+    return lines
+
+
+def review_text(
+    event: dict,
+    rules: dict,
+    dropped: list[dict],
+    chunks: list[dict] = (),
+    known: set[str] = frozenset(),
+    before: dict | None = None,
+) -> str:
     """이슈 본문. 뽑은 값마다 공고문 쪽과 원문을 붙여 사람이 PDF와 대조할 수 있게 한다."""
     pdf = next((a for a in event["attachments"] if "pdf" in a["kind"]), None)
     lacking = missing_rules(rules)
@@ -424,10 +357,12 @@ def review_text(event: dict, rules: dict, dropped: list[dict]) -> str:
             "",
         ]
     lines += ["| 항목 | 뽑은 값 | 쪽 | 공고문 원문 |", "|---|---|---|---|"]
-    for name, value, where, quote in _rows_of(rules["rules"]):
+    for name, value, where, quote in rows_of(rules["rules"]):
         lines.append(
             f"| {name} | {_cell(value, 400)} | {where.get('page', '')} | {_cell(quote)} |"
         )
+    lines += changes_text(before, rules)
+    lines += conditions_text(list(chunks), rules, known)
     facts = rules.get("facts") or {}
     extra = [(c["name"], c["text"], c) for c in facts.get("cautions", [])]
     if a := facts.get("areas"):
@@ -492,17 +427,48 @@ def parse_code(body: str | None) -> str | None:
     return m[1] if m else None
 
 
+def known_conditions(conn) -> dict[str, set[str]]:
+    """사람이 이미 확인한 공고의 '규칙에 없는 조건' 문장. {공고 종류: 문장 열쇠}"""
+    out: dict[str, set[str]] = {}
+    for event, rules in store.approved(conn):
+        chunks = store.all_chunks(conn, event["pan_id"], event["version"])
+        kind = rules["rules"].get("kind", "")
+        out.setdefault(kind, set()).update(x["key"] for x in omissions.find(chunks, rules))
+    return out
+
+
+def rules_before(conn, pan_id: str, version: int) -> dict | None:
+    """바로 앞 버전의 규칙. 직접 정리한 규칙이면 그것을 쓴다."""
+    if version < 2:
+        return None
+    if r := store.get_rules(conn, pan_id, version - 1):
+        return r["rules"]
+    if has_manual_rules(pan_id, version - 1):
+        path = MANUAL_DIR / "notices" / f"{pan_id}.json"
+        return json.loads(path.read_text(encoding="utf-8"))
+    return None
+
+
 def write_reviews(conn, out: Path, today: dt.date) -> int:
     """확인을 기다리는 초안을 모두 파일로 쓴다. 이미 이슈가 있는지는 워크플로가 제목으로 본다."""
     out.mkdir(parents=True, exist_ok=True)
     waiting = store.drafts(conn, today)
+    known = known_conditions(conn)
     for pan_id, version in waiting:
         event = store.load_event(conn, pan_id, version)
         r = store.get_rules(conn, pan_id, version)
         base = out / f"{pan_id}-v{version}"
         base.with_suffix(".title").write_text(review_title(event), encoding="utf-8")
         base.with_suffix(".md").write_text(
-            review_text(event, r["rules"], r["dropped"]), encoding="utf-8"
+            review_text(
+                event,
+                r["rules"],
+                r["dropped"],
+                chunks=store.all_chunks(conn, pan_id, version),
+                known=known.get(r["rules"]["rules"].get("kind", ""), set()),
+                before=rules_before(conn, pan_id, version),
+            ),
+            encoding="utf-8",
         )
     return len(waiting)
 
