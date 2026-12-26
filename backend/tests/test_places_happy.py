@@ -169,7 +169,7 @@ def test_search_api_returns_other_notices():
     }
     r = TestClient(app).post("/api/open-notices", json=body).json()
     others = r["others"]
-    assert others and all(o["region"] == "경기도" for o in others)
+    assert others and {o["region"] for o in others} <= {"경기도", "전국"}
     # 판정한 공고(부천 행복주택 정정 포함)는 '직접 확인'에 다시 나오지 않는다
     titles = " ".join(o["title"] for o in others)
     assert "부천시 행복주택" not in titles and "청년 매입임대" not in titles

@@ -425,21 +425,34 @@ def postgres_checkpointer(url: str):
 
     pool = ConnectionPool(
         url,
-        min_size=1,
+        min_size=0,
         max_size=4,
+        timeout=10,
         kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
         check=ConnectionPool.check_connection,
         open=True,
     )
-    saver = PostgresSaver(pool)
-    saver.setup()
+    try:
+        saver = PostgresSaver(pool)
+        saver.setup()
+    except Exception:
+        pool.close()
+        raise
     return saver
 
 
 def default_checkpointer():
     """CHECKPOINT_URL이 있으면 Postgres, 없으면 로컬 SQLite(var/checkpoints.sqlite)."""
     url = os.getenv("CHECKPOINT_URL", "").strip()
-    return postgres_checkpointer(url) if url else sqlite_checkpointer()
+    if not url:
+        return sqlite_checkpointer()
+    try:
+        return postgres_checkpointer(url)
+    except Exception as exc:  # noqa: BLE001  DB가 멈춰도 서버는 떠야 한다 (#246). 예외 글에는 주소가 있어 종류만 남긴다
+        log.warning(
+            "승인 상태 DB에 연결하지 못해 이 서버의 파일에 둡니다: %s", type(exc).__name__
+        )
+        return sqlite_checkpointer()
 
 
 def _trace_id() -> str | None:

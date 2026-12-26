@@ -15,13 +15,14 @@ import json
 import logging
 import os
 import re
+import time
 from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
 from langsmith import traceable
 
-from .config import MANUAL_DIR, REPO_ROOT
+from .config import MANUAL_DIR, REPO_ROOT, VAR_DIR
 from .contracts import Citation, RetrievedChunk
 
 log = logging.getLogger(__name__)
@@ -62,8 +63,11 @@ class _Memory:
 
     @staticmethod
     def chunks_path(pan_id: str, version: int) -> Path:
-        """PDF를 미리 나눠 둔 글. 이미지에는 PDF가 없고, 있어도 읽는 데 10초 넘게 걸린다."""
-        return MANUAL_DIR / "chunks" / f"{pan_id}-v{version}.json"
+        """PDF를 미리 나눠 둔 글. 이미지에는 PDF가 없고, 있어도 읽는 데 10초 넘게 걸린다.
+        직접 정리한 공고는 이미지에 함께 넣고, 승인한 공고는 published가 DB에서 받아 둔다 (#246)."""
+        name = f"{pan_id}-v{version}.json"
+        saved = VAR_DIR / "chunks" / name
+        return saved if saved.exists() else MANUAL_DIR / "chunks" / name
 
     @staticmethod
     @cache
@@ -71,8 +75,13 @@ class _Memory:
         from .ingest.chunker import Chunk, chunk_pdf
         from .ingest.embed import FakeEmbedder
 
-        notice = load_notice(pan_id)
         saved = _Memory.chunks_path(pan_id, version)
+        try:
+            notice = load_notice(pan_id)
+        except FileNotFoundError:  # 자동 수집해 승인한 공고
+            if not saved.exists():
+                raise
+            notice = {}
         if saved.exists():
             rows = json.loads(saved.read_text(encoding="utf-8"))
             chunks = [Chunk(**r) for r in rows]
@@ -113,12 +122,13 @@ def notice_version(pan_id: str) -> int:
 
 
 class _Pg:
+    down_until = 0.0  # 연결을 거절당하면 1분 동안 다시 묻지 않는다 (#246)
     conn = None
     embedder = None
 
     @classmethod
     def ready(cls, pan_id: str) -> bool:
-        if not os.getenv("DATABASE_URL"):
+        if not os.getenv("DATABASE_URL") or time.monotonic() < cls.down_until:
             return False
         from .ingest import store
 
@@ -131,8 +141,10 @@ class _Pg:
             except Exception as exc:  # noqa: BLE001
                 cls.conn = None
                 if attempt:
+                    cls.down_until = time.monotonic() + 60
                     log.warning(
-                        "pgvector에 연결하지 못해 memory 검색을 씁니다: %s", exc
+                        "pgvector에 연결하지 못해 memory 검색을 씁니다: %s",
+                        type(exc).__name__,
                     )
         return False
 

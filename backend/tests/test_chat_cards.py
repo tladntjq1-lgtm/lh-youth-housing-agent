@@ -1,6 +1,7 @@
 """공고 카드: 공고로 가는 주소, 단추(신청 준비·임대료·이유), 다른 공고 추천 (#227). 모두 가짜 프로필이다."""
 
 import datetime as dt
+import itertools
 
 from app import chat_agent
 from tests.test_chat import GUEST, client, of, say  # noqa: F401
@@ -47,7 +48,8 @@ def test_notices_without_rules_are_recommended_only_to_who_fits():
     assert "new" not in [r.pan_id for r in found.results]
     assert "new" in [o.pan_id for o in found.listed]
     far = [nearby._far(o.region, ["경기도"]) for o in found.listed]
-    assert far == sorted(far) or len(set(far)) == 1  # 사는 곳에서 가까운 공고부터
+    # 사는 곳에서 가까운 공고부터. 대상이 아닐 수 있는 공고는 뒤에 모아 다시 가까운 순서로 보인다
+    assert sum(b < a for a, b in itertools.pairwise(far)) <= 1 and far[0] == 0
 
 
 def test_plan_button_works_again_and_again():

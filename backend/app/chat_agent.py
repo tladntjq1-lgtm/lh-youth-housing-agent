@@ -48,6 +48,7 @@ from .chat.answers import (
     cheapest_answer,
     code_reply,
     first_pick,
+    foreigner_answer,
     how_to_apply,
     kind_answer,
     nth_listed,
@@ -55,6 +56,7 @@ from .chat.answers import (
     rent_of_named,
     rent_reply,
     unclear_car,
+    when_close,
 )
 from .chat.approval import approval_of, handle_approval, handle_mail_question
 from .chat.fields import FIELDS, field_of
@@ -199,6 +201,8 @@ def run_turn(
         or nth_listed(conv, message.strip())
         or first_pick(conv, message.strip())
         or how_to_apply(conv, message.strip())
+        or when_close(conv, message.strip())
+        or foreigner_answer(conv, message.strip())
     )
     if easy:
         yield from code_reply(conv, message.strip(), easy, "찾은 공고를 확인했어요", "FOUND_NOTICES")
